@@ -348,12 +348,7 @@ async function sapWrite(method, path, body, extraHeaders = {}, extraCookies = ""
         // x-csrf-token: fetch, then send that token on the POST. SAP binds the token
         // to the cookies it returns, so those cookies go on this one POST only
         // (never cached or reused).
-        const fcfg = buildRequestConfig("", { "x-csrf-token": "fetch" });
-        const fres = await http.get(withClient(`/`), fcfg);
-        ensureJson(fres, "CSRF fetch", false);
-        token = fres.headers["x-csrf-token"] || undefined;
-        writeCookies = setCookieToHeader(fres.headers["set-cookie"]);
-        console.log(`[SAP] CSRF fetch ${fres.status} token=${token ? "received" : "missing"}`);
+        ({ token, cookies: writeCookies } = await fetchWriteCsrf("SAP"));
       } else {
         token = await ensureCsrf(false, cookies);
       }
@@ -407,15 +402,46 @@ async function sapWrite(method, path, body, extraHeaders = {}, extraCookies = ""
   });
 }
 
+/**
+ * Per-write CSRF, same as the Postman "Before request" script: GET the service
+ * root with x-csrf-token: fetch and return the token plus the cookies SAP bound
+ * it to. Used for one write only, never cached.
+ */
+async function fetchWriteCsrf(tag) {
+  const fcfg = buildRequestConfig("", { "x-csrf-token": "fetch" });
+  const fres = await http.get(withClient(`/`), fcfg);
+  ensureJson(fres, "CSRF fetch", false);
+  const token = fres.headers["x-csrf-token"] || undefined;
+  const cookies = setCookieToHeader(fres.headers["set-cookie"]);
+  console.log(`[${tag}] CSRF fetch ${fres.status} token=${token ? "received" : "missing"}`);
+  return { token, cookies };
+}
+
 async function sapBatch(multipartBody, boundary, extraCookies = "") {
   return withAutoSession("POST", "/$batch", extraCookies, async ({ cookies }) => {
+    const csrfMode = sapTarget.current().csrf; // "on" | "off" | ""
+    const stateless = !cookies;
     const doRequest = async () => {
-      const token = await ensureCsrf(false, cookies);
-      const cfg = buildRequestConfig(cookies, {
-        "x-csrf-token": token,
+      let token;
+      let writeCookies = cookies;
+      if (csrfMode === "off") {
+        token = undefined;
+      } else if (stateless) {
+        ({ token, cookies: writeCookies } = await fetchWriteCsrf("SAP BATCH"));
+      } else {
+        token = await ensureCsrf(false, cookies);
+      }
+      const cfg = buildRequestConfig("", {
+        ...(token ? { "x-csrf-token": token } : {}),
         "Content-Type": `multipart/mixed; boundary=${boundary}`,
         Accept: "multipart/mixed",
       });
+      if (writeCookies) cfg.headers.Cookie = writeCookies;
+      if (!stateless && useBasic) cfg.auth = null;
+      if (stateless) {
+        const cred = resolveBasicCredentials();
+        if (cred) cfg.auth = cred;
+      }
       return http.request({
         method: "POST",
         url: withClient(`/$batch`),

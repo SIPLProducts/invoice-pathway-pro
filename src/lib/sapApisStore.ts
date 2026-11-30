@@ -107,6 +107,8 @@ export interface SapApi {
 
   /** Postman-style "Scripts" tab: CSRF before-request + Basic Auth user name. */
   scripts?: ScriptsConfig;
+  /** For $batch APIs: the item path each changed line is PATCHed at, e.g. GateItem(GateId='{gate_id}',ItemNo='{item_no}'). Supplies item entity/key names. */
+  batchItemEndpoint?: string;
 
   /** Per-API middleware connection (overrides VITE_SAP_PROXY_URL when set). */
   middleware?: MiddlewareConfig;
@@ -335,13 +337,12 @@ const seed: SapApi[] = [
     },
   },
   {
-    name: "Update DMR Item Based on Gate ID and ItemNo",
+    name: "Update Multiple DMR Line Items",
     description:
-      "PATCHes only the changed fields of one DMR line item. Gate ID and Item No go in the URL as GateItem(GateId='<id>',ItemNo='<no>'). Used by Update DMR and the All DMR items popup.",
+      "POSTs one SAP $batch changeset that PATCHes every changed line item at once (only changed fields). All lines succeed or none. Used by Update DMR and the All DMR items popup.",
     baseUrl: "https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com",
-    endpoint:
-      "/sap/opu/odata4/sap/zsb_gate_entry_o4/srvd_a2x/sap/zsd_gate_entry/0001/GateItem(GateId='{gate_id}',ItemNo='{item_no}')",
-    method: "PATCH",
+    endpoint: "/sap/opu/odata4/sap/zsb_gate_entry_o4/srvd_a2x/sap/zsd_gate_entry/0001/$batch",
+    method: "POST",
     auth: "Basic",
     status: "Active",
     tag: "Proxy",
@@ -350,10 +351,11 @@ const seed: SapApi[] = [
     rowKey: "item_no",
     requestItemFields: GATE_ITEM_REQUEST,
     responseItemFields: GATE_ITEM_RESPONSE,
-    updateEndpoint: "/api/gate/items/{gate_id}/{item_no}",
-    updateMethod: "PATCH",
+    updateEndpoint: "/api/gate/batch",
+    updateMethod: "POST",
     keyField: "item_no",
-    proxyPath: "/api/gate/items/{gate_id}/{item_no}",
+    proxyPath: "/api/gate/batch",
+    batchItemEndpoint: "GateItem(GateId='{gate_id}',ItemNo='{item_no}')",
     scripts: { csrfFetch: true },
     middleware: {
       url: "",
@@ -737,7 +739,7 @@ async function bootstrapCloud(): Promise<void> {
 
     // Retire the old "Update Header Data" API; "Update DMR Based on Gate ID" replaces it.
     try {
-      const old = cloud.filter((a) => a.name === "Update Header Data" || a.name === "Update Selected Line Item Data");
+      const old = cloud.filter((a) => a.name === "Update Header Data" || a.name === "Update Selected Line Item Data" || a.name === "Update DMR Item Based on Gate ID and ItemNo");
       if (old.length > 0) {
         for (const a of old) await deleteOne(a.name);
         cloud = await fetchAllFromCloud();

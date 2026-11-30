@@ -59,17 +59,12 @@ export function useGateApis() {
   const updateApi = headerByName ?? headerByTpl ?? null;
   const updateNeedsConfig = !updateApi && headerNeedsConfig ? headerNeedsConfig : null;
 
-  // Item-level update API. Must be an item API AND have an item-shaped template.
-  const isItemTpl = (tpl: string | undefined) =>
-    !!tpl && (/\{item_no\}|\{item[_-]?id\}/i.test(tpl) || /\/items?\//i.test(tpl));
+  // Line items are saved together through one SAP $batch call.
+  const isBatchApi = (a: typeof apis[number]) =>
+    /\$batch/i.test(a.endpoint ?? "") || /\/batch\b/i.test(a.updateEndpoint ?? "");
   const itemUpdateApi =
-    pickSameService(apis, listService,
-      (a) => a.status === "Active" && isItemApi(a) && isItemTpl(a.updateEndpoint),
-    ) ?? null;
-  const itemUpdateNeedsConfig =
-    !itemUpdateApi
-      ? apis.find((a) => a.status === "Active" && isItemApi(a)) ?? null
-      : null;
+    pickSameService(apis, listService, (a) => a.status === "Active" && isBatchApi(a)) ?? null;
+  const itemUpdateNeedsConfig = null;
 
   return { apis, selectedApi, updateApi, updateNeedsConfig, itemUpdateApi, itemUpdateNeedsConfig };
 }

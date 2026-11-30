@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { alertError, alertSuccess } from "@/lib/alerts";
+import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -12,10 +12,10 @@ import {
 } from "@/components/ui/table";
 import type { ColumnDef, SapApiSchema } from "@/lib/sapApiSchemas";
 import type { SapApi } from "@/lib/sapApisStore";
-import { useSapItemUpdate } from "@/hooks/useSapItemUpdate";
+import { useSapItemsBatch } from "@/hooks/useSapItemsBatch";
+import { buildItemsBatchBody } from "@/lib/itemsBatch";
 import { Pencil, Save, X, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 import { getPath, resolveKey } from "@/lib/getPath";
 import { normalizeForCompare } from "@/lib/changedPayload";
 import { isEditableItemField } from "@/lib/itemEditable";
@@ -82,88 +82,137 @@ export function EditableItemsTable({
   onSaved,
 }: Props) {
   const cols = schema.childColumns ?? [];
-  const { submit, loading, updateConfigured, proxyConfigured } = useSapItemUpdate(itemUpdateApi);
-  const canEdit = Boolean(itemUpdateApi && updateConfigured && proxyConfigured);
+  const { submit, loading, proxyConfigured } = useSapItemsBatch(itemUpdateApi);
+  const canEdit = Boolean(itemUpdateApi && proxyConfigured);
 
-  const [editingIdx, setEditingIdx] = useState<number | null>(null);
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const [initialDraft, setInitialDraft] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState(false);
+  const [initial, setInitial] = useState<Record<string, string>[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, string>[]>([]);
 
-  const startEdit = (idx: number, row: Record<string, unknown>) => {
-    const initial: Record<string, string> = {};
-    cols.forEach((c) => {
-      initial[c.path] = toInputValue(getPath(row, c.path));
+  const toDraft = (row: Record<string, unknown>) => {
+    const d: Record<string, string> = {};
+    cols.forEach((c) => { d[c.path] = toInputValue(getPath(row, c.path)); });
+    return d;
+  };
+
+  const startEdit = () => {
+    const d = items.map(toDraft);
+    setInitial(d);
+    setDrafts(d.map((x) => ({ ...x })));
+    setEditing(true);
+  };
+  const cancel = () => { setEditing(false); setDrafts([]); setInitial([]); };
+
+  const changes: Record<number, Record<string, unknown>> = {};
+  if (editing) {
+    items.forEach((row, idx) => {
+      const body = buildChangedItemPayload(cols, initial[idx] ?? {}, drafts[idx] ?? {}, row);
+      if (Object.keys(body).length) changes[idx] = body;
     });
-    // Make sure we keep parent gate_id available for URL building (display only).
-    setDraft(initial);
-    setInitialDraft(initial);
-    setEditingIdx(idx);
-  };
+  }
+  const changedCount = Object.keys(changes).length;
 
-  const cancel = () => {
-    setEditingIdx(null);
-    setDraft({});
-  };
+  const isCellChanged = (idx: number, path: string) =>
+    editing && (initial[idx]?.[path] ?? "") !== (drafts[idx]?.[path] ?? "");
 
-  const onUpdate = async (idx: number, row: Record<string, unknown>) => {
-    if (!itemUpdateApi) return;
-    const body = buildChangedItemPayload(cols, initialDraft, draft, row);
-    if (Object.keys(body).length === 0) {
-      toast.info("Nothing changed");
+  const onSaveAll = async () => {
+    const gateId = String(getPath(parentRow, "gate_id") ?? getPath(items[0] ?? {}, "gate_id") ?? "").trim();
+    const body = buildItemsBatchBody(gateId, items, changes);
+    if (!gateId || body.items.length === 0) {
+      void alertError("Nothing to save", gateId ? "No line item was changed." : "Gate ID missing.");
       return;
     }
-    const result = await submit(parentRow, row, body);
+    const ok = await confirmAction(
+      "Save line items to SAP?",
+      `${body.items.length} item(s) will be updated in one call: ${body.items.map((i) => i.item_no).join(", ")}`,
+      "Yes, save",
+    );
+    if (!ok) return;
+    const result = await submit(body);
     if (!result.ok) {
       void alertError("Update failed", result.error);
       return;
     }
-    void alertSuccess("Item updated", `Updated item ${String(getPath(row, "item_no") ?? "")}`);
-    onSaved?.((result.data as Record<string, unknown>) ?? { ...row, ...body }, idx);
+    void alertSuccess("Items updated", `Updated item(s) ${body.items.map((i) => i.item_no).join(", ")} for Gate ${gateId}`);
+    body.items.forEach(({ item_no: _n, ...patch }, k) => {
+      const idx = Number(Object.keys(changes)[k]);
+      onSaved?.({ ...items[idx], ...patch }, idx);
+    });
     cancel();
   };
 
   return (
-    <div className="overflow-x-auto rounded border bg-background">
-      <Table>
-        <TableHeader>
-          <TableRow className="bg-muted/40">
-            {cols.map((c) => (
-              <TableHead
-                key={c.path}
-                className={cn(
-                  "whitespace-nowrap text-[10px] uppercase",
-                  c.align === "right" && "text-right",
-                )}
-              >
-                {c.header}
-              </TableHead>
-            ))}
-            {itemUpdateApi && (
-              <TableHead className="whitespace-nowrap text-[10px] uppercase">Action</TableHead>
-            )}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((child, idx) => {
-            const isEditing = editingIdx === idx;
-            return (
-              <TableRow key={idx}>
+    <div className="space-y-2">
+      {itemUpdateApi && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {editing ? (
+            <>
+              <span className="mr-auto text-xs text-muted-foreground">
+                {changedCount} item{changedCount === 1 ? "" : "s"} changed
+              </span>
+              <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" disabled={loading} onClick={cancel}>
+                <X className="h-3 w-3" /> Cancel
+              </Button>
+              <Button size="sm" className="h-7 gap-1.5 text-xs" disabled={loading || changedCount === 0} onClick={onSaveAll}>
+                {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+                Save All to SAP
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1.5 text-xs"
+              disabled={!canEdit || items.length === 0}
+              onClick={startEdit}
+              title={canEdit ? "Edit line items" : "Update Multiple DMR Line Items API not configured"}
+            >
+              <Pencil className="h-3 w-3" /> Edit Items
+            </Button>
+          )}
+        </div>
+      )}
+      <div className="overflow-x-auto rounded border bg-background">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/40">
+              {cols.map((c) => (
+                <TableHead
+                  key={c.path}
+                  className={cn("whitespace-nowrap text-[10px] uppercase", c.align === "right" && "text-right")}
+                >
+                  {c.header}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((child, idx) => (
+              <TableRow key={idx} className={cn(changes[idx] && "bg-primary/5")}>
                 {cols.map((c) => {
                   const liveVal = getPath(child, c.path);
                   const t = effectiveType(c, liveVal);
-                  const isKey = KEY_COLS.has(c.path) || ["gateid","itemno","poitem","ponumber"].includes(c.path.replace(/_/g, "").toLowerCase());
+                  const isKey = KEY_COLS.has(c.path) || ["gateid", "itemno", "poitem", "ponumber"].includes(nk(c.path));
                   const isReadOnly = isReadOnlyCol(c.path);
-                  if (isEditing && !isKey && !isReadOnly) {
+                  if (editing && !isKey && !isReadOnly) {
                     return (
                       <TableCell key={c.path} className="whitespace-nowrap p-1">
                         <Input
                           type={t === "number" ? "number" : t === "date" ? "date" : t === "time" ? "time" : "text"}
                           step={t === "number" ? "any" : undefined}
-                          value={draft[c.path] ?? ""}
+                          value={drafts[idx]?.[c.path] ?? ""}
                           onChange={(e) =>
-                            setDraft((p) => ({ ...p, [c.path]: e.target.value }))
+                            setDrafts((p) => {
+                              const n = p.slice();
+                              n[idx] = { ...n[idx], [c.path]: e.target.value };
+                              return n;
+                            })
                           }
-                          className={cn("h-8 text-xs", c.align === "right" && "text-right")}
+                          className={cn(
+                            "h-8 min-w-24 text-xs",
+                            c.align === "right" && "text-right",
+                            isCellChanged(idx, c.path) && "border-amber-400 bg-amber-50",
+                          )}
                         />
                       </TableCell>
                     );
@@ -174,67 +223,18 @@ export function EditableItemsTable({
                       className={cn(
                         "whitespace-nowrap text-xs",
                         c.align === "right" && "text-right font-mono",
-                        isEditing && (isKey || isReadOnly) && "text-muted-foreground",
+                        editing && "text-muted-foreground",
                       )}
                     >
                       {formatCell(liveVal, c)}
                     </TableCell>
                   );
                 })}
-                {itemUpdateApi && (
-                  <TableCell className="whitespace-nowrap">
-                    {isEditing ? (
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          size="sm"
-                          className="h-7 gap-1.5 text-xs"
-                          disabled={loading}
-                          onClick={() => onUpdate(idx, child)}
-                        >
-                          {loading ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : (
-                            <Save className="h-3 w-3" />
-                          )}
-                          Update
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 gap-1.5 text-xs"
-                          disabled={loading}
-                          onClick={cancel}
-                        >
-                          <X className="h-3 w-3" />
-                          Cancel
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 gap-1.5 text-xs"
-                        disabled={!canEdit || editingIdx !== null}
-                        onClick={() => startEdit(idx, child)}
-                        title={
-                          !canEdit
-                            ? "Item-update API not configured"
-                            : editingIdx !== null
-                              ? "Finish editing the current row first"
-                              : "Edit item"
-                        }
-                      >
-                        <Pencil className="h-3 w-3" />
-                        Edit
-                      </Button>
-                    )}
-                  </TableCell>
-                )}
               </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }

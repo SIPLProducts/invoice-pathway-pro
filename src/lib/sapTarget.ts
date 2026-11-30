@@ -47,6 +47,14 @@ export function parseEndpoint(endpoint?: string | null): SapTarget | null {
   return out;
 }
 
+/** Item path of a $batch API, resolved against its own service. */
+function batchItemTarget(a: SapApi): SapTarget | null {
+  const own = parseEndpoint(a.endpoint);
+  const item = a.batchItemEndpoint?.trim().replace(/^\//, "");
+  if (!own || !item) return null;
+  return parseEndpoint(`${own.servicePath}/${item}`);
+}
+
 const isItemName = (e?: string) => !!e && /Item/.test(e) && !/Header/.test(e);
 
 /** Back-compat helper used by older callers. */
@@ -68,8 +76,8 @@ export function getSapTargetHeaders(api?: SapApi | null): Record<string, string>
   // (e.g. the list API knows the nav, the update APIs know the key names).
   let siblings: SapTarget[] = [];
   try {
-    siblings = getSapApis()
-      .map((a) => parseEndpoint(a.endpoint))
+    siblings = [...getSapApis(), ...(api ? [api] : [])]
+      .flatMap((a) => [parseEndpoint(a.endpoint), batchItemTarget(a)])
       .filter((t): t is SapTarget => !!t && t.servicePath === own.servicePath && !!t.entity);
   } catch {
     siblings = [];

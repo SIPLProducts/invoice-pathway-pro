@@ -70,4 +70,18 @@ function parseBatchResponse(raw) {
   return jsonChunks;
 }
 
-module.exports = { buildHeaderItemsBatch, parseBatchResponse };
+/**
+ * SAP answers a $batch with HTTP 200 even when the changeset failed; the
+ * failure is inside as "HTTP/1.1 4xx". Returns SAP's message, or null if all parts succeeded.
+ */
+function batchFailure(raw, parts = []) {
+  const text = typeof raw === "string" ? raw : String(raw || "");
+  const bad = text.match(/HTTP\/1\.1\s+([45]\d\d)[^\r\n]*/);
+  const errPart = parts.find((p) => p && typeof p === "object" && p.error);
+  if (!bad && !errPart) return null;
+  const e = errPart && errPart.error;
+  const detail = e && Array.isArray(e.details) && e.details.find((d) => d && d.message);
+  return (detail && detail.message) || (e && e.message) || (bad ? `SAP batch failed: ${bad[0]}` : "SAP batch failed");
+}
+
+module.exports = { buildHeaderItemsBatch, parseBatchResponse, batchFailure };

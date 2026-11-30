@@ -7,7 +7,7 @@
  */
 const express = require("express");
 const { sapGet, sapWrite, sapBatch, buildCookieFromHeaders } = require("../sapClient");
-const { buildHeaderItemsBatch, parseBatchResponse } = require("../util/batch");
+const { buildHeaderItemsBatch, parseBatchResponse, batchFailure } = require("../util/batch");
 const t = require("../sapTarget");
 
 const router = express.Router();
@@ -94,8 +94,17 @@ router.post("/batch", async (req, res, next) => {
       headerPath: (id) => `${t.headerEntity()}${t.headerKey(id)}`,
       itemPath: (id, no) => `${t.itemEntity()}${t.itemKey(id, no)}`,
     });
+    console.log(`[SAP BATCH] POST /$batch (gate ${gateId}, ${items.length} item(s))`);
+    console.log(`[SAP BATCH] request body:\n${body}`);
     const raw = await sapBatch(body, boundary, buildCookieFromHeaders(req));
-    res.json({ ok: true, parts: parseBatchResponse(raw) });
+    const parts = parseBatchResponse(raw);
+    console.log(`[SAP BATCH] response:\n${typeof raw === "string" ? raw : JSON.stringify(raw)}`);
+    console.log(`[SAP BATCH] parsed: ${JSON.stringify(parts)}`);
+    const failed = batchFailure(raw, parts);
+    if (failed) {
+      return res.status(502).json({ error: { code: "sap_batch_failed", message: failed } });
+    }
+    res.json({ ok: true, parts });
   } catch (e) {
     next(e);
   }

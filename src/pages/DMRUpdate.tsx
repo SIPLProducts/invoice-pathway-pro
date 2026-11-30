@@ -104,7 +104,7 @@ export default function DMRUpdate() {
                   <CardHeader><CardTitle className="text-base">Line items</CardTitle></CardHeader>
                   <CardContent>
                     <EditableItemsTable schema={viewSchema ?? schema} parentRow={found} items={items} itemUpdateApi={itemUpdateApi ?? undefined} onSaved={() => proxy.refresh()} />
-                    {!itemUpdateApi && <div className="mt-2 text-xs text-muted-foreground">No Update Item API configured — set one in <Link to="/sap/settings" className="font-semibold text-primary hover:underline">SAP Settings</Link> to edit line items.</div>}
+                    {!itemUpdateApi && <div className="mt-2 text-xs text-muted-foreground">No "Update Multiple DMR Line Items" API configured — set one in <Link to="/sap/settings" className="font-semibold text-primary hover:underline">SAP Settings</Link> to edit line items.</div>}
                   </CardContent>
                 </Card>
               )}

@@ -2,3 +2,4 @@
 - Middleware URL and proxy secret are global (Connection & Credentials tab, stored as reserved '__connection__' row in sap_api_configs) and override per-API values; why: change once, every API follows. SAP user/password stay in middleware/.env, never in the browser.
 - Middleware base URL is normalized by normalizeProxyBase: '/api' or a trailing '/api' means server root (callers append '/api/...'); why: Nginx same-origin deploys must not produce /api/api.
 - Shared SAP display/export path reads prefer exact properties, then a unique case/underscore-normalized match; why: saved response fields must work with PascalCase services without changing returned data or guessing ambiguous keys.
+- DMR line items are saved together via one SAP $batch call (middleware POST /api/gate/batch, only changed fields per changed line); item entity/key names come from the batch API's batchItemEndpoint; why: atomic multi-line save without hardcoding SAP names.

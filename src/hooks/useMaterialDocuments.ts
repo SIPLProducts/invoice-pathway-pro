@@ -1,0 +1,78 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSapApis } from "@/lib/sapApisStore";
+import { ensureSapConnectionLoaded, useSapConnection } from "@/lib/sapConnection";
+import { getSapTargetHeaders } from "@/lib/sapTarget";
+import { logTag } from "@/lib/sapCallLog";
+import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, readMaterialDocumentPage } from "@/lib/materialDocuments";
+import { describeFetchError, resolveProxySecret, resolveProxyUrl } from "./useSapProxy";
+
+export function useMaterialDocuments() {
+  const apis = useSapApis();
+  const connection = useSapConnection();
+  const allApi = useMemo(() => apis.find((a) => a.name === ALL_MAT_DOC_API), [apis]);
+  const gateApi = useMemo(() => apis.find((a) => a.name === GATE_MAT_DOC_API), [apis]);
+  const [rows, setRows] = useState<Record<string, unknown>[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [gateId, setGateId] = useState("");
+  const [lastFetched, setLastFetched] = useState<Date | null>(null);
+  const request = useRef<AbortController | null>(null);
+
+  const load = useCallback(async (gate = "") => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setGateId(gate.trim()); setRows([]); setError(null); setLastFetched(null); setLoading(true);
+    const api = gate.trim() ? gateApi : allApi;
+    let proxy = "";
+    try {
+      if (!api || api.status !== "Active") throw new Error(`Activate ${gate.trim() ? GATE_MAT_DOC_API : ALL_MAT_DOC_API} in API Settings.`);
+      await ensureSapConnectionLoaded();
+      if (controller.signal.aborted) return;
+      proxy = resolveProxyUrl(api);
+      if (!proxy) throw new Error("Set the middleware URL in Connection & Credentials first.");
+      let path: string | null = materialDocumentPath(api, gate);
+      const accumulated = new Map<string, Record<string, unknown>>();
+      const visited = new Set<string>();
+      while (path) {
+        if (visited.has(path)) throw new Error("SAP returned a repeated pagination link.");
+        visited.add(path);
+        const headers: Record<string, string> = {
+          Accept: "application/json", "ngrok-skip-browser-warning": "true",
+          ...getSapTargetHeaders(api), "x-sap-path": path, ...logTag(api.name, "fetch"),
+        };
+        const secret = resolveProxySecret(api);
+        if (secret) headers["x-proxy-secret"] = secret;
+        const response = await fetch(`${proxy}/api/odata`, { headers, signal: controller.signal });
+        const text = await response.text();
+        let data: unknown;
+        try { data = JSON.parse(text); } catch { throw new Error(`Middleware returned a non-JSON response (HTTP ${response.status}). Check the middleware URL.`); }
+        if (!response.ok) {
+          const message = getErrorMessage(data);
+          throw new Error(message || `SAP request failed (HTTP ${response.status}).`);
+        }
+        const page = readMaterialDocumentPage(data, api.rowsPath);
+        for (const row of page.rows) accumulated.set(materialDocumentKey(row), row);
+        path = page.next ? materialDocumentNextPath(page.next, path, api.baseUrl || connection.sapHost) : null;
+      }
+      if (!controller.signal.aborted) { setRows([...accumulated.values()]); setLastFetched(new Date()); }
+    } catch (e) {
+      if (!controller.signal.aborted) setError(describeFetchError(e, proxy));
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, [allApi, gateApi, connection.sapHost]);
+
+  useEffect(() => { void load(); return () => request.current?.abort(); }, [load]);
+  return { rows, loading, error, gateId, lastFetched, load, refresh: () => load(gateId) };
+}
+
+function getErrorMessage(data: unknown): string {
+  if (!data || typeof data !== "object" || !("error" in data)) return "";
+  const error = data.error;
+  if (!error || typeof error !== "object" || !("message" in error)) return typeof error === "string" ? error : "";
+  const message = error.message;
+  if (typeof message === "string") return message;
+  if (message && typeof message === "object" && "value" in message) return String(message.value);
+  return "";
+}

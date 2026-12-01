@@ -1,0 +1,54 @@
+import type { SapApi } from "./sapApisStore";
+import { getPath } from "./getPath";
+
+export const ALL_MAT_DOC_API = "Get All Material Documents";
+export const GATE_MAT_DOC_API = "Get Material Documents By Gate ID";
+const endpoint = "/sap/opu/odata4/sap/zsb_gatematdoc_o4/srvd/sap/zsd_gatematdoc/0001/ZC_GateMatDoc";
+const fields = [
+  ["MaterialDoc", "Material Doc"], ["MaterialDocYear", "Year"], ["MaterialDocItem", "Item"],
+  ["GateId", "Gate ID"], ["PostingDate", "Posting Date"], ["CreatedBy", "Created By"], ["CreatedAt", "Created At"],
+];
+export const MATERIAL_DOCUMENT_APIS: SapApi[] = [ALL_MAT_DOC_API, GATE_MAT_DOC_API].map((name) => ({
+  name,
+  description: name === ALL_MAT_DOC_API ? "Read all SAP material-document items." : "Read SAP material-document items for an entered Gate ID.",
+  baseUrl: "https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com",
+  endpoint: name === ALL_MAT_DOC_API ? endpoint : `${endpoint}?$filter=GateId eq '{gate_id}'`,
+  method: "GET", auth: "Basic", status: "Active", tag: "Proxy", type: "live",
+  autoSync: { enabled: false, frequencyMinutes: 5 }, rowsPath: "value", rowKey: "MaterialDoc",
+  proxyPath: "/api/odata", scripts: { csrfFetch: false },
+  responseHeaderFields: fields.map(([key, label]) => ({ key, label, type: key === "PostingDate" ? "date" : "string", showInTable: true })),
+  middleware: { url: "", secret: "", connectionMode: "Via Proxy Server" },
+}));
+
+export function materialDocumentPath(api: Pick<SapApi, "endpoint">, gateId?: string): string {
+  const raw = api.endpoint.trim();
+  if (!raw.startsWith("/sap/") || raw.includes("..")) throw new Error("Material-document API must use a /sap/ service path.");
+  if (raw.includes("{gate_id}") && !gateId?.trim()) throw new Error("Enter a Gate ID first.");
+  const filled = raw.replace(/\{gate_id\}/g, () => encodeURIComponent((gateId ?? "").trim().replace(/'/g, "''")));
+  if (/\{[^}]+\}/.test(filled)) throw new Error("Material-document API has an unsupported placeholder.");
+  return filled.replace(/ /g, "%20");
+}
+
+export function materialDocumentKey(row: Record<string, unknown>): string {
+  return JSON.stringify(["MaterialDoc", "MaterialDocYear", "MaterialDocItem", "GateId"].map((key) => String(getPath(row, key) ?? "")));
+}
+
+export function readMaterialDocumentPage(data: unknown, rowsPath = "value") {
+  const raw = getPath(data, rowsPath);
+  if (!Array.isArray(raw)) throw new Error("SAP did not return a material-document list.");
+  const rows = raw.filter((row): row is Record<string, unknown> => !!row && typeof row === "object" && !Array.isArray(row));
+  const next = data && typeof data === "object" && "@odata.nextLink" in data ? data["@odata.nextLink"] : null;
+  return { rows, next: typeof next === "string" ? next : null };
+}
+
+/** Follow only links inside the configured service on the configured SAP host. */
+export function materialDocumentNextPath(next: string, currentPath: string, baseUrl: string): string {
+  const base = new URL(baseUrl);
+  const current = new URL(currentPath, base);
+  const resolved = new URL(next, current);
+  const service = current.pathname.slice(0, current.pathname.lastIndexOf("/") + 1);
+  if (resolved.origin !== base.origin || !resolved.pathname.startsWith(service) || resolved.username || resolved.password) {
+    throw new Error("SAP returned a pagination link outside the configured service.");
+  }
+  return resolved.pathname + resolved.search;
+}

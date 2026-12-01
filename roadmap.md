@@ -1,4 +1,18 @@
-# Material document posting update
+# All Mat Doc
+- [x] Add the GRN menu entry, live read screen, and non-destructive API defaults.
+- [x] Add safe Gate ID filtering, pagination, search, and item identities.
+- [x] Run tests and signed-in desktop/mobile checks (all 69 tests passed; screen flows verified using simulated SAP responses; preview build OK).
+- [x] Attempt read-only live SAP verification; no SAP writes. Both API definitions are saved in Cloud.
+- [x] Explain the SAP rejection in plain language after the user requested clarification.
+- [ ] Load real material documents: blocked by SAP rejecting the supplied service with "Service 'ZSD_GATEMATDOC' repository 'SRVD' is not assigned to group 'ZSB_GATEMATDOC_O4'". The SAP team must confirm a working published GET address.
+
+## All Mat Doc files changed
+- `src/pages/AllMatDoc.tsx`, `src/hooks/useMaterialDocuments.ts`
+- `src/lib/materialDocuments.ts`, `src/lib/materialDocuments.test.ts`
+- `src/lib/sapApisStore.ts`, `src/App.tsx`, `src/components/AppShell.tsx`
+- `AGENTS.md`, `roadmap.md`, and the archived approved plan.
+
+## Previous material document posting update
 - [x] Update Gate-ID API defaults and saved configuration migration.
 - [x] Match single-item and multi-item payloads and highlight missing inputs.
 - [x] Handle all response documents; preserve edits on failure and reset on success.

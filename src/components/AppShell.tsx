@@ -70,6 +70,7 @@ const nav: NavItem[] = [
     prefixes: ["/grn"],
     children: [
       { to: "/grn/new", label: "Create GRN", icon: PackageCheck, end: true, screen: "grn" },
+      { to: "/grn/material-documents", label: "All Mat Doc", icon: Database, end: true, screen: "grn" },
       { to: "/grn", label: "GRN", icon: PackageCheck, end: true, screen: "grn" },
     ],
   },

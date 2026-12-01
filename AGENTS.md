@@ -4,3 +4,4 @@
 - Shared SAP display/export path reads prefer exact properties, then a unique case/underscore-normalized match; why: saved response fields must work with PascalCase services without changing returned data or guessing ambiguous keys.
 - DMR line items are saved together via one SAP $batch call (middleware POST /api/gate/batch, only changed fields per changed line); item entity/key names come from the batch API's batchItemEndpoint; why: atomic multi-line save without hardcoding SAP names.
 - Keep GRN posting payload validation, saved-contract refresh, and response deduplication in pure helpers; why: SAP request rules can be tested without creating live documents.
+- Read material documents through the configured generic OData route, with service-scoped pagination and composite item identities in pure helpers; why: all pages and distinct items must remain visible without adding SAP-specific middleware routes.

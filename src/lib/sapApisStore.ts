@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { refreshGrnPostConfig } from "./grnPostConfig";
+import { MATERIAL_DOCUMENT_APIS } from "./materialDocuments";
 
 export type SapMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
 export type SapAuth = "Basic" | "OAuth" | "Bearer" | "API Key";
@@ -488,6 +489,7 @@ const seed: SapApi[] = [
       deploymentMode: "Self-Hosted (Client Server)",
     },
   },
+  ...MATERIAL_DOCUMENT_APIS,
 ];
 
 

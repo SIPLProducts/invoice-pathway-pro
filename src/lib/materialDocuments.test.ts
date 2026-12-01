@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, MATERIAL_DOCUMENT_APIS, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, readMaterialDocumentPage } from "./materialDocuments";
+
+const all = MATERIAL_DOCUMENT_APIS.find((a) => a.name === ALL_MAT_DOC_API);
+const gate = MATERIAL_DOCUMENT_APIS.find((a) => a.name === GATE_MAT_DOC_API);
+const path = "/sap/opu/odata4/sap/zsb_gatematdoc_o4/srvd/sap/zsd_gatematdoc/0001/ZC_GateMatDoc";
+const host = "https://example.sap.test";
+const row = { MaterialDoc: "5000001585", MaterialDocYear: "2026", MaterialDocItem: "1", GateId: "0000000006", PostingDate: "2026-10-22", CreatedBy: "CB9980000000", CreatedAt: "2026-10-22T10:20:06.055765Z" };
+
+describe("material-document reads", () => {
+  it("uses the documented all-document entity", () => {
+    if (!all) throw new Error("Missing all-document API");
+    expect(materialDocumentPath(all)).toBe(path);
+    expect(all.method).toBe("GET");
+    expect(all.scripts?.csrfFetch).toBe(false);
+  });
+  it("matches the document's Gate ID filter and keeps leading zeros", () => {
+    if (!gate) throw new Error("Missing Gate ID API");
+    expect(materialDocumentPath(gate, "0000000006")).toBe(`${path}?$filter=GateId%20eq%20'0000000006'`);
+    expect(gate.method).toBe("GET");
+    expect(gate.scripts?.csrfFetch).toBe(false);
+  });
+  it("escapes apostrophes and query characters in Gate IDs", () => {
+    if (!gate) throw new Error("Missing Gate ID API");
+    expect(materialDocumentPath(gate, " a'b&x ")).toBe(`${path}?$filter=GateId%20eq%20'a''b%26x'`);
+  });
+  it("rejects a missing Gate ID and unresolved placeholders", () => {
+    if (!gate) throw new Error("Missing Gate ID API");
+    expect(() => materialDocumentPath(gate, " ")).toThrow("Enter a Gate ID");
+    expect(() => materialDocumentPath({ endpoint: `${path}?x={unknown}` })).toThrow("unsupported placeholder");
+  });
+  it("maps the exact SAP sample without changing identifiers or dates", () => {
+    expect(readMaterialDocumentPage({ value: [row], "@odata.context": "$metadata#ZC_GateMatDoc" })).toEqual({ rows: [row], next: null });
+  });
+  it("keeps separate document items and years distinct", () => {
+    const keys = [row, { ...row, MaterialDocItem: "2" }, { ...row, MaterialDocYear: "2025" }, { ...row, GateId: "0000000007" }].map(materialDocumentKey);
+    expect(new Set(keys).size).toBe(4);
+    expect(materialDocumentKey({ material_doc: "5000001585", material_doc_year: "2026", material_doc_item: "1", gate_id: "0000000006" })).toBe(materialDocumentKey(row));
+  });
+  it("reads pagination and resolves relative and absolute same-service links", () => {
+    expect(readMaterialDocumentPage({ value: [row], "@odata.nextLink": "ZC_GateMatDoc?$skiptoken=20" }).next).toBe("ZC_GateMatDoc?$skiptoken=20");
+    expect(materialDocumentNextPath("ZC_GateMatDoc?$skiptoken=20", path, host)).toBe(`${path}?$skiptoken=20`);
+    expect(materialDocumentNextPath(`${host}${path}?$skiptoken=40`, path, host)).toBe(`${path}?$skiptoken=40`);
+    expect(materialDocumentNextPath("?$skiptoken=60", path, host)).toBe(`${path}?$skiptoken=60`);
+  });
+  it("rejects pagination outside the configured service and host", () => {
+    expect(() => materialDocumentNextPath(`https://other.test${path}`, path, host)).toThrow("outside");
+    expect(() => materialDocumentNextPath("/sap/another/Entity", path, host)).toThrow("outside");
+    expect(() => materialDocumentNextPath(`https://user:pass@example.sap.test${path}`, path, host)).toThrow("outside");
+  });
+  it("rejects malformed collections instead of treating them as successful empty results", () => {
+    expect(() => readMaterialDocumentPage({ value: {} })).toThrow("did not return");
+    expect(readMaterialDocumentPage({ value: [] }).rows).toEqual([]);
+  });
+});

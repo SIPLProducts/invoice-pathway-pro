@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { refreshGrnPostConfig } from "./grnPostConfig";
 
 export type SapMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
 export type SapAuth = "Basic" | "OAuth" | "Bearer" | "API Key";
@@ -368,10 +369,10 @@ const seed: SapApi[] = [
   {
     name: "Post Mat Doc Against DMR",
     description:
-      "POSTs postGoodsReceiptByPo with PO number and item and returns the Material Document. Used by the Post button on Create GRN.",
+      "POSTs postGoodsReceipt against the selected Gate ID with per-item storage locations and serials. PO Number is sent only for a single item.",
     baseUrl: "https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com",
     endpoint:
-      "/sap/opu/odata4/sap/zsb_gate_entry_o4/srvd_a2x/sap/zsd_gate_entry/0001/GateHeader/com.sap.gateway.srvd_a2x.zsd_gate_entry.v0001.postGoodsReceiptByPo",
+      "/sap/opu/odata4/sap/zsb_gate_entry_o4/srvd_a2x/sap/zsd_gate_entry/0001/GateHeader('{gate_id}')/com.sap.gateway.srvd_a2x.zsd_gate_entry.v0001.postGoodsReceipt",
     method: "POST",
     auth: "Basic",
     status: "Active",
@@ -380,8 +381,7 @@ const seed: SapApi[] = [
     autoSync: { enabled: false, frequencyMinutes: 5 },
     rowKey: "gate_id",
     requestHeaderFields: [
-      { key: "PoNumber", label: "PO Number", type: "string" },
-      { key: "PoItem", label: "PO Item", type: "string" },
+      { key: "PoNumber", label: "PO Number (single item only)", type: "string", required: false },
       { key: "PostingDate", label: "Posting Date", type: "date" },
       { key: "StorageLocations", label: "Storage Locations", type: "string" },
       { key: "Serials", label: "Serials", type: "string" },
@@ -725,13 +725,15 @@ async function bootstrapCloud(): Promise<void> {
       console.warn("[sapApisStore] Endpoint refresh failed (non-fatal).", e);
     }
 
-    // Move "Post Mat Doc Against DMR" from postGoodsReceipt (Gate ID in URL) to postGoodsReceiptByPo.
+    // Refresh the selected Gate-ID posting contract; never migrate back to the PO-based action.
     try {
       const s = seed.find((x) => x.name === "Post Mat Doc Against DMR");
-      const old = cloud.filter((a) => a.name === s?.name && /\/postGoodsReceipt$/i.test((a.endpoint ?? "").replace(/.*\./, "/")));
-      if (s && old.length > 0) {
-        await bulkUpsert(old.map((a) => ({ ...a, endpoint: s.endpoint, description: s.description, requestHeaderFields: s.requestHeaderFields, responseHeaderFields: s.responseHeaderFields })));
-        cloud = await fetchAllFromCloud();
+      if (s) {
+        const changed = cloud.map((a) => ({ old: a, next: refreshGrnPostConfig(a, s) })).filter((a) => a.old !== a.next);
+        if (changed.length) {
+          await bulkUpsert(changed.map((a) => a.next));
+          cloud = await fetchAllFromCloud();
+        }
       }
     } catch (e) {
       console.warn("[sapApisStore] GRN post endpoint update failed (non-fatal).", e);

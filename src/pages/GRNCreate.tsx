@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChevronLeft, ChevronRight, Plus, Printer, RotateCcw, Save, Search, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useSapGrnPost } from "@/hooks/useSapGrnPost";
-import { buildGrnPostPayload, missingPoFields, missingSerialRows } from "@/lib/grnPostPayload";
+import { buildGrnPostPayload, missingGrnInputs, type GrnInputIssue } from "@/lib/grnPostPayload";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 
 type Row = Record<string, string | boolean>;
@@ -134,7 +134,7 @@ export default function GRNCreate() {
     purchasingGroup: "", orderedBy: "",
   });
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
-  const [missingSerials, setMissingSerials] = useState<Set<number>>(new Set());
+  const [missingInputs, setMissingInputs] = useState<GrnInputIssue[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const { selectedApi, apis } = useGateApis();
   const postApi = useMemo(() => apis.find((a) => a.status === "Active" && /postgoodsreceipt/i.test(a.endpoint ?? "")) ?? null, [apis]);
@@ -153,6 +153,7 @@ export default function GRNCreate() {
     return "";
   };
   const pickGate = (id: string) => {
+    setMissingInputs([]);
     setGateId(id);
     setSelected(null);
     if (!id) {
@@ -182,7 +183,7 @@ export default function GRNCreate() {
       poItem: str(it, "po_item"), item: str(it, "item_no"), vendor, supplier: vendor,
     })) : [emptyRow()]);
   };
-  const resetScreen = () => { setMissingSerials(new Set()); pickGate(""); setH((p) => ({ ...p, action: "", postDate: today })); };
+  const resetScreen = () => { pickGate(""); setH((p) => ({ ...p, action: "", postDate: today })); };
   const onPost = async () => {
     if (!gateId || !h.action) return;
     const id = gateId;
@@ -195,38 +196,42 @@ export default function GRNCreate() {
       await alertSuccess("GRN cancelled", `Material Document ${str(d, "cancel_ref_doc")} / ${str(d, "cancel_ref_year")} cancelled by ${str(d, "material_doc")} / ${str(d, "material_doc_year")} for Gate ${id}`);
       return;
     }
-    const missing = missingSerialRows(rows as Record<string, unknown>[]);
+    if (!rows.length) { await alertError("Items required", "Add at least one item before posting."); return; }
+    const missing = missingGrnInputs(rows, h.poNumber);
+    setMissingInputs(missing);
     if (missing.length) {
-      setMissingSerials(new Set(missing));
       setTimeout(() => {
-        const el = document.querySelector<HTMLInputElement>(`[data-serial-row="${missing[0]}"]`);
+        const first = missing[0];
+        const el = document.querySelector<HTMLInputElement>(`[data-grn-row="${first.row}"][data-grn-field="${first.field}"]`);
         el?.scrollIntoView({ block: "center", inline: "center" }); el?.focus();
       }, 50);
-      await alertError("Serial No. required", `Enter Serial No. for item ${missing.map((i) => String(rows[i].item ?? i + 1)).join(", ")} and post again.`);
+      const labels = { item: "Item No.", sloc: "Storage Location", serial: "Serial No.", purchaseOrder: "PO Number" };
+      await alertError("Required item fields missing", missing.map((issue) => `${labels[issue.field]} — item ${rows[issue.row].item || `line ${issue.row + 1}`}`).join("; ") + ". Enter the highlighted values and post again.");
       return;
     }
     const body = buildGrnPostPayload(h.postDate, rows as Record<string, unknown>[], { poNumber: h.poNumber, poItem: h.poItem });
-    const missingPo = missingPoFields(body);
-    if (missingPo.length) { await alertError(`${missingPo.join(" and ")} required`, "Enter it in the Items table (Purchase Order / PO Item) and post again."); return; }
     if (!body.PostingDate) { await alertError("Posting Date is required"); return; }
-    if (!body.StorageLocations) { await alertError("Storage Location is required", "Enter SLoc on a line item."); return; }
     if (!(await confirmAction(`Post GRN for Gate ${id}?`, `Posting date ${body.PostingDate ?? "-"}`))) return;
     const r = await grnPost.post(id, body);
     if (!r.ok) { await alertError("Post failed", r.error); return; }
     resetScreen();
-    const d = r.data ?? {};
-    const doc = str(d, "material_doc"); const yr = str(d, "material_doc_year");
-    await alertSuccess("GRN posted", doc ? `Material Document ${doc} / ${yr} posted for Gate ${id}${str(d, "service_entry_sheet") ? ` · Service Entry Sheet ${str(d, "service_entry_sheet")}` : ""}` : `Posted for Gate ${id}`);
+    const messages = (r.documents ?? []).map((d) => {
+      const doc = str(d, "material_doc"); const yr = str(d, "material_doc_year");
+      return doc ? `Material Document ${doc} / ${yr} posted for Gate ${str(d, "gate_id") || id}${str(d, "service_entry_sheet") ? ` · Service Entry Sheet ${str(d, "service_entry_sheet")}` : ""}` : `Posted for Gate ${id}`;
+    });
+    await alertSuccess("GRN posted", messages.join("; ") || `Posted for Gate ${id}`);
   };
   const set = (k: keyof typeof h, v: string | boolean) => setH((p) => ({ ...p, [k]: v }));
-  const setCell = (i: number, k: string, v: string | boolean) => { if (k === "serial") setMissingSerials((m) => { if (!m.has(i)) return m; const n = new Set(m); n.delete(i); return n; }); setRowsCell(i, k, v); };
-  const setRowsCell = (i: number, k: string, v: string | boolean) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const setCell = (i: number, k: string, v: string | boolean) => {
+    setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v, ...(k === "sloc" ? { storageLocation: v } : k === "storageLocation" ? { sloc: v } : {}) } : x)));
+    setMissingInputs((issues) => issues.filter((issue) => issue.row !== i || (issue.field !== k && !(issue.field === "sloc" && k === "storageLocation"))));
+  };
 
   return (
     <div className="min-w-0 max-w-full">
       <PageHeader
         title="Create GRN — Post Mat Doc Against DMR"
-        description="Post goods receipt against a purchase order (MIGO-style)."
+        description="Post goods receipt against a DMR."
         actions={
           <>
             <Button variant="outline" size="sm" className="border-primary/40 text-primary hover:bg-primary/10" onClick={() => toast.info("Check completed — no errors found")}>Check</Button>
@@ -366,10 +371,10 @@ export default function GRNCreate() {
                         <div className="flex justify-center"><Checkbox checked={!!r[c.key]} onCheckedChange={(v) => setCell(i, c.key, !!v)} /></div>
                       ) : c.type === "select" ? (
                         <select className={`${sel} h-8 min-w-[150px]`} value={String(r[c.key] ?? "")} onChange={(e) => setCell(i, c.key, e.target.value)}>
-                          {c.options!.map((o) => <option key={o}>{o}</option>)}
+                          {c.options?.map((o) => <option key={o}>{o}</option>)}
                         </select>
                       ) : (
-                        <Input data-serial-row={c.key === "serial" ? i : undefined} className={`h-8 ${c.w ?? "min-w-[110px]"} ${c.key === "serial" && missingSerials.has(i) ? "border-destructive bg-destructive/10 ring-1 ring-destructive" : ""}`} value={String(r[c.key] ?? "")} onChange={(e) => setCell(i, c.key, e.target.value)} />
+                        <Input aria-label={`${c.label} for line ${i + 1}`} data-grn-row={i} data-grn-field={c.key} aria-invalid={missingInputs.some((issue) => issue.row === i && issue.field === c.key)} className={`h-8 ${c.w ?? "min-w-[110px]"} ${missingInputs.some((issue) => issue.row === i && issue.field === c.key) ? "border-destructive bg-destructive/10 ring-1 ring-destructive" : ""}`} value={String(r[c.key] ?? "")} onChange={(e) => setCell(i, c.key, e.target.value)} />
                       )}
                     </td>
                   ))}

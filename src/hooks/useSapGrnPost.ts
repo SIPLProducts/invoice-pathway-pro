@@ -4,8 +4,9 @@ import { fillSapPath, getSapTargetHeaders } from "@/lib/sapTarget";
 import { resolveProxyUrl, resolveProxySecret } from "./useSapProxy";
 import { ensureSapConnectionLoaded } from "@/lib/sapConnection";
 import { logTag } from "@/lib/sapCallLog";
+import { grnResultDocuments } from "@/lib/grnPostResult";
 
-export interface GrnPostResult { ok: boolean; data?: Record<string, unknown>; error?: string }
+export interface GrnPostResult { ok: boolean; data?: Record<string, unknown>; documents?: Record<string, unknown>[]; error?: string }
 
 /** POSTs postGoodsReceipt for one Gate ID through the middleware OData route. */
 export function useSapGrnPost(api: SapApi | null | undefined) {
@@ -35,8 +36,8 @@ export function useSapGrnPost(api: SapApi | null | undefined) {
         const e = (data as { error?: { message?: string; details?: { message?: string }[] } } | null)?.error;
         return { ok: false, error: e?.details?.[0]?.message || e?.message || `SAP returned ${res.status}` };
       }
-      const v = (data as { value?: unknown[] } | null)?.value;
-      return { ok: true, data: ((Array.isArray(v) ? v[0] : data) ?? {}) as Record<string, unknown> };
+      const documents = grnResultDocuments(data);
+      return { ok: true, data: documents[0] ?? {}, documents };
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : String(e) };
     } finally {

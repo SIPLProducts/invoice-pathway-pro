@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import type { SapApi } from "./sapApisStore";
+import { refreshGrnPostConfig } from "./grnPostConfig";
+import { fillSapPath } from "./sapTarget";
+
+const current: SapApi = {
+  name: "Post Mat Doc Against DMR", description: "Gate-ID post", method: "POST", auth: "Basic", status: "Active", tag: "Proxy", type: "action",
+  autoSync: { enabled: false, frequencyMinutes: 5 },
+  endpoint: "/sap/opu/odata4/sap/zsb_gate_entry_o4/srvd_a2x/sap/zsd_gate_entry/0001/GateHeader('{gate_id}')/com.sap.gateway.srvd_a2x.zsd_gate_entry.v0001.postGoodsReceipt",
+  scripts: { csrfFetch: true }, requestHeaderFields: [{ key: "PoNumber", label: "PO Number (single item only)", type: "string", required: false }],
+};
+describe("Gate-ID posting configuration", () => {
+  it("fills the selected Gate ID, not a fixed example", () => {
+    expect(fillSapPath(current.endpoint, { gate_id: "2007260011" })).toBe(current.endpoint.replace("{gate_id}", "2007260011"));
+  });
+  it("migrates saved PO-based settings while preserving connection settings", () => {
+    const old = { ...current, endpoint: current.endpoint.replace("GateHeader('{gate_id}')", "GateHeader") + "ByPo", scripts: { csrfFetch: false, authUser: "TEST_USER" }, middleware: { url: "/api" } };
+    const next = refreshGrnPostConfig(old, current);
+    expect(next.endpoint).toBe(current.endpoint);
+    expect(next.scripts).toEqual({ csrfFetch: true, authUser: "TEST_USER" });
+    expect(next.middleware).toEqual({ url: "/api" });
+    expect(refreshGrnPostConfig(next, current)).toBe(next);
+  });
+  it("leaves cancellation and other APIs untouched", () => {
+    const cancel = { ...current, name: "Cancel Mat Doc Against DMR" };
+    expect(refreshGrnPostConfig(cancel, current)).toBe(cancel);
+  });
+});

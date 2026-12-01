@@ -288,3 +288,29 @@ body {
 .portal-alert-detail strong { color: hsl(var(--foreground)); }
 .portal-alert-detail span { font-variant-numeric: tabular-nums; }
 .portal-alert-group { border-top: 1px solid hsl(var(--border)); margin-top: .75rem; padding-top: .75rem; }
+
+/* All DMR: semantic GateStatus row tints, without changing SAP data. */
+:root {
+  --dmr-receipt-gradient: linear-gradient(90deg, hsl(var(--success) / .12), hsl(var(--success) / .035));
+  --dmr-service-gradient: linear-gradient(90deg, hsl(205 75% 45% / .12), hsl(205 75% 45% / .035));
+  --dmr-cancelled-gradient: linear-gradient(90deg, hsl(var(--destructive) / .10), hsl(var(--destructive) / .025));
+  --dmr-other-gradient: linear-gradient(90deg, hsl(var(--warning) / .14), hsl(var(--warning) / .035));
+  --dmr-row-hover: hsl(var(--muted) / .55);
+  --dmr-row-selected: hsl(var(--primary) / .06);
+  --dmr-row-selection-shadow: inset 3px 0 0 hsl(var(--primary));
+}
+.dark {
+  --dmr-receipt-gradient: linear-gradient(90deg, hsl(var(--success) / .19), hsl(var(--success) / .055));
+  --dmr-service-gradient: linear-gradient(90deg, hsl(205 75% 65% / .19), hsl(205 75% 65% / .055));
+  --dmr-cancelled-gradient: linear-gradient(90deg, hsl(var(--destructive) / .19), hsl(var(--destructive) / .055));
+  --dmr-other-gradient: linear-gradient(90deg, hsl(var(--warning) / .19), hsl(var(--warning) / .055));
+}
+.dmr-status-receipt { background-image: var(--dmr-receipt-gradient); }
+.dmr-status-service { background-image: var(--dmr-service-gradient); }
+.dmr-status-cancelled { background-image: var(--dmr-cancelled-gradient); }
+.dmr-status-other { background-image: var(--dmr-other-gradient); }
+.dmr-status-row:hover { background-color: var(--dmr-row-hover); }
+.dmr-status-row[data-state="selected"] {
+  background-color: var(--dmr-row-selected);
+  box-shadow: var(--dmr-row-selection-shadow);
+}

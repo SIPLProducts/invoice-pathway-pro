@@ -7,6 +7,7 @@ import type { ColumnDef } from "@/lib/sapApiSchemas";
 import logoUrl from "@/assets/rithwik-logo.png";
 import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
+import { dmrRowStatusClass } from "@/lib/dmrRowStatus";
 import { SapLiveTable } from "@/components/SapLiveTable";
 import { EditHeaderDialog } from "@/components/EditHeaderDialog";
 import { buildSchemaFromApi } from "@/lib/sapApiSchemas";
@@ -72,6 +73,7 @@ export default function SapGateEntries() {
                 onItemSaved={() => setRefreshKey((k) => k + 1)}
                 onDataChange={onDataChange}
                 selectable
+                rowClassName={dmrRowStatusClass}
               />
               {updateNeedsConfig && (
                 <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs text-foreground">

@@ -34,6 +34,8 @@ interface Props {
   itemUpdateApi?: SapApi;
   onItemSaved?: () => void;
   selectable?: boolean;
+  /** Optional presentation applied only to header data rows. */
+  rowClassName?: (row: Record<string, unknown>) => string;
   onRowClick?: (row: Record<string, unknown>) => void;
   /** Reports loaded rows, the displayed columns and the selected rows. */
   onDataChange?: (data: {
@@ -57,7 +59,7 @@ function formatCell(value: unknown, col: ColumnDef): string {
   }
 }
 
-export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick }: Props) {
+export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName }: Props) {
   const { rows: rawRows, loading, error, lastFetched, proxyConfigured, refresh } = useSapProxy(api, schema);
   // Add a derived Total Quantity (sum of line-item Quantity) to each header row.
   const rows = useMemo(() => {
@@ -351,7 +353,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
                 const editKey = keyFieldName ? row[keyFieldName] : undefined;
                 const canEdit = editKey !== undefined && editKey !== null && editKey !== "";
                 return (
-                  <TableRow key={key} className={cn("hover:bg-muted/30", (selectable || onRowClick) && "cursor-pointer")} onClick={() => { setSelectedKey(key); onRowClick?.(row); }} title={selectable ? "Click to select" : undefined} data-state={selectedKey === key ? "selected" : undefined}>
+                  <TableRow key={key} className={cn("hover:bg-muted/30", (selectable || onRowClick) && "cursor-pointer", rowClassName?.(row))} onClick={() => { setSelectedKey(key); onRowClick?.(row); }} title={selectable ? "Click to select" : undefined} data-state={selectedKey === key ? "selected" : undefined}>
                     {selectable && (
                       <TableCell className="w-10">
                         <input

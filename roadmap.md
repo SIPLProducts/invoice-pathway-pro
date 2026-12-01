@@ -55,3 +55,7 @@
 ## Clear result popups
 - [x] Separate Gate ID, material document/year, cancellation reference, and SES into labelled SweetAlert lines; use the same details for DMR updates and SES preview results.
 - [x] All 13 focused tests passed; signed-in simulated post/cancel flows verified at 1092×557 and 390×844: labelled line order, multiple documents and SES, duplicate removal, successful reset, long-error wrapping and preserved edits. Preview build OK; no live SAP writes.
+
+## All DMR GateStatus colors
+- [x] Confirm live statuses and add scoped semantic gradients: GR POSTED green, SES POSTED blue, CANCELLED rose, unknown amber and blank neutral.
+- [x] Verified real signed-in rows and simulated statuses at 1092×557 and 390×844, including hover, selection, blank/fallback values, dark mode and horizontal scrolling. All 19 relevant tests passed; preview build OK. No SAP writes.

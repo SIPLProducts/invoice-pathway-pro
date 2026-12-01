@@ -10,3 +10,5 @@
 - Keep GRN action choices and write eligibility in a shared pure helper; Display-mode controls and submit guards must use it so viewing cannot trigger SAP writes.
 
 - Render structured SweetAlert details through the shared alerts helper using text nodes; why: consistent readable results without interpreting SAP text as HTML.
+
+- Scope header-row presentation through an optional SapLiveTable rowClassName callback; why: All DMR status colors must not affect shared tables or SAP data.

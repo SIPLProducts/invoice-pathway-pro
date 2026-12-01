@@ -374,9 +374,8 @@ export default function SAPSettings() {
                 onError={(error) => toast.error("Export failed", { description: String(error) })}
               />
               <Button
-                variant="outline"
+                variant="upload"
                 size="sm"
-                effect="glow"
                 onClick={() => {
                   const input = document.createElement("input");
                   input.type = "file";

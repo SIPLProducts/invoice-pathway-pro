@@ -28,7 +28,7 @@ export function FileActionButton({
   className,
   disabled,
   variant = "outline",
-  effect = "glow",
+  effect = "fill",
   ...props
 }: FileActionButtonProps) {
   const [state, setState] = useState<FileActionState>("idle");

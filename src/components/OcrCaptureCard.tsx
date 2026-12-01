@@ -206,9 +206,8 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted }: Props)
             <Camera className="h-4 w-4" /> Take Photo
           </Button>
           <Button
-            variant="outline"
+            variant="upload"
             size="sm"
-            effect="glow"
             onClick={() => fileRef.current?.click()}
             disabled={loading}
           >

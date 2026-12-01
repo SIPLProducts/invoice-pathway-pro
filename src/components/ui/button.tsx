@@ -15,6 +15,9 @@ const buttonVariants = cva(
         warning: "button-warning button-outline border",
         destructive: "button-danger button-filled",
         destructiveOutline: "button-danger button-outline border",
+        pdf: "button-pdf button-outline border",
+        excel: "button-excel button-filled",
+        upload: "button-upload button-filled",
         outline: "button-info button-outline border",
         secondary: "button-brand button-outline border",
         ghost: "button-brand button-ghost",
@@ -22,7 +25,8 @@ const buttonVariants = cva(
       },
       effect: {
         fill: "button-fill",
-        glow: "button-glow",
+        // Backward-compatible file-action prop: every action now shares the fill sweep.
+        glow: "button-fill",
       },
       size: {
         default: "h-10 px-4 py-2",

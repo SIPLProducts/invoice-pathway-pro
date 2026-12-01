@@ -1,3 +1,8 @@
+# Coordinated file buttons and shared hover
+- [x] Add light-green PDF, green Excel, and navy upload/import variants.
+- [x] Use the same left-to-right fill animation for every action button, including New DMR Entry and file actions.
+- [x] Verify All DMR, OCR, New DMR Entry, responsive/dark states, and real downloads without SAP writes.
+
 # Clear buttons across all screens
 - [x] Fix shared regular and file-action contrast for rest, hover, focus, pressed, and disabled states.
 - [x] Clean up conflicting screen-specific styles and unclear icon-only controls.

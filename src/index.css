@@ -349,6 +349,14 @@ body {
   --button-info-gradient: linear-gradient(135deg, hsl(205 78% 32%), hsl(182 65% 32%));
   --button-warning-gradient: linear-gradient(135deg, hsl(30 90% 31%), hsl(40 85% 35%));
   --button-danger-gradient: linear-gradient(135deg, hsl(350 73% 36%), hsl(5 73% 43%));
+  --button-pdf-tone: 145 60% 27%;
+  --button-excel-tone: 145 65% 28%;
+  --button-upload-tone: 210 55% 38%;
+  --button-pdf-gradient: linear-gradient(135deg, hsl(145 48% 35%), hsl(150 52% 45%));
+  --button-excel-gradient: linear-gradient(135deg, hsl(145 65% 29%), hsl(155 70% 38%));
+  --button-upload-gradient: linear-gradient(135deg, hsl(215 55% 25%), hsl(210 55% 38%));
+  --button-pdf-rest: linear-gradient(135deg, hsl(145 55% 89%), hsl(150 60% 83%));
+  --button-upload-fill-shade: linear-gradient(90deg, hsl(210 55% 48% / .55), hsl(205 60% 58% / .35));
   --button-hover-shadow: 0 3px 9px -3px hsl(var(--button-tone, var(--button-brand-tone)) / .35), inset 0 1px 0 hsl(var(--button-on-fill) / .16);
   --navigation-gradient: linear-gradient(90deg, hsl(174 60% 26% / .8), hsl(174 60% 32% / .3));
 }
@@ -360,6 +368,13 @@ body {
   --button-info-tone: 202 85% 78%;
   --button-warning-tone: 40 85% 76%;
   --button-danger-tone: 350 85% 80%;
+  --button-pdf-tone: 145 60% 78%;
+  --button-excel-tone: 145 65% 75%;
+  --button-upload-tone: 210 70% 75%;
+  --button-pdf-gradient: linear-gradient(135deg, hsl(145 45% 34%), hsl(150 50% 43%));
+  --button-excel-gradient: linear-gradient(135deg, hsl(145 55% 30%), hsl(155 60% 38%));
+  --button-upload-gradient: linear-gradient(135deg, hsl(215 50% 32%), hsl(210 55% 45%));
+  --button-pdf-rest: linear-gradient(135deg, hsl(145 30% 20%), hsl(150 35% 25%));
   --ring: 174 65% 48%;
 }
 .portal-button {
@@ -371,6 +386,10 @@ body {
 .button-info { --button-tone: var(--button-info-tone); --button-gradient: var(--button-info-gradient); }
 .button-warning { --button-tone: var(--button-warning-tone); --button-gradient: var(--button-warning-gradient); }
 .button-danger { --button-tone: var(--button-danger-tone); --button-gradient: var(--button-danger-gradient); }
+.button-pdf { --button-tone: var(--button-pdf-tone); --button-gradient: var(--button-pdf-gradient); }
+.button-excel { --button-tone: var(--button-excel-tone); --button-gradient: var(--button-excel-gradient); }
+.button-upload { --button-tone: var(--button-upload-tone); --button-gradient: var(--button-upload-gradient); --button-fill-shade: var(--button-upload-fill-shade); }
+.button-pdf.button-outline { background: var(--button-pdf-rest); }
 .bg-gradient-primary, .bg-gradient-accent, .bg-gradient-success { --primary-foreground: var(--button-on-fill); }
 .button-filled { background: var(--button-gradient); color: hsl(var(--button-on-fill)); box-shadow: var(--shadow-sm); }
 .button-outline {
@@ -411,7 +430,6 @@ body {
   --field-bottom-gradient: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary-glow)), hsl(var(--primary) / .45));
   --card-polish-shadow: 0 2px 8px -4px hsl(var(--foreground) / .12);
   --button-fill-shade: linear-gradient(90deg, hsl(var(--foreground) / .18), hsl(var(--foreground) / .08));
-  --button-glow-gradient: linear-gradient(100deg, hsl(var(--primary)), hsl(var(--primary-glow)), hsl(var(--info)), hsl(var(--success)), hsl(var(--primary)));
 }
 .dark {
   --field-filled-gradient: linear-gradient(110deg, hsl(var(--primary) / .10), hsl(var(--primary-glow) / .19));
@@ -462,53 +480,6 @@ table :is(td, th):is(.py-3, .py-4, .p-4) { padding-block: .5rem; }
 .portal-alert-button:not(:disabled):is(:hover, :focus-visible, :active) { color: hsl(var(--button-on-fill)); }
 .portal-button.button-fill.button-ghost:not(:disabled):is(:hover, :focus-visible, :active) { background: transparent; }
 
-/* File-action glow: separate outer halo and inner surface, no fill sweep. */
-.portal-button.button-glow {
-  isolation: isolate;
-  overflow: visible;
-  --glow-surface: linear-gradient(135deg, hsl(var(--button-tone) / var(--button-rest-start)), hsl(var(--button-tone) / var(--button-rest-end)));
-}
-.portal-button.button-glow:not(.absolute):not(.fixed) { position: relative; }
-.portal-button.button-glow.button-filled { --glow-surface: var(--button-gradient); }
-.portal-button.button-glow.button-ghost { --glow-surface: hsl(var(--button-tone) / .06); }
-.portal-button.button-glow::before {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  z-index: -2;
-  border-radius: inherit;
-  background: var(--button-glow-gradient);
-  background-size: 300% 100%;
-  filter: blur(4px);
-  opacity: 0;
-  transition: opacity 200ms ease;
-  animation: portal-button-glow 4s linear infinite;
-  animation-play-state: paused;
-  pointer-events: none;
-}
-.portal-button.button-glow::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--glow-surface);
-  pointer-events: none;
-}
-.portal-button.button-glow:not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible)::before {
-  opacity: .85;
-  animation-play-state: running;
-}
-.portal-button.button-glow:not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible, :active) {
-  --glow-surface: var(--button-gradient);
-  color: hsl(var(--button-on-fill));
-  border-color: hsl(var(--button-tone) / .65);
-  box-shadow: var(--button-hover-shadow);
-}
-@keyframes portal-button-glow {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-}
 /* Stable file-action labels reserve the widest state, preventing nearby controls from moving. */
 .file-action-labels { display: inline-grid; align-items: center; }
 .file-action-label { grid-area: 1 / 1; transition: opacity 150ms ease; }
@@ -521,6 +492,6 @@ table :is(td, th):is(.py-3, .py-4, .p-4) { padding-block: .5rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .portal-button, .portal-button.button-fill:not(.button-link), .portal-button.button-glow, .portal-button.login-submit, .portal-alert-button, .file-action-label { transition: none; }
-  .portal-button.button-fill:not(.button-link)::before, .portal-button.button-glow::before, .portal-alert-button::before, .file-action-button .animate-spin, .file-action-button .file-action-state-icon { transition: none; animation: none; }
+  .portal-button, .portal-button.button-fill:not(.button-link), .portal-button.login-submit, .portal-alert-button, .file-action-label { transition: none; }
+  .portal-button.button-fill:not(.button-link)::before, .portal-alert-button::before, .file-action-button .animate-spin, .file-action-button .file-action-state-icon { transition: none; animation: none; }
 }

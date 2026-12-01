@@ -155,6 +155,7 @@ export default function SapGateEntries() {
           <div className="flex flex-col items-start gap-1 sm:items-end">
             <div className="flex flex-wrap items-center gap-2">
               <FileActionButton
+                variant="pdf"
                 label="Download PDF"
                 icon={<FileDown aria-hidden="true" />}
                 disabled={data.selected.length !== 1}
@@ -167,6 +168,7 @@ export default function SapGateEntries() {
                 onError={(error) => toast.error("Could not create PDF", { description: String(error) })}
               />
               <FileActionButton
+                variant="excel"
                 label="Download Excel"
                 icon={<FileSpreadsheet aria-hidden="true" />}
                 disabled={data.rows.length === 0}

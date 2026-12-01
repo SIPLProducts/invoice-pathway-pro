@@ -35,7 +35,7 @@ export default function Documents() {
         title="Document Vault"
         description="Secure invoice & supporting document storage with versioning and access control."
         actions={
-          <Button effect="glow" size="sm" className="bg-gradient-primary"><Upload className="h-4 w-4" />Upload</Button>
+          <Button variant="upload" size="sm"><Upload className="h-4 w-4" />Upload</Button>
         }
       />
 

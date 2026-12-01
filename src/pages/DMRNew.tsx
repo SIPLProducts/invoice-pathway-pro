@@ -4,7 +4,7 @@ import { alertError, alertSuccess } from "@/lib/alerts";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Save, Send, Plus, Trash2, Loader2, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Save, Send, Plus, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useSapApis, GATE_AMOUNT_KEYS, type FieldDef, type SapApi } from "@/lib/sapApisStore";
 import { useSapCreate } from "@/hooks/useSapCreate";
@@ -274,7 +274,6 @@ export default function DMRNew() {
   }, [ocr, api, ocrApplied, itemFields.length]);
 
   const { submit, loading, proxyConfigured } = useSapCreate(api ?? null);
-  const [created, setCreated] = useState<{ id: string; data: Record<string, unknown> } | null>(null);
   const poLookup = useSapPoLookup();
   const obdLookup = useSapObdLookup();
 
@@ -342,8 +341,8 @@ export default function DMRNew() {
       const norm = (k: string) => k.toLowerCase().replace(/_/g, "");
       const want = norm(api.rowKey ?? "GateId");
       const idKey = Object.keys(d).find((k) => norm(k) === want) ?? Object.keys(d).find((k) => norm(k) === "gateid");
-      setCreated({ id: idKey ? String(d[idKey] ?? "") : "", data: d });
-      void alertSuccess("DMR created", idKey ? `Gate ID ${String(d[idKey] ?? "")}` : undefined);
+      await alertSuccess("DMR created", idKey ? `Gate ID ${String(d[idKey] ?? "")}` : undefined);
+      navigate("/dmr/sap-gate-entries");
     } else {
       const sapErr = (res.sapBody as { error?: { hint?: string; code?: string } } | undefined)
         ?.error;
@@ -361,69 +360,8 @@ export default function DMRNew() {
     }
   };
 
-  const createdItems = created ? ((created.data[api?.childKey ?? "_Item"] as unknown[] | undefined) ?? []) : [];
-  const createdFields = created
-    ? headerFieldsRaw
-        .filter((f) => f.sendToSap !== false)
-        .map((f) => ({ label: f.label || f.key, value: created.data[f.key] ?? header[f.key] }))
-        .filter((x) => x.value !== undefined && x.value !== null && x.value !== "")
-    : [];
-
   return (
     <>
-      <Dialog
-        open={!!created}
-        onOpenChange={(o) => {
-          if (!o) {
-            setCreated(null);
-            navigate("/dmr/sap-gate-entries");
-          }
-        }}
-      >
-        <DialogContent className="flex max-h-[85vh] max-w-lg flex-col gap-3 p-5 text-center">
-          <div className="mx-auto flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-4 border-success/30 bg-success/10 animate-in zoom-in-50 duration-500">
-            <CheckCircle2 className="h-8 w-8 text-success" />
-          </div>
-          <DialogTitle className="text-xl">DMR Created!</DialogTitle>
-          <p className="-mt-2 text-xs text-muted-foreground">Gate entry saved in SAP successfully.</p>
-          <div className="mx-auto shrink-0 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2">
-            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Gate ID</div>
-            <div className="font-mono text-xl font-bold text-primary">{created?.id || "—"}</div>
-          </div>
-          <div className="grid max-h-[40vh] min-h-0 grid-cols-1 overflow-y-auto rounded-md border text-left text-xs sm:grid-cols-2">
-            {createdFields.map((x) => (
-              <div key={x.label} className="flex justify-between gap-3 border-b px-3 py-1">
-                <span className="text-muted-foreground">{x.label}</span>
-                <span className="truncate font-medium">{String(x.value)}</span>
-              </div>
-            ))}
-            <div className="flex justify-between gap-3 px-3 py-1">
-              <span className="text-muted-foreground">Line items</span>
-              <span className="font-medium">{createdItems.length || items.length}</span>
-            </div>
-          </div>
-          <div className="flex shrink-0 justify-center gap-2 pt-1">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setCreated(null);
-                setHeader(emptyRowFromFields(headerFields));
-                setItems([emptyRowFromFields(itemFields)]);
-              }}
-            >
-              Create another
-            </Button>
-            <Button
-              onClick={() => {
-                setCreated(null);
-                navigate("/dmr/sap-gate-entries");
-              }}
-            >
-              OK
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
       <Link
         to="/dmr/sap-gate-entries"
         className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"

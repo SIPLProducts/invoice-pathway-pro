@@ -23,8 +23,9 @@
 
 ## Technical files
 
-- `src/index.css` — semantic PDF/Excel colors and shared animation.
+- `src/index.css` — semantic PDF/Excel/upload colors and shared animation.
 - `src/components/ui/button.tsx` — button variants and common effect.
 - `src/components/ui/file-action-button.tsx` — matching file-action behavior and state colors.
 - `src/pages/SapGateEntries.tsx` — light-green PDF and green Excel assignments.
-- Small cleanups only in screens still requesting the old glow effect.
+- `src/components/OcrCaptureCard.tsx` — navy Upload PDF / Image treatment.
+- Small cleanups only in screens still requesting the old glow effect or using matching upload/import controls.

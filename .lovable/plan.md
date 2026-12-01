@@ -1,34 +1,36 @@
-# Radiant light buttons: Save Draft, Submit to SAP, Download Excel
+# Radiant light buttons across the application
 
-Make these three buttons use the same light radiant treatment Download PDF already has: a soft tinted background at rest, the action's colour in the label and icon, and the left-to-right radiant gradient sweep with white text on hover.
+Make all save, submit, and export buttons use the same soft radiant green treatment as Download PDF: a light gradient background at rest, readable green labels and icons, and the same left-to-right gradient fill on hover. Save Draft, Submit to SAP, and Download Excel will look identical; Submit to SAP will not have stronger emphasis.
 
 ## What changes
 
 1. **Shared radiant resting background** (`src/index.css`)
-   - Add light radiant rest gradients for the success and Excel actions, mirroring the existing PDF one, with dark-mode equivalents.
-   - Let the outline presentation take its resting background from a per-action token instead of a single generic tint, so each action keeps its own radiant look.
+   - Share Download PDF's resting gradient, label colour, and hover gradient across save, submit, and export actions, with dark-mode equivalents.
+   - Keep the existing left-to-right fill animation and readable labels throughout the transition.
 2. **Button variants** (`src/components/ui/button.tsx`)
-   - Download Excel moves from the solid strong-green fill to the radiant light treatment.
-   - Add a soft success variant used by save/submit actions.
-3. **New DMR Entry screen** (`src/pages/DMRNew.tsx`)
-   - Save Draft and Submit to SAP use the soft success variant.
-   - Labels, icons, loading text, disabled rules, and click behaviour stay exactly as they are.
+   - Download Excel and the shared success variant move from solid gradients to the PDF-style soft radiant treatment.
+   - Provide a shared export treatment for exports currently using other variants, without changing unrelated information buttons.
+3. **Application-wide save, submit, and export controls**
+   - Apply the same treatment in New DMR Entry, SES forms, header/item edit controls, approvals, and administration/settings screens.
+   - Include PDF, Excel, Tracker export, API export, and other existing export controls.
+   - Preserve labels, icons, loading text, disabled rules, confirmations, and click behaviour.
+   - Keep upload/import controls in their existing distinct navy treatment; retain the shared fill animation. Do not recolour destructive, cancel, navigation, or sign-in actions.
 
 ## Result
 
-- At rest: Download PDF, Download Excel, Save Draft and Submit to SAP all read as soft radiant green pills with coloured text.
+- At rest: Download PDF, Download Excel, Save Draft, Submit to SAP, and equivalent save/submit/export actions share the same soft radiant green background and coloured text.
 - On hover: the radiant gradient fills left to right and the text turns white, the same animation everywhere.
 - Dark mode, phone widths, keyboard focus and reduced motion keep working.
 - No SAP request, payload, validation or download behaviour changes.
 
 ## Technical details
 
-- `src/index.css`: new `--button-success-rest` and `--button-excel-rest` tokens (light + `.dark`); `.button-outline` background becomes `var(--button-rest, <current tone tint>)`; `--button-rest` mapped per action (pdf, excel, success-outline). The existing `.button-fill` sweep already applies to outline buttons, so no animation work is needed.
-- `src/components/ui/button.tsx`: `excel: "button-excel button-outline border"`; new `successSoft: "button-success button-outline border"`.
-- `src/pages/DMRNew.tsx`: `variant="successSoft"` on Save Draft and Submit to SAP.
-- Verification: `oj typecheck -b --noEmit`, project tests, and a signed-in Playwright pass at 1092x557 and 390x844 checking resting colour, hover frames, dark mode, and that both real downloads still start with no SAP write.
+- `src/index.css`: use semantic tokens shared with the PDF treatment for success and export resting/hover colours in light and dark themes. Preserve the existing fill layer and validation/disabled styling.
+- `src/components/ui/button.tsx`: make success and Excel variants soft radiant; provide a matching export variant if needed.
+- Audit page and component save/submit/export usages, updating variants and removing conflicting local colour overrides only where required. Keep presentation changes separate from action handlers.
+- Verification: run relevant existing tests and check the preview's build result; verify signed-in screens at 1092×557 and 390×844, resting and hover states, keyboard focus, dark mode, reduced motion, and actual PDF/Excel/JSON downloads. Do not send live SAP writes or modify real records during visual checks.
 
-## Open points
+## Confirmed choices
 
-- Scope: only these three buttons, or every save/submit/export button across the app.
-- Emphasis: all three identical, or Submit to SAP kept stronger than Save Draft.
+- Scope: all save, submit, and export buttons throughout the app.
+- Emphasis: the same soft radiant green appearance as Download PDF; no stronger Submit to SAP styling.

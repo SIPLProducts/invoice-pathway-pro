@@ -1,13 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { FileSpreadsheet, FileDown, Loader2 } from "lucide-react";
+import { FileSpreadsheet, FileDown, Loader2, CheckCircle2, ClipboardCheck, Ban, CircleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { exportDmrExcel, exportDmrPdf } from "@/lib/dmrExport";
 import type { ColumnDef } from "@/lib/sapApiSchemas";
 import logoUrl from "@/assets/rithwik-logo.png";
 import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
-import { dmrRowStatusClass } from "@/lib/dmrRowStatus";
+import { dmrRowStatusClass, dmrRowStatusTone } from "@/lib/dmrRowStatus";
+import { getPath } from "@/lib/getPath";
+import { Badge } from "@/components/ui/badge";
 import { SapLiveTable } from "@/components/SapLiveTable";
 import { EditHeaderDialog } from "@/components/EditHeaderDialog";
 import { buildSchemaFromApi } from "@/lib/sapApiSchemas";
@@ -16,6 +18,20 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+
+function renderDmrCell(row: Record<string, unknown>, column: ColumnDef) {
+  if (column.path.replace(/_/g, "").toLowerCase() !== "gatestatus") return undefined;
+  const value = getPath(row, column.path);
+  const tone = dmrRowStatusTone(row);
+  if (!tone) return <span className="text-muted-foreground">—</span>;
+  const Icon = tone === "receipt" ? CheckCircle2 : tone === "service" ? ClipboardCheck : tone === "cancelled" ? Ban : CircleAlert;
+  return (
+    <Badge variant="outline" className="dmr-status-badge gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold">
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      {String(value ?? "")}
+    </Badge>
+  );
+}
 
 export default function SapGateEntries() {
   const [editing, setEditing] = useState<{ row: Record<string, unknown> } | null>(null);
@@ -74,6 +90,7 @@ export default function SapGateEntries() {
                 onDataChange={onDataChange}
                 selectable
                 rowClassName={dmrRowStatusClass}
+                renderCell={renderDmrCell}
               />
               {updateNeedsConfig && (
                 <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs text-foreground">

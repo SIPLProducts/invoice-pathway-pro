@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,8 @@ interface Props {
   selectable?: boolean;
   /** Optional presentation applied only to header data rows. */
   rowClassName?: (row: Record<string, unknown>) => string;
+  /** Optional header-cell presentation; undefined retains standard formatting. */
+  renderCell?: (row: Record<string, unknown>, column: ColumnDef) => ReactNode;
   onRowClick?: (row: Record<string, unknown>) => void;
   /** Reports loaded rows, the displayed columns and the selected rows. */
   onDataChange?: (data: {
@@ -59,7 +61,7 @@ function formatCell(value: unknown, col: ColumnDef): string {
   }
 }
 
-export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName }: Props) {
+export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName, renderCell }: Props) {
   const { rows: rawRows, loading, error, lastFetched, proxyConfigured, refresh } = useSapProxy(api, schema);
   // Add a derived Total Quantity (sum of line-item Quantity) to each header row.
   const rows = useMemo(() => {
@@ -375,7 +377,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
                           c.align === "right" && "text-right font-mono",
                         )}
                       >
-                        {formatCell(getPath(row, c.path), c)}
+                        {renderCell?.(row, c) ?? formatCell(getPath(row, c.path), c)}
                       </TableCell>
                     ))}
                     {hasChildren && (

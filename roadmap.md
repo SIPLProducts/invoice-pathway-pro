@@ -1,4 +1,8 @@
 # Revised material-document posting payload
+## Clearer All DMR status presentation
+- [x] Strengthen scoped row gradients and add highlighted GateStatus badges with icons and row accents.
+- [x] All 76 tests passed; signed-in real SAP rows and simulated status variants verified on desktop/phone, including selection, scrolling, light/dark appearances and unchanged item popups. Preview build OK; no SAP writes.
+
 - [x] Send only PostingDate, StorageLocations and Serials with sequential row prefixes starting at 1.
 - [x] Align the saved posting contract and remove the single-row PO validation; saved Cloud fields verified.
 - [x] All 17 focused tests passed; intercepted signed-in submissions match both exact examples, missing serials block posting, failure preserves edits, and original SAP item IDs remain unchanged. No live SAP writes.

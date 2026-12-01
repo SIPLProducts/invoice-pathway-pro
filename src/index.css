@@ -291,24 +291,39 @@ body {
 
 /* All DMR: semantic GateStatus row tints, without changing SAP data. */
 :root {
-  --dmr-receipt-gradient: linear-gradient(90deg, hsl(var(--success) / .12), hsl(var(--success) / .035));
-  --dmr-service-gradient: linear-gradient(90deg, hsl(205 75% 45% / .12), hsl(205 75% 45% / .035));
-  --dmr-cancelled-gradient: linear-gradient(90deg, hsl(var(--destructive) / .10), hsl(var(--destructive) / .025));
-  --dmr-other-gradient: linear-gradient(90deg, hsl(var(--warning) / .14), hsl(var(--warning) / .035));
-  --dmr-row-hover: hsl(var(--muted) / .55);
+  --dmr-receipt-gradient: linear-gradient(90deg, hsl(var(--success) / .24), hsl(var(--success) / .14));
+  --dmr-service-gradient: linear-gradient(90deg, hsl(205 75% 45% / .24), hsl(205 75% 45% / .14));
+  --dmr-cancelled-gradient: linear-gradient(90deg, hsl(var(--destructive) / .22), hsl(var(--destructive) / .12));
+  --dmr-other-gradient: linear-gradient(90deg, hsl(var(--warning) / .26), hsl(var(--warning) / .14));
+  --dmr-receipt-ink: 150 70% 23%;
+  --dmr-service-ink: 205 85% 30%;
+  --dmr-cancelled-ink: 350 75% 34%;
+  --dmr-other-ink: 35 85% 27%;
+  --dmr-row-hover: hsl(var(--foreground) / .04);
   --dmr-row-selected: hsl(var(--primary) / .06);
-  --dmr-row-selection-shadow: inset 3px 0 0 hsl(var(--primary));
+  --dmr-row-selection-shadow: inset 0 1px 0 hsl(var(--primary) / .7), inset 0 -1px 0 hsl(var(--primary) / .7);
 }
 .dark {
-  --dmr-receipt-gradient: linear-gradient(90deg, hsl(var(--success) / .19), hsl(var(--success) / .055));
-  --dmr-service-gradient: linear-gradient(90deg, hsl(205 75% 65% / .19), hsl(205 75% 65% / .055));
-  --dmr-cancelled-gradient: linear-gradient(90deg, hsl(var(--destructive) / .19), hsl(var(--destructive) / .055));
-  --dmr-other-gradient: linear-gradient(90deg, hsl(var(--warning) / .19), hsl(var(--warning) / .055));
+  --dmr-receipt-gradient: linear-gradient(90deg, hsl(var(--success) / .28), hsl(var(--success) / .17));
+  --dmr-service-gradient: linear-gradient(90deg, hsl(205 75% 65% / .28), hsl(205 75% 65% / .17));
+  --dmr-cancelled-gradient: linear-gradient(90deg, hsl(var(--destructive) / .28), hsl(var(--destructive) / .17));
+  --dmr-other-gradient: linear-gradient(90deg, hsl(var(--warning) / .28), hsl(var(--warning) / .17));
+  --dmr-receipt-ink: 150 65% 78%;
+  --dmr-service-ink: 205 85% 80%;
+  --dmr-cancelled-ink: 350 85% 83%;
+  --dmr-other-ink: 40 85% 78%;
 }
-.dmr-status-receipt { background-image: var(--dmr-receipt-gradient); }
-.dmr-status-service { background-image: var(--dmr-service-gradient); }
-.dmr-status-cancelled { background-image: var(--dmr-cancelled-gradient); }
-.dmr-status-other { background-image: var(--dmr-other-gradient); }
+.dmr-status-receipt { background-image: var(--dmr-receipt-gradient); --dmr-status-ink: var(--dmr-receipt-ink); }
+.dmr-status-service { background-image: var(--dmr-service-gradient); --dmr-status-ink: var(--dmr-service-ink); }
+.dmr-status-cancelled { background-image: var(--dmr-cancelled-gradient); --dmr-status-ink: var(--dmr-cancelled-ink); }
+.dmr-status-other { background-image: var(--dmr-other-gradient); --dmr-status-ink: var(--dmr-other-ink); }
+.dmr-status-row { border-bottom-color: hsl(var(--dmr-status-ink) / .22); }
+.dmr-status-row > td:first-child { box-shadow: inset 3px 0 0 hsl(var(--dmr-status-ink) / .65); }
+.dmr-status-badge {
+  color: hsl(var(--dmr-status-ink));
+  background-color: hsl(var(--background) / .8);
+  border-color: hsl(var(--dmr-status-ink) / .4);
+}
 .dmr-status-row:hover { background-color: var(--dmr-row-hover); }
 .dmr-status-row[data-state="selected"] {
   background-color: var(--dmr-row-selected);

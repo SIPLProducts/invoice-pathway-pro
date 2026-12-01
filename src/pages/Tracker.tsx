@@ -213,7 +213,7 @@ export default function Tracker() {
         actions={
           <>
             <Button variant="outline" size="sm"><Filter className="h-4 w-4" />Advanced</Button>
-            <Button variant="info" size="sm" onClick={() => exportTracker(cols, filtered)} disabled={!filtered.length}><Download className="h-4 w-4" />Export</Button>
+            <Button variant="info" effect="glow" size="sm" onClick={() => exportTracker(cols, filtered)} disabled={!filtered.length}><Download className="h-4 w-4" />Export</Button>
           </>
         }
       />

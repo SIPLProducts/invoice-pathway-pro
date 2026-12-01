@@ -166,6 +166,7 @@ export default function SapGateEntries() {
           <>
             <Button
               variant="outline"
+              effect="glow"
               disabled={data.selected.length !== 1 || pdfBusy}
               onClick={async () => {
                 const row = data.selected[0];
@@ -184,6 +185,7 @@ export default function SapGateEntries() {
             </Button>
             <Button
               variant="outline"
+              effect="glow"
               disabled={data.rows.length === 0}
               onClick={() =>
                 exportDmrExcel(data.rows, data.columns, childKey, data.childColumns)

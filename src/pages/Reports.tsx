@@ -36,8 +36,8 @@ export default function Reports() {
             <p className="mt-1 flex-1 text-sm text-muted-foreground">{r.description}</p>
             <div className="mt-4 flex items-center gap-2">
               <Button variant="outline" size="sm" className="flex-1">View</Button>
-              <Button variant="outline" size="sm"><Download className="h-4 w-4" />XLS</Button>
-              <Button variant="outline" size="sm"><Download className="h-4 w-4" />PDF</Button>
+              <Button variant="outline" effect="glow" size="sm"><Download className="h-4 w-4" />XLS</Button>
+              <Button variant="outline" effect="glow" size="sm"><Download className="h-4 w-4" />PDF</Button>
             </div>
           </div>
         ))}

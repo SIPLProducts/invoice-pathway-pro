@@ -71,3 +71,8 @@
 ## Filled fields and compact application styling
 - [x] Apply filled-field teal gradients, animated action fills, and restrained card refinement.
 - [x] Compact shared and spacious native tables; verified signed-in filled/cleared fields at desktop/phone sizes, light/dark appearances, Sign in fill progression and reduced motion. All 76 tests passed; preview build OK. No SAP writes; live All DMR rows were unavailable during this check.
+
+## Bottom-only fields and reference button effects
+- [x] Remove field side borders and replace regular button sweeps with isolated fill layers, preserving positioned icon controls.
+- [x] Mark file-action buttons for semantic animated glow without changing click behavior.
+- [x] All 76 regression tests passed; preview build OK. Verified signed-in DMR/GRN fields, fill progression/reversal, desktop/phone and light/dark glow, keyboard focus, simulated validation styling and reduced motion. Tracker XLSX download and OCR file selection/readback worked; no extraction or SAP writes. Sign-in password visibility and placement retained.

@@ -240,7 +240,7 @@ export default function SAPSettings() {
                 <Activity className="h-4 w-4" />
                 {testing ? "Testing…" : "Test SAP connection"}
               </Button>
-              <Button variant="outline" size="sm" className="gap-2">
+              <Button variant="outline" effect="glow" size="sm" className="gap-2">
                 <Download className="h-4 w-4" /> Download PDF
               </Button>
             </div>
@@ -355,6 +355,7 @@ export default function SAPSettings() {
               <Button
                 variant="outline"
                 size="sm"
+                effect="glow"
                 onClick={() => {
                   try {
                     const json = exportApis();
@@ -379,6 +380,7 @@ export default function SAPSettings() {
               <Button
                 variant="outline"
                 size="sm"
+                effect="glow"
                 onClick={() => {
                   const input = document.createElement("input");
                   input.type = "file";

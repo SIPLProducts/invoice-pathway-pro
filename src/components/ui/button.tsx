@@ -20,6 +20,10 @@ const buttonVariants = cva(
         ghost: "button-brand button-ghost",
         link: "button-brand button-link underline-offset-4 hover:underline",
       },
+      effect: {
+        fill: "button-fill",
+        glow: "button-glow",
+      },
       size: {
         default: "h-10 px-4 py-2",
         sm: "h-9 rounded-md px-3",
@@ -30,6 +34,7 @@ const buttonVariants = cva(
     defaultVariants: {
       variant: "default",
       size: "default",
+      effect: "fill",
     },
   },
 );
@@ -41,9 +46,9 @@ export interface ButtonProps
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, effect, asChild = false, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
-    return <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />;
+    return <Comp className={cn(buttonVariants({ variant, size, effect, className }))} ref={ref} {...props} />;
   },
 );
 Button.displayName = "Button";

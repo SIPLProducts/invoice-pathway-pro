@@ -82,7 +82,7 @@ export function InstallPwaButton() {
   };
 
   return (
-    <Button variant="outline" size="sm" className="gap-1.5" onClick={handleInstall}>
+    <Button variant="outline" effect="glow" size="sm" className="gap-1.5" onClick={handleInstall}>
       <Download className="h-4 w-4" />
       <span className="hidden md:inline">Install app</span>
     </Button>

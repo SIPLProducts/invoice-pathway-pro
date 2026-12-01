@@ -43,7 +43,7 @@ export default function DMRDetail() {
         description={`Created by ${dmr.createdBy} on ${dmr.createdAt} · ${dmr.site}`}
         actions={
           <>
-            <Button variant="outline" size="sm"><Download className="h-4 w-4" />Download</Button>
+            <Button variant="outline" effect="glow" size="sm"><Download className="h-4 w-4" />Download</Button>
             {dmr.status === "submitted" || dmr.status === "validated" ? (
               <>
                 <Button variant="outline" size="sm" className="text-destructive border-destructive/30 hover:bg-destructive/10">
@@ -209,7 +209,7 @@ export default function DMRDetail() {
                     <div className="font-medium">invoice-{dmr.invoiceNo.split("/").pop()}-{i + 1}.pdf</div>
                     <div className="text-xs text-muted-foreground">{(120 + i * 45).toLocaleString()} KB</div>
                   </div>
-                  <Button variant="ghost" size="icon"><Download className="h-4 w-4" /></Button>
+                  <Button variant="ghost" effect="glow" size="icon" aria-label={`Download invoice ${i + 1}`} title={`Download invoice ${i + 1}`}><Download className="h-4 w-4" /></Button>
                 </div>
               ))}
             </div>

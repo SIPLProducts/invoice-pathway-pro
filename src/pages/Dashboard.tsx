@@ -59,7 +59,7 @@ export default function Dashboard() {
               <RefreshCw className="h-4 w-4" />
               Refresh
             </Button>
-            <Button size="sm" className="bg-gradient-primary">
+            <Button effect="glow" size="sm" className="bg-gradient-primary">
               <Download className="h-4 w-4" />
               Export
             </Button>

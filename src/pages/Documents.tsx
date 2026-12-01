@@ -35,7 +35,7 @@ export default function Documents() {
         title="Document Vault"
         description="Secure invoice & supporting document storage with versioning and access control."
         actions={
-          <Button size="sm" className="bg-gradient-primary"><Upload className="h-4 w-4" />Upload</Button>
+          <Button effect="glow" size="sm" className="bg-gradient-primary"><Upload className="h-4 w-4" />Upload</Button>
         }
       />
 
@@ -80,7 +80,7 @@ export default function Documents() {
                 </div>
                 <div className="mt-2 font-mono text-[11px] text-primary">→ {d.linked}</div>
               </div>
-              <Button variant="ghost" size="icon" className="opacity-0 transition-opacity group-hover:opacity-100">
+              <Button variant="ghost" effect="glow" size="icon" aria-label={`Download ${d.name}`} title={`Download ${d.name}`} className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100">
                 <Download className="h-4 w-4" />
               </Button>
             </div>

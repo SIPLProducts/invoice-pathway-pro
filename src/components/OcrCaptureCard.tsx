@@ -208,6 +208,7 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted }: Props)
           <Button
             variant="outline"
             size="sm"
+            effect="glow"
             onClick={() => fileRef.current?.click()}
             disabled={loading}
           >

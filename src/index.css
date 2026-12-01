@@ -251,7 +251,6 @@ body {
   font-size: 16px;
 }
 .login-submit:not(:disabled):is(:hover, :focus-visible, :active) {
-  background: var(--button-brand-gradient);
   color: hsl(var(--button-on-fill));
   border-color: hsl(var(--button-brand-tone));
   box-shadow: var(--button-hover-shadow), var(--login-shadow-control);
@@ -372,7 +371,6 @@ body {
 .button-filled { background: var(--button-gradient); color: hsl(var(--button-on-fill)); box-shadow: var(--shadow-sm); }
 .button-outline { background: hsl(var(--card)); color: hsl(var(--button-tone)); border-color: hsl(var(--button-tone) / .3); }
 .portal-button:is(.button-filled, .button-outline):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible, :active) {
-  background: var(--button-gradient);
   color: hsl(var(--button-on-fill));
   border-color: hsl(var(--button-tone) / .65);
   box-shadow: var(--button-hover-shadow);
@@ -403,10 +401,17 @@ body {
   --field-filled-gradient: linear-gradient(110deg, hsl(var(--primary) / .07), hsl(var(--primary-glow) / .16));
   --field-bottom-gradient: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary-glow)), hsl(var(--primary) / .45));
   --card-polish-shadow: 0 2px 8px -4px hsl(var(--foreground) / .12);
-  --button-sweep-gradient: linear-gradient(90deg, hsl(var(--button-on-fill) / .20), hsl(var(--button-on-fill) / .06));
+  --button-fill-shade: linear-gradient(90deg, hsl(var(--foreground) / .18), hsl(var(--foreground) / .08));
+  --button-glow-gradient: linear-gradient(100deg, hsl(var(--primary)), hsl(var(--primary-glow)), hsl(var(--info)), hsl(var(--success)), hsl(var(--primary)));
 }
 .dark {
   --field-filled-gradient: linear-gradient(110deg, hsl(var(--primary) / .10), hsl(var(--primary-glow) / .19));
+}
+:is(.portal-input, .portal-select, input[class*="border"], select[class*="border"], textarea[class*="border"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]) {
+  border-top-width: 0;
+  border-left-width: 0;
+  border-right-width: 0;
+  border-bottom-width: 1px;
 }
 :is(.portal-input[data-filled="true"], .portal-select:not([data-placeholder]), input[class*="border"][value]:not([value=""]):not(.portal-input), select[class*="border"]:has(option:checked:not([value=""]))):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([aria-invalid="true"]):not([class*="border-destructive"]):not([class*="border-amber"]) {
   background-image: var(--field-bottom-gradient), var(--field-filled-gradient);
@@ -422,31 +427,75 @@ body {
 table :is(td, th):is(.px-4, .px-5, .px-6, .p-4) { padding-inline: .75rem; }
 table :is(td, th):is(.py-3, .py-4, .p-4) { padding-block: .5rem; }
 
-/* Background sizing sweeps beneath text/icons without wrapping or moving them. */
-.portal-button:is(.button-filled, .button-outline, .button-ghost),
-.portal-button.login-submit,
-.portal-alert-button {
-  background-image: var(--button-gradient);
-  background-repeat: no-repeat;
-  background-position: left center;
-  background-size: 0% 100%;
-  transition: background-size 360ms cubic-bezier(.2,.7,.2,1), color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+/* Reference fill: an isolated layer travels left-to-right below labels/icons. */
+.portal-button.button-fill:not(.button-link), .portal-alert-button {
+  isolation: isolate;
+  overflow: hidden;
+  transition: color 300ms ease, border-color 300ms ease, box-shadow 300ms ease;
 }
-.portal-button.button-filled { background-image: var(--button-sweep-gradient), var(--button-gradient); background-size: 0% 100%, 100% 100%; }
-.portal-button.login-submit { background-image: var(--button-gradient); background-size: 0% 100%; }
-.portal-button:is(.button-filled, .button-outline, .button-ghost):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible, :active),
-.portal-button.login-submit:not(:disabled):is(:hover, :focus-visible, :active),
-.portal-alert-button:not(:disabled):is(:hover, :focus-visible, :active) {
-  background-image: var(--button-gradient);
-  background-size: 100% 100%;
-  background-position: left center;
-  background-repeat: no-repeat;
-  color: hsl(var(--button-on-fill));
+.portal-button.button-fill:not(.button-link):not(.absolute):not(.fixed), .portal-alert-button { position: relative; }
+.portal-button.button-fill:not(.button-link)::before, .portal-alert-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--button-gradient);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 360ms cubic-bezier(.2,.7,.2,1);
+  pointer-events: none;
 }
-.portal-button.button-filled:not(.login-submit):not(:disabled):is(:hover, :focus-visible, :active) {
-  background-image: var(--button-sweep-gradient), var(--button-gradient);
-  background-size: 100% 100%, 100% 100%;
+.portal-button.button-fill.button-filled:not(.login-submit)::before { background: var(--button-fill-shade), var(--button-gradient); }
+.portal-button.button-fill:not(.button-link):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible, :active)::before,
+.portal-alert-button:not(:disabled):is(:hover, :focus-visible, :active)::before { transform: scaleX(1); }
+.portal-button.button-fill:not(.button-link):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible, :active),
+.portal-alert-button:not(:disabled):is(:hover, :focus-visible, :active) { color: hsl(var(--button-on-fill)); }
+.portal-button.button-fill.button-ghost:not(:disabled):is(:hover, :focus-visible, :active) { background: transparent; }
+
+/* File-action glow: separate outer halo and inner surface, no fill sweep. */
+.portal-button.button-glow {
+  isolation: isolate;
+  overflow: visible;
+  --glow-surface: hsl(var(--card));
+}
+.portal-button.button-glow:not(.absolute):not(.fixed) { position: relative; }
+.portal-button.button-glow.button-filled { --glow-surface: var(--button-gradient); }
+.portal-button.button-glow.button-ghost { --glow-surface: hsl(var(--card)); }
+.portal-button.button-glow::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: -2;
+  border-radius: inherit;
+  background: var(--button-glow-gradient);
+  background-size: 300% 100%;
+  filter: blur(4px);
+  opacity: 0;
+  transition: opacity 200ms ease;
+  animation: portal-button-glow 4s linear infinite;
+  animation-play-state: paused;
+  pointer-events: none;
+}
+.portal-button.button-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glow-surface);
+  pointer-events: none;
+}
+.portal-button.button-glow:not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible)::before {
+  opacity: .85;
+  animation-play-state: running;
+}
+.portal-button.button-glow:is(.button-outline, .button-ghost):not(:disabled):is(:hover, :focus-visible, :active) { color: hsl(var(--button-tone)); }
+@keyframes portal-button-glow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .portal-button, .portal-button.login-submit, .portal-alert-button { transition: none; }
+  .portal-button, .portal-button.button-fill:not(.button-link), .portal-button.button-glow, .portal-button.login-submit, .portal-alert-button { transition: none; }
+  .portal-button.button-fill:not(.button-link)::before, .portal-button.button-glow::before, .portal-alert-button::before { transition: none; animation: none; }
 }

@@ -484,6 +484,8 @@ export default function SAPSettings() {
                               size="icon"
                               className="h-8 w-8"
                               onClick={() => setPendingDelete(api.name)}
+                              aria-label={`Delete ${api.name}`}
+                              title={`Delete ${api.name}`}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>

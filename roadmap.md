@@ -1,3 +1,8 @@
+# Clear buttons across all screens
+- [x] Fix shared regular and file-action contrast for rest, hover, focus, pressed, and disabled states.
+- [x] Clean up conflicting screen-specific styles and unclear icon-only controls.
+- [x] Add the All DMR PDF selection hint and verify real exports, responsive layouts, dark mode, keyboard focus, and reduced motion.
+
 # Revised material-document posting payload
 ## Application-wide action styling
 - [x] Add semantic gradient buttons, logo-teal Sign in hover, shared tab/input/navigation polish, and explicit confirmation colors without changing workflows.

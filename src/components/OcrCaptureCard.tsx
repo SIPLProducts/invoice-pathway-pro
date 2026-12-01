@@ -216,7 +216,6 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted }: Props)
           </Button>
           <Button
             size="sm"
-            className="bg-gradient-primary"
             onClick={extract}
             disabled={loading || !file}
           >

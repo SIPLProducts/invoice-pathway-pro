@@ -293,7 +293,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
           </SelectContent>
         </Select>
         <label className="flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs">
-          <Switch checked={showDeleted} onCheckedChange={setShowDeleted} />
+          <Switch checked={showDeleted} onCheckedChange={setShowDeleted} aria-label="Show deleted users" />
           Show deleted
         </label>
         {can("user_management", "create") && (

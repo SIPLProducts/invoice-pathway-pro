@@ -152,26 +152,33 @@ export default function SapGateEntries() {
         title="All DMR"
         description="Live gate entries from SAP — view and edit headers and line items."
         actions={
-          <>
-            <FileActionButton
-              label="Download PDF"
-              icon={<FileDown aria-hidden="true" />}
-              disabled={data.selected.length !== 1}
-              onAction={async () => {
-                const row = data.selected[0];
-                if (!row) throw new Error("Select one DMR first.");
-                await exportDmrPdf([row], data.columns, childKey, data.childColumns, logoUrl);
-              }}
-              onError={(error) => toast.error("Could not create PDF", { description: String(error) })}
-            />
-            <FileActionButton
-              label="Download Excel"
-              icon={<FileSpreadsheet aria-hidden="true" />}
-              disabled={data.rows.length === 0}
-              onAction={() => exportDmrExcel(data.rows, data.columns, childKey, data.childColumns)}
-              onError={(error) => toast.error("Could not create Excel", { description: String(error) })}
-            />
-          </>
+          <div className="flex flex-col items-start gap-1 sm:items-end">
+            <div className="flex flex-wrap items-center gap-2">
+              <FileActionButton
+                label="Download PDF"
+                icon={<FileDown aria-hidden="true" />}
+                disabled={data.selected.length !== 1}
+                title={data.selected.length === 1 ? "Download the selected DMR as PDF" : "Select one DMR to enable PDF download"}
+                onAction={async () => {
+                  const row = data.selected[0];
+                  if (!row) throw new Error("Select one DMR first.");
+                  await exportDmrPdf([row], data.columns, childKey, data.childColumns, logoUrl);
+                }}
+                onError={(error) => toast.error("Could not create PDF", { description: String(error) })}
+              />
+              <FileActionButton
+                label="Download Excel"
+                icon={<FileSpreadsheet aria-hidden="true" />}
+                disabled={data.rows.length === 0}
+                title="Download the listed DMR records as Excel"
+                onAction={() => exportDmrExcel(data.rows, data.columns, childKey, data.childColumns)}
+                onError={(error) => toast.error("Could not create Excel", { description: String(error) })}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              {data.selected.length === 1 ? "One DMR selected · PDF ready" : "Select one DMR for PDF · Excel downloads the listed records"}
+            </p>
+          </div>
         }
       />
       {body}

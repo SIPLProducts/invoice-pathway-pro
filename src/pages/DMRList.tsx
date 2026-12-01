@@ -54,7 +54,7 @@ export default function DMRPage() {
               <Download className="h-4 w-4" />
               Export
             </Button>
-            <Button size="sm" className="bg-gradient-primary" asChild>
+            <Button size="sm" asChild>
               <Link to="/dmr/new">
                 <Plus className="h-4 w-4" />
                 New DMR
@@ -155,7 +155,7 @@ export default function DMRPage() {
                       <td className="px-4 py-3"><StatusBadge status={d.status} /></td>
                       <td className="px-4 py-3 text-right">
                         <Button variant="ghost" size="icon" asChild>
-                          <Link to={`/dmr/${d.id}`}><Eye className="h-4 w-4" /></Link>
+                          <Link to={`/dmr/${d.id}`} aria-label={`View ${d.dmrNo}`} title={`View ${d.dmrNo}`}><Eye className="h-4 w-4" /></Link>
                         </Button>
                       </td>
                     </tr>

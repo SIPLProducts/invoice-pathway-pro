@@ -53,7 +53,7 @@ export function AddPoItemsDialog({ open, onOpenChange, existing, onAdd }: {
         <label className="flex items-center gap-2 text-sm"><Checkbox checked={showInvalid} onCheckedChange={(c) => setShowInvalid(!!c)} />Show Invalid Items</label>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button className="bg-gradient-primary hover:opacity-90" disabled={!Object.keys(sel).length} onClick={add}>Add</Button>
+          <Button disabled={!Object.keys(sel).length} onClick={add}>Add</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

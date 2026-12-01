@@ -499,7 +499,12 @@ table :is(td, th):is(.py-3, .py-4, .p-4) { padding-block: .5rem; }
   opacity: .85;
   animation-play-state: running;
 }
-.portal-button.button-glow:is(.button-outline, .button-ghost):not(:disabled):is(:hover, :focus-visible, :active) { color: hsl(var(--button-tone)); }
+.portal-button.button-glow:not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible, :active) {
+  --glow-surface: var(--button-gradient);
+  color: hsl(var(--button-on-fill));
+  border-color: hsl(var(--button-tone) / .65);
+  box-shadow: var(--button-hover-shadow);
+}
 @keyframes portal-button-glow {
   0%, 100% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }

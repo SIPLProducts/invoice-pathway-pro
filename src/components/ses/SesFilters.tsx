@@ -40,7 +40,7 @@ export function SesFilters({ value, onChange, onGo, onClear }: {
       </div>
       <div className="flex justify-end gap-2 border-t px-4 py-2">
         <Button size="sm" variant="outline" onClick={onClear}><RotateCcw className="h-4 w-4" />Clear</Button>
-        <Button size="sm" className="bg-gradient-primary hover:opacity-90" onClick={onGo}><Search className="h-4 w-4" />Go</Button>
+        <Button size="sm" onClick={onGo}><Search className="h-4 w-4" />Go</Button>
       </div>
     </div>
   );

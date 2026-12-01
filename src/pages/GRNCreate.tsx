@@ -365,12 +365,13 @@ export default function GRNCreate() {
                 <tr key={i} className={`border-b last:border-0 ${selected === i ? "bg-primary/5" : ""}`}>
                   <td className="sticky left-0 z-10 bg-card px-3 py-1.5">
                     <button type="button" onClick={() => setSelected(selected === i ? null : i)}
+                      aria-label={`Select line ${i + 1}`} aria-pressed={selected === i} title={`Select line ${i + 1}`}
                       className={`h-7 w-9 rounded-md border text-xs font-semibold ${selected === i ? "border-primary text-primary" : ""}`}>{i + 1}</button>
                   </td>
                   {COLUMNS.map((c) => (
                     <td key={c.key} className="px-1 py-1">
                       {c.type === "check" ? (
-                        <div className="flex justify-center"><Checkbox disabled={isDisplay} checked={!!r[c.key]} onCheckedChange={(v) => setCell(i, c.key, !!v)} /></div>
+                        <div className="flex justify-center"><Checkbox disabled={isDisplay} checked={!!r[c.key]} onCheckedChange={(v) => setCell(i, c.key, !!v)} aria-label={`${c.label} for line ${i + 1}`} /></div>
                       ) : c.type === "select" ? (
                         <select disabled={isDisplay} className={`${sel} h-8 min-w-[150px]`} value={String(r[c.key] ?? "")} onChange={(e) => setCell(i, c.key, e.target.value)}>
                           {c.options?.map((o) => <option key={o}>{o}</option>)}
@@ -460,7 +461,7 @@ export default function GRNCreate() {
                   <div className="space-y-3">
                     <Field label="Item Category"><span className="text-sm">{v("itemCategory") || "Standard"}</span></Field>
                     <div className="flex items-center gap-2 pl-[142px] text-sm text-muted-foreground">
-                      <Checkbox disabled checked={!!r.delivered} /> Del. Compl. Ind. PO Item
+                      <Checkbox disabled checked={!!r.delivered} aria-label={`Delivery completed for line ${di + 1}`} /> Del. Compl. Ind. PO Item
                     </div>
                   </div>
                 </div>
@@ -480,7 +481,7 @@ export default function GRNCreate() {
                 <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Previous line" disabled={di === 0} onClick={() => setSelected(di - 1)}><ChevronLeft className="h-4 w-4" /></Button>
                 <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Next line" disabled={di >= rows.length - 1} onClick={() => setSelected(di + 1)}><ChevronRight className="h-4 w-4" /></Button>
               </div>
-              <label className="flex items-center gap-2 text-sm"><Checkbox disabled={isDisplay} checked={!!r.ok} onCheckedChange={(x) => setCell(di, "ok", !!x)} />Item OK</label>
+              <label className="flex items-center gap-2 text-sm"><Checkbox disabled={isDisplay} checked={!!r.ok} onCheckedChange={(x) => setCell(di, "ok", !!x)} aria-label={`Item OK for line ${di + 1}`} />Item OK</label>
               <div className="ml-8 flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">Line:</span>
                 <Input type="number" min={1} max={rows.length} className="h-8 w-20" value={di + 1}

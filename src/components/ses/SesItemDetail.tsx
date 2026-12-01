@@ -21,9 +21,9 @@ export function SesItemDetail({ item, index, total, readOnly, onChange, onNav }:
       <div className={`${stripCls} flex items-center justify-between`}>
         <span>Item {item.poItem} — {item.description}</span>
         <div className="flex items-center gap-1">
-          <Button size="icon" variant="secondary" className="h-6 w-6" disabled={index === 0} onClick={() => onNav(index - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+          <Button size="icon" variant="secondary" className="h-6 w-6" disabled={index === 0} onClick={() => onNav(index - 1)} aria-label="Previous item" title="Previous item"><ChevronLeft className="h-4 w-4" /></Button>
           <span className="text-xs">{index + 1} / {total}</span>
-          <Button size="icon" variant="secondary" className="h-6 w-6" disabled={index >= total - 1} onClick={() => onNav(index + 1)}><ChevronRight className="h-4 w-4" /></Button>
+          <Button size="icon" variant="secondary" className="h-6 w-6" disabled={index >= total - 1} onClick={() => onNav(index + 1)} aria-label="Next item" title="Next item"><ChevronRight className="h-4 w-4" /></Button>
         </div>
       </div>
       <Tabs defaultValue="general" className="p-3">

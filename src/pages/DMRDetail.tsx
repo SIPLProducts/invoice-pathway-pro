@@ -46,10 +46,10 @@ export default function DMRDetail() {
             <Button variant="outline" effect="glow" size="sm"><Download className="h-4 w-4" />Download</Button>
             {dmr.status === "submitted" || dmr.status === "validated" ? (
               <>
-                <Button variant="outline" size="sm" className="text-destructive border-destructive/30 hover:bg-destructive/10">
+                <Button variant="destructiveOutline" size="sm">
                   <XCircle className="h-4 w-4" /> Reject
                 </Button>
-                <Button size="sm" className="bg-gradient-success">
+                <Button variant="success" size="sm">
                   <CheckCircle2 className="h-4 w-4" /> Approve & Post GRN
                 </Button>
               </>

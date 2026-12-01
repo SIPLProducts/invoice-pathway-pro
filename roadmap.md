@@ -96,3 +96,9 @@
 - [x] Add subtle semantic resting backgrounds while preserving current fill and glow interactions.
 - [x] Add shared preparing/success/error feedback to real All DMR, Tracker, and API-settings exports.
 - [x] Verify actual downloads, repeat-click prevention, keyboard/reduced-motion states, and desktop/phone layouts.
+
+## All DMR display and field clarity
+- [x] Put Status first and format All DMR dates and exports as dd-mm-yyyy.
+- [x] Improve SES Create-button contrast without changing its action.
+- [x] Apply bottom-only focus, orange empty fields and red existing required-field errors across screens.
+- [x] All 86 tests passed; automatic preview build OK. Signed-in live All DMR search and actual XLSX/PDF date readback passed. SES field transitions passed at desktop/phone sizes in light/dark; Create text contrast measured at least 4.84:1 at rest and 5.81:1 on hover. GRN, administration, API-settings and signed-out login validation and reduced-motion checks passed without live SAP writes.

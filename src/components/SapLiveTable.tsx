@@ -21,6 +21,7 @@ import { useSapProxy } from "@/hooks/useSapProxy";
 import { mergeColumnsWithData, sortNewestFirst, type ColumnDef, type SapApiSchema } from "@/lib/sapApiSchemas";
 import type { SapApi } from "@/lib/sapApisStore";
 import { getPath } from "@/lib/getPath";
+import { formatDateDisplay } from "@/lib/formatDate";
 import { Input } from "@/components/ui/input";
 import { filterRowsByQuery } from "@/lib/rowSearch";
 import { RefreshCw, Search, X, AlertCircle, Wifi, WifiOff, Package, KeyRound, Pencil } from "lucide-react";
@@ -54,6 +55,7 @@ function formatCell(value: unknown, col: ColumnDef): string {
     case "number":
       return typeof value === "number" ? value.toLocaleString() : String(value);
     case "date":
+      return formatDateDisplay(value);
     case "time":
       return String(value);
     default:

@@ -25,6 +25,7 @@ import { useState } from "react";
 import logo from "@/assets/rithwik-logo.png";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { InstallPwaButton } from "@/components/InstallPwaButton";
 import {
   DropdownMenu,
@@ -273,7 +274,7 @@ export function AppShell() {
           <div className="ml-auto flex items-center gap-2">
             <div className="relative hidden md:block">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
+              <Input
                 placeholder="Search DMR, GRN, PO, vendor…"
                 className="h-9 w-72 rounded-md border bg-background pl-9 pr-12 text-sm outline-none transition-shadow focus:shadow-glow"
               />

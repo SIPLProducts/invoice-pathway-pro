@@ -13,6 +13,7 @@ export default function ResetPassword() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving] = useState(false);
+  const [attempted, setAttempted] = useState(false);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
@@ -24,6 +25,7 @@ export default function ResetPassword() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAttempted(true);
     if (password.length < 8) return toast.error("Password must be at least 8 characters");
     if (password !== confirm) return toast.error("Passwords do not match");
     setSaving(true);
@@ -50,15 +52,17 @@ export default function ResetPassword() {
             <Label htmlFor="pwd" className="text-xs font-medium">New password</Label>
             <div className="relative">
               <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input id="pwd" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pl-9" />
+              <Input id="pwd" aria-invalid={attempted && password.length < 8} aria-describedby={attempted && password.length < 8 ? "reset-password-error" : undefined} type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pl-9" />
             </div>
+            {attempted && password.length < 8 && <p id="reset-password-error" className="text-xs text-destructive">Password must be at least 8 characters.</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pwd2" className="text-xs font-medium">Confirm password</Label>
             <div className="relative">
               <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input id="pwd2" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="h-11 pl-9" />
+              <Input id="pwd2" aria-invalid={attempted && password !== confirm} aria-describedby={attempted && password !== confirm ? "reset-confirm-error" : undefined} type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="h-11 pl-9" />
             </div>
+            {attempted && password !== confirm && <p id="reset-confirm-error" className="text-xs text-destructive">Passwords do not match.</p>}
           </div>
           <Button variant="success" type="submit" disabled={!ready || saving} className="h-11 w-full font-semibold">
             {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : "Update password"}

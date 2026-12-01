@@ -17,6 +17,7 @@ export default function Login() {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [resetting, setResetting] = useState(false);
+  const [attempted, setAttempted] = useState(false);
 
   useEffect(() => {
     if (session) navigate("/", { replace: true });
@@ -24,6 +25,7 @@ export default function Login() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAttempted(true);
     if (!login || !password) {
       toast.error("Enter your SAP User ID or email, and password");
       return;
@@ -139,6 +141,8 @@ export default function Login() {
                 <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 login-field-icon" />
                 <Input
                   id="login"
+                  aria-invalid={attempted && !login}
+                  aria-describedby={attempted && !login ? "login-required-error" : undefined}
                   autoComplete="username"
                   value={login}
                   onChange={(e) => setLogin(e.target.value)}
@@ -146,6 +150,7 @@ export default function Login() {
                   className="login-input h-11 pl-10"
                 />
               </div>
+              {attempted && !login && <p id="login-required-error" className="text-xs text-destructive">Enter your SAP User ID or email.</p>}
             </div>
 
             <div className="space-y-1.5">
@@ -165,6 +170,8 @@ export default function Login() {
                 <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 login-field-icon" />
                 <Input
                   id="password"
+                  aria-invalid={attempted && !password}
+                  aria-describedby={attempted && !password ? "password-required-error" : undefined}
                   type={showPwd ? "text" : "password"}
                   autoComplete="current-password"
                   value={password}
@@ -172,6 +179,7 @@ export default function Login() {
                   placeholder="Enter your password"
                   className="login-input h-11 pl-10 pr-10"
                 />
+                {attempted && !password && <p id="password-required-error" className="sr-only">Enter your password.</p>}
                 <Button
                   variant="ghost"
                   size="icon"

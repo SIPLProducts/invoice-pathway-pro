@@ -12,7 +12,7 @@ import { getPath } from "@/lib/getPath";
 import { Badge } from "@/components/ui/badge";
 import { SapLiveTable } from "@/components/SapLiveTable";
 import { EditHeaderDialog } from "@/components/EditHeaderDialog";
-import { buildSchemaFromApi } from "@/lib/sapApiSchemas";
+import { buildSchemaFromApi, moveColumnFirst } from "@/lib/sapApiSchemas";
 import { useGateApis } from "@/hooks/useGateApis";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -48,7 +48,11 @@ export default function SapGateEntries() {
   // Build the table schema once per selected API. Rebuilding it on every render
   // gave SapLiveTable new column arrays each time and caused an endless render loop.
   const selectedSchema = useMemo(
-    () => (selectedApi ? buildSchemaFromApi(selectedApi) : null),
+    () => {
+      if (!selectedApi) return null;
+      const schema = buildSchemaFromApi(selectedApi);
+      return { ...schema, columns: moveColumnFirst(schema.columns, "gate_status") };
+    },
     [selectedApi],
   );
   const childKey = selectedSchema?.childKey;

@@ -57,6 +57,7 @@ export default function SAPApiEdit() {
   const navigate = useNavigate();
   const isNew = id === "new";
   const [tab, setTab] = useState("details");
+  const [attempted, setAttempted] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const [reqPasteOpen, setReqPasteOpen] = useState(false);
@@ -328,7 +329,8 @@ export default function SAPApiEdit() {
 
             <div className="grid gap-5 md:grid-cols-2">
               <Field label="Name *">
-                <Input value={api.name} onChange={(e) => setApiField("name", e.target.value)} />
+                <Input aria-label="API Name" aria-invalid={attempted && !api.name.trim()} aria-describedby={attempted && !api.name.trim() ? "api-edit-name-error" : undefined} value={api.name} onChange={(e) => setApiField("name", e.target.value)} />
+                {attempted && !api.name.trim() && <p id="api-edit-name-error" className="text-xs text-destructive">Name is required.</p>}
               </Field>
               <Field label="Description">
                 <Input
@@ -338,9 +340,13 @@ export default function SAPApiEdit() {
               </Field>
               <Field label="Endpoint Path">
                 <Input
+                  aria-label="Endpoint Path"
+                  aria-invalid={attempted && !api.endpoint.trim()}
+                  aria-describedby={attempted && !api.endpoint.trim() ? "api-edit-endpoint-error" : undefined}
                   value={api.endpoint}
                   onChange={(e) => setApiField("endpoint", e.target.value)}
                 />
+                {attempted && !api.endpoint.trim() && <p id="api-edit-endpoint-error" className="text-xs text-destructive">Endpoint Path is required.</p>}
               </Field>
               <Field label="List Endpoint (proxy path)">
                 <Input
@@ -854,7 +860,10 @@ export default function SAPApiEdit() {
           variant="success"
           className="gap-2"
           onClick={() => {
+            setAttempted(true);
             if (!api.name.trim() || !api.endpoint.trim()) {
+              setTab("details");
+              setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 50);
               toast.error("Name and Endpoint Path are required");
               return;
             }

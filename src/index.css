@@ -480,6 +480,45 @@ table :is(td, th):is(.py-3, .py-4, .p-4) { padding-block: .5rem; }
 
 /* Stable file-action labels reserve the widest state, preventing nearby controls from moving. */
 .file-action-labels { display: inline-grid; align-items: center; }
+
+/* Field-state accents stay below the value, never around the control. */
+:root {
+  --field-empty-border: 28 90% 46%;
+  --field-focus-shadow: 0 2px 0 hsl(var(--primary));
+  --ses-create-rest: linear-gradient(135deg, hsl(145 48% 93%), hsl(150 46% 85%));
+  --ses-create-fill: linear-gradient(135deg, hsl(145 55% 25%), hsl(150 55% 29%));
+}
+.dark {
+  --field-empty-border: 28 95% 65%;
+  --ses-create-rest: linear-gradient(135deg, hsl(145 30% 20%), hsl(150 35% 25%));
+}
+.ses-create-button { --button-rest: var(--ses-create-rest); --button-gradient: var(--ses-create-fill); }
+:is(.portal-input, .portal-select, input[class*="border"], select[class*="border"], textarea[class*="border"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]) {
+  border-top-width: 0 !important;
+  border-left-width: 0 !important;
+  border-right-width: 0 !important;
+  outline: none !important;
+  --tw-ring-shadow: 0 0 transparent !important;
+  --tw-ring-offset-shadow: 0 0 transparent !important;
+  box-shadow: none;
+}
+:is(.portal-input, .portal-select, input[class*="border"], select[class*="border"], textarea[class*="border"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):is(:focus, :focus-visible) {
+  box-shadow: var(--field-focus-shadow) !important;
+}
+:is(.portal-input[data-field-state="empty"], .portal-select[data-placeholder], input[value=""], select:has(option:checked[value=""])):not(:disabled):not([readonly]):not([aria-invalid="true"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+  border-bottom-color: hsl(var(--field-empty-border));
+  --field-focus-shadow: 0 2px 0 hsl(var(--field-empty-border));
+  background-image: none;
+}
+:is(.portal-input, .portal-select, input[class*="border"], select[class*="border"], textarea[class*="border"]):is([aria-invalid="true"], [data-field-state="invalid"], [class*="border-destructive"]):not(:disabled):not([readonly]) {
+  border-bottom-color: hsl(var(--destructive)) !important;
+  --field-focus-shadow: 0 2px 0 hsl(var(--destructive));
+  background-image: none !important;
+}
+:is(.portal-input, .portal-select, input[class*="border"], select[class*="border"], textarea[class*="border"]):is(:disabled, [readonly]) {
+  border-bottom-color: hsl(var(--border));
+  background-image: none;
+}
 .file-action-label { grid-area: 1 / 1; transition: opacity 150ms ease; }
 .file-action-button:is(.button-outline, .button-ghost)[data-state="success"] .file-action-state-icon { color: hsl(var(--success)); animation: file-action-success 360ms cubic-bezier(.2,.8,.2,1); }
 .file-action-button:is(.button-outline, .button-ghost)[data-state="error"] .file-action-state-icon { color: hsl(var(--destructive)); }

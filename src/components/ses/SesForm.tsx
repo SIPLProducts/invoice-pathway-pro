@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 import { cn } from "@/lib/utils";
+import { missingRequired } from "@/lib/fieldState";
 import { AddPoItemsDialog } from "./AddPoItemsDialog";
 import { SesItemDetail } from "./SesItemDetail";
 import { amount, inr, SesItem, SesSheet, stripCls, tabCls } from "./sesTypes";
@@ -20,6 +21,8 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
   const [sel, setSel] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
   const [missing, setMissing] = useState<Set<string>>(new Set());
+  const [attempted, setAttempted] = useState(false);
+  const [activeTab, setActiveTab] = useState("general");
   const [notes, setNotes] = useState("");
   const isNew = !initial.createdOn;
   const set = (p: Partial<SesSheet>) => setS({ ...s, ...p });
@@ -30,12 +33,21 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
   const total = amount(s);
 
   const create = async () => {
-    if (!s.name.trim() || !s.poNumber.trim()) return alertError("Missing fields", "Enter Name of Service Entry Sheet and Reference Purchase Order.");
+    setAttempted(true);
+    if (!s.name.trim() || !s.poNumber.trim()) {
+      setActiveTab("general");
+      setTimeout(() => document.querySelector<HTMLInputElement>('[data-ses-header][aria-invalid="true"]')?.focus(), 50);
+      return alertError("Missing fields", "Enter Name of Service Entry Sheet and Reference Purchase Order.");
+    }
     if (!s.items.length) return alertError("No items", "Add at least one purchase order item.");
     const m = new Set<string>();
     s.items.forEach((it, i) => (["startDate", "endDate", "quantity"] as const).forEach((f) => { if (!String(it[f]).trim()) m.add(`${i}:${f}`); }));
     setMissing(m);
-    if (m.size) return alertError("Item details missing", "Enter Service Start Date, End Date and Quantity for the highlighted lines.");
+    if (m.size) {
+      setActiveTab("items");
+      setTimeout(() => document.querySelector<HTMLInputElement>('[data-ses-item][aria-invalid="true"]')?.focus(), 50);
+      return alertError("Item details missing", "Enter Service Start Date, End Date and Quantity for the highlighted lines.");
+    }
     if (!(await confirmAction(isNew ? "Create Service Entry Sheet?" : "Save changes?", undefined, isNew ? "Yes, create" : "Yes, save"))) return;
     const saved: SesSheet = { ...s, editingStatus: "Saved", id: isNew ? String(Math.floor(100 + Math.random() * 900)) : s.id,
       createdOn: s.createdOn || new Date().toISOString(), createdBy: s.createdBy || "You" };
@@ -46,7 +58,7 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
   const del = async () => { if (await confirmAction(`Delete Service Entry Sheet ${s.id}?`, undefined, "Yes, delete", "danger")) { onDeleted(s.id); alertSuccess("Deleted", [{ label: "Service Entry Sheet", value: s.id }, { label: "Status", value: "Removed (design preview)" }]); } };
   const approve = async () => { if (await confirmAction("Send for approval?", undefined, "Yes, send")) { const n = { ...s, approvalStatus: "Workflow started (20)" }; setS(n); onSaved(n); alertSuccess("Sent for approval", "Design preview — SAP not connected yet."); } };
 
-  const bad = (i: number, f: string) => missing.has(`${i}:${f}`) && "border-destructive ring-1 ring-destructive";
+  const bad = (i: number, f: string) => missingRequired(s.items[i]?.[f as keyof SesItem], true, attempted) && missing.has(`${i}:${f}`);
   const kpis: [string, string][] = [["Supplier", s.supplier || "–"], ["Document Status", s.documentStatus], ["Approval Status", s.approvalStatus], ["Stated Amount", inr(total)], ["Stated Amount Incl. Input Tax", inr(total)]];
 
   return (
@@ -60,7 +72,7 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
         <div className="flex gap-2">
           {editing ? (<>
             <Button size="sm" variant="warning" onClick={discard}><X className="h-4 w-4" />Discard Draft</Button>
-            <Button size="sm" variant="success" onClick={create}><Save className="h-4 w-4" />{isNew ? "Create" : "Save"}</Button>
+            <Button size="sm" variant="success" className="ses-create-button font-semibold" onClick={create}><Save className="h-4 w-4" />{isNew ? "Create" : "Save"}</Button>
           </>) : (<>
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />Edit</Button>
             <Button size="sm" variant="destructiveOutline" onClick={del}><Trash2 className="h-4 w-4" />Delete</Button>
@@ -73,7 +85,7 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
         {kpis.map(([l, v]) => <div key={l}><div className="text-xs opacity-80">{l}</div><div className="truncate text-sm font-semibold">{v}</div></div>)}
       </div>
 
-      <Tabs defaultValue="general">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className={tabCls}>
           <TabsTrigger value="general">General Information</TabsTrigger><TabsTrigger value="items">Items ({s.items.length})</TabsTrigger>
           <TabsTrigger value="notes">Notes</TabsTrigger><TabsTrigger value="att">Attachments</TabsTrigger>
@@ -84,7 +96,8 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
             <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
               {([["Name of Service Entry Sheet *", "name", "text"], ["Reference Purchase Order *", "poNumber", "text"], ["Posting Date for Goods Receipt", "postingDate", "date"], ["Reference", "reference", "text"]] as const).map(([l, k, t]) => (
                 <div key={k} className="space-y-1"><Label className="text-xs">{l}</Label>
-                  <Input type={t} className={cn("h-8", !editing && "bg-muted")} readOnly={!editing} value={s[k]} onChange={(e) => set({ [k]: e.target.value })} /></div>))}
+                  <Input data-ses-header={k} aria-label={l} aria-invalid={missingRequired(s[k], k === "name" || k === "poNumber", attempted)} aria-describedby={missingRequired(s[k], k === "name" || k === "poNumber", attempted) ? `ses-error-${k}` : undefined} type={t} className={cn("h-8", !editing && "bg-muted")} readOnly={!editing} value={s[k]} onChange={(e) => set({ [k]: e.target.value })} />
+                  {missingRequired(s[k], k === "name" || k === "poNumber", attempted) && <p id={`ses-error-${k}`} className="text-xs text-destructive">{l.replace(" *", "")} is required.</p>}</div>))}
               {!isNew && <><div className="space-y-1"><Label className="text-xs">Created By</Label><Input className="h-8 bg-muted" readOnly value={s.createdBy} /></div>
                 <div className="space-y-1"><Label className="text-xs">Created On</Label><Input className="h-8 bg-muted" readOnly value={new Date(s.createdOn).toLocaleString("en-IN")} /></div></>}
             </div>
@@ -113,8 +126,8 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
                       <td className="px-3 py-2">{it.productTypeGroup}</td>
                       <td className="whitespace-nowrap px-3 py-2 text-xs">Expected {it.orderedQty} {it.unit}<br />Stated {it.quantity || 0} {it.unit}</td>
                       {(["startDate", "endDate"] as const).map((f) => <td key={f} className="px-3 py-2">
-                        <Input type="date" readOnly={!editing} className={cn("h-7 w-36", bad(i, f))} value={it[f]} onChange={(e) => setItem(i, { [f]: e.target.value })} /></td>)}
-                      <td className="px-3 py-2"><Input type="number" readOnly={!editing} className={cn("h-7 w-24", bad(i, "quantity"))} value={it.quantity} onChange={(e) => setItem(i, { quantity: e.target.value })} /></td>
+                        <Input data-ses-item={f} aria-label={`${f === "startDate" ? "Service Start" : "Service End"} for line ${i + 1}`} aria-invalid={bad(i, f)} aria-describedby={bad(i, f) ? `ses-${i}-${f}-error` : undefined} type="date" readOnly={!editing} className="h-7 w-36" value={it[f]} onChange={(e) => setItem(i, { [f]: e.target.value })} />{bad(i, f) && <p id={`ses-${i}-${f}-error`} className="text-xs text-destructive">Required</p>}</td>)}
+                      <td className="px-3 py-2"><Input data-ses-item="quantity" aria-label={`Quantity for line ${i + 1}`} aria-invalid={bad(i, "quantity")} aria-describedby={bad(i, "quantity") ? `ses-${i}-quantity-error` : undefined} type="number" readOnly={!editing} className="h-7 w-24" value={it.quantity} onChange={(e) => setItem(i, { quantity: e.target.value })} />{bad(i, "quantity") && <p id={`ses-${i}-quantity-error`} className="text-xs text-destructive">Required</p>}</td>
                     </tr>))}
                   {!s.items.length && <tr><td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">There are no entries yet — press Add to pick purchase order items.</td></tr>}
                 </tbody>

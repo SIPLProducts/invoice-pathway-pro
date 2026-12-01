@@ -137,6 +137,7 @@ export default function GRNCreate() {
   });
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
   const [missingInputs, setMissingInputs] = useState<GrnInputIssue[]>([]);
+  const [missingPostDate, setMissingPostDate] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const { selectedApi, apis } = useGateApis();
   const postApi = useMemo(() => apis.find((a) => a.status === "Active" && /postgoodsreceipt/i.test(a.endpoint ?? "")) ?? null, [apis]);
@@ -157,6 +158,7 @@ export default function GRNCreate() {
   };
   const pickGate = (id: string) => {
     setMissingInputs([]);
+    setMissingPostDate(false);
     setGateId(id);
     setSelected(null);
     if (!id) {
@@ -212,7 +214,7 @@ export default function GRNCreate() {
       return;
     }
     const body = buildGrnPostPayload(h.postDate, rows);
-    if (!body.PostingDate) { await alertError("Posting Date is required"); return; }
+    if (!body.PostingDate) { setMissingPostDate(true); await alertError("Posting Date is required"); return; }
     if (!(await confirmAction(`Post GRN for Gate ${id}?`, [{ label: "Gate ID", value: id }, { label: "Posting Date", value: String(body.PostingDate ?? "-") }]))) return;
     const r = await grnPost.post(id, body);
     if (!r.ok) { await alertError("Post failed", r.error); return; }
@@ -221,6 +223,7 @@ export default function GRNCreate() {
   };
   const set = (k: keyof typeof h, v: string | boolean) => {
     if (isDisplay && k !== "action") return;
+    if (k === "postDate") setMissingPostDate(false);
     setH((p) => ({ ...p, [k]: v }));
   };
   const setCell = (i: number, k: string, v: string | boolean) => {
@@ -284,7 +287,7 @@ export default function GRNCreate() {
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <div className="space-y-2">
                 <Field label="Document Date"><Input readOnly={isDisplay} type="date" value={h.docDate} onChange={(e) => set("docDate", e.target.value)} /></Field>
-                <Field label="Posting Date"><Input readOnly={isDisplay} type="date" value={h.postDate} onChange={(e) => set("postDate", e.target.value)} /></Field>
+                <Field label="Posting Date"><div><Input aria-label="Posting Date" aria-invalid={missingPostDate} aria-describedby={missingPostDate ? "grn-post-date-error" : undefined} readOnly={isDisplay} type="date" value={h.postDate} onChange={(e) => set("postDate", e.target.value)} />{missingPostDate && <p id="grn-post-date-error" className="text-xs text-destructive">Posting Date is required.</p>}</div></Field>
                 <div className="grid grid-cols-[100px_1fr] items-center gap-3">
                   <div className="flex items-center justify-end gap-2">
                     <Printer className="h-4 w-4 text-muted-foreground" />
@@ -377,7 +380,7 @@ export default function GRNCreate() {
                           {c.options?.map((o) => <option key={o}>{o}</option>)}
                         </select>
                       ) : (
-                        <Input readOnly={isDisplay} aria-label={`${c.label} for line ${i + 1}`} data-grn-row={i} data-grn-field={c.key} aria-invalid={missingInputs.some((issue) => issue.row === i && issue.field === c.key)} className={`h-8 ${c.w ?? "min-w-[110px]"} ${missingInputs.some((issue) => issue.row === i && issue.field === c.key) ? "border-destructive bg-destructive/10 ring-1 ring-destructive" : ""}`} value={String(r[c.key] ?? "")} onChange={(e) => setCell(i, c.key, e.target.value)} />
+                        <><Input readOnly={isDisplay} aria-label={`${c.label} for line ${i + 1}`} data-grn-row={i} data-grn-field={c.key} aria-invalid={missingInputs.some((issue) => issue.row === i && issue.field === c.key)} aria-describedby={missingInputs.some((issue) => issue.row === i && issue.field === c.key) ? `grn-${i}-${c.key}-error` : undefined} className={`h-8 ${c.w ?? "min-w-[110px]"}`} value={String(r[c.key] ?? "")} onChange={(e) => setCell(i, c.key, e.target.value)} />{missingInputs.some((issue) => issue.row === i && issue.field === c.key) && <p id={`grn-${i}-${c.key}-error`} className="text-xs text-destructive">Required</p>}</>
                       )}
                     </td>
                   ))}
@@ -391,7 +394,11 @@ export default function GRNCreate() {
         const di = Math.min(selected ?? 0, rows.length - 1);
         const r = rows[di];
         const v = (k: string) => String(r[k] ?? "");
-        const ed = (k: string, cls = "") => <Input readOnly={isDisplay} className={cls} value={v(k)} onChange={(e) => setCell(di, k, e.target.value)} />;
+        const ed = (k: string, cls = "") => {
+          const field = k === "storageLocation" ? "sloc" : k;
+          const invalid = missingInputs.some((issue) => issue.row === di && issue.field === field);
+          return <Input readOnly={isDisplay} aria-invalid={invalid} aria-describedby={invalid ? `grn-${di}-${field}-error` : undefined} className={cls} value={v(k)} onChange={(e) => setCell(di, k, e.target.value)} />;
+        };
         const ro = (k: string, cls = "") => <Input readOnly className={`bg-muted ${cls}`} value={v(k)} />;
         const pair = (a: React.ReactNode, b: React.ReactNode) => <div className="grid grid-cols-[1fr_100px] gap-2">{a}{b}</div>;
         return (

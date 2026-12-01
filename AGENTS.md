@@ -16,3 +16,5 @@
 - Share save/submit and export presentation through semantic Button variants and CSS tokens, with export as the FileActionButton default; why: matching file and form actions must not depend on label detection or duplicate page styling.
 - Choose file-action glow through the shared Button effect prop, never labels or icon detection; isolate fill/glow layers beneath content so visual treatments remain predictable for links and icon-only controls.
 - Track filled state in shared form controls and style native controlled inputs through their value attributes; keep presentation in semantic CSS tokens and preserve validation overrides so appearance never changes form data or submission behavior.
+- Share calendar-date formatting between All DMR cells and exports, and apply column reordering only at the All DMR schema boundary; why: presentation must not mutate SAP values or reorder other screens.
+- Keep field-state precedence in a pure helper and render existing validation through aria-invalid with field-only bottom-focus CSS; why: readable validation must preserve each form's required rules and draft allowances.

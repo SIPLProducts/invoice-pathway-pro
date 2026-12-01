@@ -1,5 +1,5 @@
 import { buildGateCreatePayload, isGateCreate } from "@/lib/gateCreatePayload";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { alertError, alertSuccess } from "@/lib/alerts";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { inr } from "@/lib/format";
+import { missingRequired } from "@/lib/fieldState";
 
 
 
@@ -297,6 +298,7 @@ export default function DMRNew() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poLookup.lines]);
   const [obdOpen, setObdOpen] = useState(false);
+  const [attempted, setAttempted] = useState(false);
 
   const runObdLookup = async () => {
     setObdOpen(true);
@@ -307,9 +309,15 @@ export default function DMRNew() {
   const onSubmit = async () => {
     if (!api) return;
     // Validate required fields
+    setAttempted(true);
     const missing = findMissingRequired(header, items, headerFields, itemFields);
     if (missing) {
       toast.error(missing);
+      setTimeout(() => {
+        const first = document.querySelector<HTMLElement>('[data-dmr-field][aria-invalid="true"]');
+        first?.scrollIntoView({ block: "center", inline: "center" });
+        first?.focus();
+      }, 50);
       return;
     }
     const childKey = api.childKey ?? "_Item";
@@ -415,6 +423,7 @@ export default function DMRNew() {
                       </label>
                         <FieldInput
                           field={plantField}
+                          attempted={attempted}
                           value={header["plant"] as string}
                           onChange={(v) => setHeader((h) => ({ ...h, plant: v }))}
                         />
@@ -426,6 +435,7 @@ export default function DMRNew() {
 
                       <FieldInput
                         field={f}
+                        attempted={attempted}
                         value={header[f.key] as string | number | boolean}
                         onChange={(v) => setHeader((h) => ({ ...h, [f.key]: v }))}
                       />
@@ -644,6 +654,7 @@ export default function DMRNew() {
                             <td key={f.key} className="py-1.5 pr-2" style={{ minWidth: itemColWidth(f) }}>
                               <FieldInput
                                 field={f}
+                                attempted={attempted}
                                 compact
                                 value={row[f.key] as string | number | boolean}
                                 onChange={(v) =>
@@ -702,37 +713,50 @@ function FieldInput({
   value,
   onChange,
   compact,
+  attempted = false,
 }: {
   field: FieldDef;
   value: string | number | boolean | undefined;
   onChange: (v: string | number | boolean) => void;
   compact?: boolean;
+  attempted?: boolean;
 }) {
-  const base = `${compact ? "h-8" : "h-9"} w-full rounded-md border bg-background px-2.5 text-sm outline-none focus:shadow-glow`;
+  const base = `${compact ? "h-8" : "h-9"} w-full rounded-md border-b bg-background px-2.5 text-sm outline-none`;
   const v = value ?? (field.type === "number" ? 0 : field.type === "boolean" ? false : "");
+  const invalid = missingRequired(v, Boolean(field.required), attempted);
+  const errorId = useId();
+  const error = invalid ? <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">{field.label || field.key} is required.</p> : null;
 
   if (field.type === "boolean") {
     return (
-      <select
+      <><select
+        data-dmr-field={field.key}
+        aria-label={field.label || field.key}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? errorId : undefined}
         className={base}
         value={String(v)}
         onChange={(e) => onChange(e.target.value === "true")}
       >
         <option value="false">No</option>
         <option value="true">Yes</option>
-      </select>
+      </select>{error}</>
     );
   }
   const inputType =
     field.type === "date" ? "date" : field.type === "time" ? "time" : field.type === "number" ? "number" : "text";
   return (
-    <input
+    <><input
+      data-dmr-field={field.key}
+      aria-label={field.label || field.key}
+      aria-invalid={invalid}
+      aria-describedby={invalid ? errorId : undefined}
       type={inputType}
       className={`${base} ${field.align === "right" ? "text-right font-mono" : ""}`}
       value={String(v)}
       step={field.type === "number" ? "any" : undefined}
       onChange={(e) => onChange(coerce(e.target.value, field.type))}
-    />
+    />{error}</>
   );
 }
 

@@ -3,10 +3,12 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { ColumnDef } from "@/lib/sapApiSchemas";
 import { getPath } from "@/lib/getPath";
+import { formatDateDisplay } from "@/lib/formatDate";
 
 type Row = Record<string, unknown>;
 
 const cell = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "object" ? "" : String(v));
+const columnCell = (row: Row, column: ColumnDef) => column.format === "date" ? formatDateDisplay(getPath(row, column.path)) : cell(getPath(row, column.path));
 
 function rowKeyValue(row: Row): string {
   for (const k of ["GateId", "gate_id", "gateId"]) if (row[k]) return String(row[k]);
@@ -34,7 +36,7 @@ export function exportDmrExcel(
 ) {
   const wb = XLSX.utils.book_new();
   const headerData = rows.map((r) =>
-    Object.fromEntries(columns.map((c) => [c.header, cell(getPath(r, c.path))])),
+    Object.fromEntries(columns.map((c) => [c.header, columnCell(r, c)])),
   );
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(headerData), "Gate Entries");
   if (childKey && childColumns?.length) {
@@ -43,7 +45,7 @@ export function exportDmrExcel(
       const kids = (getPath(r, childKey) as Row[]) ?? [];
       return kids.map((it) => ({
         "Gate ID": gid,
-        ...Object.fromEntries(childColumns.map((c) => [c.header, cell(getPath(it, c.path))])),
+        ...Object.fromEntries(childColumns.map((c) => [c.header, columnCell(it, c)])),
       }));
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(items), "Line Items");
@@ -101,7 +103,7 @@ export async function exportDmrPdf(
     doc.line(m, m + 20, pageW - m, m + 20);
 
     // Header details in two label/value column pairs
-    const pairs = columns.map((c) => [c.header, cell(getPath(row, c.path)) || "-"]);
+    const pairs = columns.map((c) => [c.header, columnCell(row, c) || "-"]);
     const half = Math.ceil(pairs.length / 2);
     const body = Array.from({ length: half }, (_, i) => [
       ...(pairs[i] ?? ["", ""]),
@@ -130,7 +132,7 @@ export async function exportDmrPdf(
         startY: y + 2,
         head: [childColumns.map((c) => c.header)],
         body: items.length
-          ? items.map((it) => childColumns.map((c) => cell(getPath(it, c.path))))
+          ? items.map((it) => childColumns.map((c) => columnCell(it, c)))
           : [[{ content: "No line items", colSpan: childColumns.length }]],
         theme: "striped",
         styles: { fontSize: 6.5, cellPadding: 1 },

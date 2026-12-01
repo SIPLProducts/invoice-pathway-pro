@@ -4,6 +4,7 @@ import {
   type FieldDef,
   type SapApi,
 } from "@/lib/sapApisStore";
+import { isIsoDate } from "@/lib/formatDate";
 
 export type ColumnFormat = "text" | "date" | "time" | "number";
 
@@ -13,6 +14,13 @@ export interface ColumnDef {
   format?: ColumnFormat;
   align?: "left" | "right";
   width?: string;
+}
+
+export function moveColumnFirst(columns: ColumnDef[], path: string): ColumnDef[] {
+  const norm = (key: string) => key.replace(/_/g, "").toLowerCase();
+  const index = columns.findIndex((column) => norm(column.path) === norm(path));
+  if (index <= 0) return columns;
+  return [columns[index], ...columns.slice(0, index), ...columns.slice(index + 1)];
 }
 
 export interface SapApiSchema {
@@ -124,7 +132,7 @@ export function mergeColumnsWithData(
       extra.push({
         header: humanizeKey(k),
         path: k,
-        format: typeof v === "number" ? "number" : "text",
+        format: typeof v === "number" ? "number" : rows.some((r) => isIsoDate(r[k])) && rows.every((r) => r[k] == null || r[k] === "" || isIsoDate(r[k])) ? "date" : "text",
         align: typeof v === "number" ? "right" : undefined,
       });
     }

@@ -36,6 +36,7 @@ import {
 export function AddApiDialog() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [attempted, setAttempted] = useState(false);
   const [form, setForm] = useState({
     name: "",
     description: "",
@@ -65,6 +66,7 @@ export function AddApiDialog() {
     });
 
   const handleSave = (advanced = false) => {
+    setAttempted(true);
     if (!form.name.trim()) {
       toast.error("API Name is required");
       return;
@@ -96,6 +98,7 @@ export function AddApiDialog() {
     addApi(api);
     toast.success(`API "${api.name}" added`);
     setOpen(false);
+    setAttempted(false);
     reset();
     if (advanced) navigate(`/sap/settings/edit/${encodeURIComponent(api.name)}`);
   };
@@ -105,7 +108,7 @@ export function AddApiDialog() {
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
-        if (!o) reset();
+        if (!o) { reset(); setAttempted(false); }
       }}
     >
       <DialogTrigger asChild>
@@ -125,10 +128,14 @@ export function AddApiDialog() {
           <div className="space-y-1.5 md:col-span-2">
             <Label className="text-xs font-medium">Name *</Label>
             <Input
+              aria-label="API Name"
+              aria-invalid={attempted && !form.name.trim()}
+              aria-describedby={attempted && !form.name.trim() ? "api-name-error" : undefined}
               placeholder="e.g. SAP_345_Transfer"
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
             />
+            {attempted && !form.name.trim() && <p id="api-name-error" className="text-xs text-destructive">API Name is required.</p>}
           </div>
 
           <div className="space-y-1.5 md:col-span-2">
@@ -143,10 +150,14 @@ export function AddApiDialog() {
           <div className="space-y-1.5 md:col-span-2">
             <Label className="text-xs font-medium">Endpoint Path *</Label>
             <Input
+              aria-label="Endpoint Path"
+              aria-invalid={attempted && !form.endpoint.trim()}
+              aria-describedby={attempted && !form.endpoint.trim() ? "api-endpoint-error" : undefined}
               placeholder="/mrb/..."
               value={form.endpoint}
               onChange={(e) => set("endpoint", e.target.value)}
             />
+            {attempted && !form.endpoint.trim() && <p id="api-endpoint-error" className="text-xs text-destructive">Endpoint Path is required.</p>}
           </div>
 
           <div className="space-y-1.5">

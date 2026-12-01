@@ -85,6 +85,15 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
   const [showPw2, setShowPw2] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
 
+  const changeField = (key: keyof FormState, value: string) => {
+    setForm((previous) => ({ ...previous, [key]: value }));
+    setErrors((previous) => { const next = { ...previous }; delete next[key]; return next; });
+  };
+  const errorProps = (key: string) => ({
+    "aria-invalid": Boolean(errors[key]),
+    "aria-describedby": errors[key] ? `user-${key}-error` : undefined,
+  });
+
   const plantName = (id: string) => {
     const p = plants.find((x) => x.id === id);
     return p ? `${p.code} · ${p.name}` : "—";
@@ -186,6 +195,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
     setErrors(e);
     if (Object.keys(e).length) {
       toast.error("Please fix the highlighted fields");
+      setTimeout(() => document.querySelector<HTMLElement>('[role="dialog"] [aria-invalid="true"]')?.focus(), 50);
       return false;
     }
     return true;
@@ -395,61 +405,67 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
           </DialogHeader>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="SAP User ID" required error={errors.sap_user_id}>
+            <Field label="SAP User ID" errorKey="sap_user_id" required error={errors.sap_user_id}>
               <Input
+                {...errorProps("sap_user_id")}
                 placeholder="e.g. SAP12345"
                 value={form.sap_user_id}
-                onChange={(e) => setForm({ ...form, sap_user_id: e.target.value })}
+                onChange={(e) => changeField("sap_user_id", e.target.value)}
               />
             </Field>
-            <Field label="First Name" required error={errors.first_name}>
+            <Field label="First Name" errorKey="first_name" required error={errors.first_name}>
               <Input
+                {...errorProps("first_name")}
                 placeholder="Enter first name"
                 value={form.first_name}
-                onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                onChange={(e) => changeField("first_name", e.target.value)}
               />
             </Field>
-            <Field label="Last Name" required error={errors.last_name}>
+            <Field label="Last Name" errorKey="last_name" required error={errors.last_name}>
               <Input
+                {...errorProps("last_name")}
                 placeholder="Enter last name"
                 value={form.last_name}
-                onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                onChange={(e) => changeField("last_name", e.target.value)}
               />
             </Field>
-            <Field label="Email" required error={errors.email}>
+            <Field label="Email" errorKey="email" required error={errors.email}>
               <Input
+                {...errorProps("email")}
                 type="email"
                 placeholder="Enter email address"
                 value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                onChange={(e) => changeField("email", e.target.value)}
               />
             </Field>
-            <Field label="Contact" required error={errors.contact}>
+            <Field label="Contact" errorKey="contact" required error={errors.contact}>
               <Input
+                {...errorProps("contact")}
                 type="tel"
                 inputMode="tel"
                 placeholder="Enter contact number"
                 value={form.contact}
-                onChange={(e) => setForm({ ...form, contact: e.target.value })}
+                onChange={(e) => changeField("contact", e.target.value)}
               />
             </Field>
-            <Field label="Status" required error={errors.status}>
+            <Field label="Status" errorKey="status" required error={errors.status}>
               <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger {...errorProps("status")}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="active">Active</SelectItem>
                   <SelectItem value="inactive">Inactive</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
-            <Field label={form.id ? "New password (optional)" : "Password"} required={!form.id} error={errors.password}>
+            <Field label={form.id ? "New password (optional)" : "Password"} errorKey="password" required={!form.id} error={errors.password}>
               <div className="relative">
                 <Input
+                  {...errorProps("password")}
                   type={showPw ? "text" : "password"}
                   placeholder="Enter password"
                   className="pr-10"
                   value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  onChange={(e) => changeField("password", e.target.value)}
                 />
                 <button
                   type="button"
@@ -461,14 +477,15 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
                 </button>
               </div>
             </Field>
-            <Field label="Confirm Password" required={!form.id} error={errors.confirm_password}>
+            <Field label="Confirm Password" errorKey="confirm_password" required={!form.id} error={errors.confirm_password}>
               <div className="relative">
                 <Input
+                  {...errorProps("confirm_password")}
                   type={showPw2 ? "text" : "password"}
                   placeholder="Confirm password"
                   className="pr-10"
                   value={form.confirm_password}
-                  onChange={(e) => setForm({ ...form, confirm_password: e.target.value })}
+                  onChange={(e) => changeField("confirm_password", e.target.value)}
                 />
                 <button
                   type="button"
@@ -626,11 +643,13 @@ function Field({
   label,
   required,
   error,
+  errorKey,
   children,
 }: {
   label: string;
   required?: boolean;
   error?: string;
+  errorKey?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -640,7 +659,7 @@ function Field({
         {required && <span className="ml-0.5 text-destructive">*</span>}
       </Label>
       {children}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p id={errorKey ? `user-${errorKey}-error` : undefined} className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }

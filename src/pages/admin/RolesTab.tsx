@@ -33,10 +33,12 @@ export function RolesTab({ roles, users, loading, reload }: Props) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<RoleForm>(empty);
   const [saving, setSaving] = useState(false);
+  const [attempted, setAttempted] = useState(false);
 
   const usageCount = (roleId: string) => users.filter((u) => u.roles.some((r) => r.role_id === roleId)).length;
 
   const save = async () => {
+    setAttempted(true);
     if (!form.name.trim()) return toast.error("Role name is required");
     if (roles.some((r) => r.name.toLowerCase() === form.name.trim().toLowerCase() && r.id !== form.id)) {
       return toast.error("A role with that name already exists");
@@ -50,6 +52,7 @@ export function RolesTab({ roles, users, loading, reload }: Props) {
     if (error) return toast.error(error.message);
     toast.success(form.id ? "Role updated" : "Role created");
     setOpen(false);
+    setAttempted(false);
     reload();
   };
 
@@ -130,13 +133,14 @@ export function RolesTab({ roles, users, loading, reload }: Props) {
         </table>
       </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (!value) setAttempted(false); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{form.id ? "Edit role" : "Create role"}</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium">Role name</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <Input aria-label="Role name" aria-invalid={attempted && !form.name.trim()} aria-describedby={attempted && !form.name.trim() ? "role-name-error" : undefined} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              {attempted && !form.name.trim() && <p id="role-name-error" className="text-xs text-destructive">Role name is required.</p>}
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium">Description</Label>

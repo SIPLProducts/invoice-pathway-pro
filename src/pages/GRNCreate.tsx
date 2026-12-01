@@ -199,7 +199,7 @@ export default function GRNCreate() {
       return;
     }
     if (!rows.length) { await alertError("Items required", "Add at least one item before posting."); return; }
-    const missing = missingGrnInputs(rows, h.poNumber);
+    const missing = missingGrnInputs(rows);
     setMissingInputs(missing);
     if (missing.length) {
       setTimeout(() => {
@@ -207,11 +207,11 @@ export default function GRNCreate() {
         const el = document.querySelector<HTMLInputElement>(`[data-grn-row="${first.row}"][data-grn-field="${first.field}"]`);
         el?.scrollIntoView({ block: "center", inline: "center" }); el?.focus();
       }, 50);
-      const labels = { item: "Item No.", sloc: "Storage Location", serial: "Serial No.", purchaseOrder: "PO Number" };
+      const labels = { item: "Item No.", sloc: "Storage Location", serial: "Serial No." };
       await alertError("Required item fields missing", missing.map((issue) => `${labels[issue.field]} — item ${rows[issue.row].item || `line ${issue.row + 1}`}`).join("; ") + ". Enter the highlighted values and post again.");
       return;
     }
-    const body = buildGrnPostPayload(h.postDate, rows as Record<string, unknown>[], { poNumber: h.poNumber, poItem: h.poItem });
+    const body = buildGrnPostPayload(h.postDate, rows);
     if (!body.PostingDate) { await alertError("Posting Date is required"); return; }
     if (!(await confirmAction(`Post GRN for Gate ${id}?`, `Posting date ${body.PostingDate ?? "-"}`))) return;
     const r = await grnPost.post(id, body);

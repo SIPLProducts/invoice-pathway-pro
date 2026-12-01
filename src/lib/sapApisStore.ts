@@ -370,7 +370,7 @@ const seed: SapApi[] = [
   {
     name: "Post Mat Doc Against DMR",
     description:
-      "POSTs postGoodsReceipt against the selected Gate ID with per-item storage locations and serials. PO Number is sent only for a single item.",
+      "POSTs postGoodsReceipt against the selected Gate ID with posting date, sequential-line storage locations and serials.",
     baseUrl: "https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com",
     endpoint:
       "/sap/opu/odata4/sap/zsb_gate_entry_o4/srvd_a2x/sap/zsd_gate_entry/0001/GateHeader('{gate_id}')/com.sap.gateway.srvd_a2x.zsd_gate_entry.v0001.postGoodsReceipt",
@@ -382,7 +382,6 @@ const seed: SapApi[] = [
     autoSync: { enabled: false, frequencyMinutes: 5 },
     rowKey: "gate_id",
     requestHeaderFields: [
-      { key: "PoNumber", label: "PO Number (single item only)", type: "string", required: false },
       { key: "PostingDate", label: "Posting Date", type: "date" },
       { key: "StorageLocations", label: "Storage Locations", type: "string" },
       { key: "Serials", label: "Serials", type: "string" },

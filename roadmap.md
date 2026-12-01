@@ -1,3 +1,8 @@
+# Revised material-document posting payload
+- [x] Send only PostingDate, StorageLocations and Serials with sequential row prefixes starting at 1.
+- [x] Align the saved posting contract and remove the single-row PO validation; saved Cloud fields verified.
+- [x] All 17 focused tests passed; intercepted signed-in submissions match both exact examples, missing serials block posting, failure preserves edits, and original SAP item IDs remain unchanged. No live SAP writes.
+
 # Material-document viewing choices
 - [x] Add exclusive viewing choices, dynamic titles, and mode-specific fetching.
 - [x] Update the specific-read host and add reversal fields.

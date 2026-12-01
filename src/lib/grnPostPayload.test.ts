@@ -1,28 +1,28 @@
 import { describe, it, expect } from "vitest";
-import { buildGrnPostPayload, missingPoFields, missingSerialRows, missingGrnInputs } from "./grnPostPayload";
+import { buildGrnPostPayload, missingSerialRows, missingGrnInputs } from "./grnPostPayload";
 
 describe("buildGrnPostPayload", () => {
-  it("matches the single-item Gate-ID sample without PoItem", () => {
-    expect(buildGrnPostPayload("2026-11-01", [{ item: "10", sloc: "ST00", serial: "SN0000101" }], { poNumber: "410000777", poItem: "10" }))
-      .toEqual({ PoNumber: "410000777", PostingDate: "2026-11-01", StorageLocations: "10:ST00", Serials: "10:SN0000101" });
+  it("matches the revised single-item example exactly", () => {
+    expect(buildGrnPostPayload("2026-11-01", [{ item: "10", sloc: "ST00", serial: "SN0000101" }]))
+      .toEqual({ PostingDate: "2026-11-01", StorageLocations: "1:ST00", Serials: "1:SN0000101" });
   });
-  it("matches all per-item locations and multiple serials, omitting PO fields", () => {
+  it("matches the revised three-item example exactly", () => {
     expect(buildGrnPostPayload("2026-11-01", [
       { item: "10", sloc: "ST00", serial: "SN0000101, SN0000102" },
-      { item: "20", sloc: "ST01", serial: "SN0000201,SN0000202" },
-    ], { poNumber: "410000777", poItem: "10" })).toEqual({
-      PostingDate: "2026-11-01", StorageLocations: "10:ST00,20:ST01",
-      Serials: "10:SN0000101,10:SN0000102,20:SN0000201,20:SN0000202",
-    });
+      { item: "20", sloc: "ST00", serial: "SN0000201,SN0000202" },
+      { item: "30", sloc: "ST00", serial: "SN0000301,SN0000302" },
+    ])).toEqual({ PostingDate: "2026-11-01", StorageLocations: "1:ST00,2:ST00,3:ST00",
+      Serials: "1:SN0000101,1:SN0000102,2:SN0000201,2:SN0000202,3:SN0000301,3:SN0000302" });
   });
-  it("keeps PoNumber for a single line even with multiple serials and prefers the line PO", () => {
-    const b = buildGrnPostPayload("2026-11-01", [{ item: "10", purchaseOrder: "410000777", serial: "SN0000101,SN0000102" }], { poNumber: "OTHER" });
-    expect(b.PoNumber).toBe("410000777");
-    expect(b.Serials).toBe("10:SN0000101,10:SN0000102");
+  it("omits all PO fields even when the single row has PO data", () => {
+    const body = buildGrnPostPayload("2026-11-01", [{ item: "10", purchaseOrder: "410000777", poItem: "10", sloc: "ST00", serial: "SN0000101,SN0000102" }]);
+    expect(Object.keys(body)).toEqual(["PostingDate", "StorageLocations", "Serials"]);
+    expect(body.Serials).toBe("1:SN0000101,1:SN0000102");
   });
-  it("flags missing PO fields", () => {
-    expect(missingPoFields(buildGrnPostPayload("2026-11-26", [{ item: "10" }]))).toEqual(["PO Number"]);
-    expect(missingPoFields(buildGrnPostPayload("2026-11-26", [{ item: "10" }, { item: "20" }]))).toEqual([]);
+  it("uses submitted order for nonconsecutive SAP items without mutating identifiers", () => {
+    const rows = [{ item: "90", storageLocation: "ST01", serial: "SN9" }, { item: "10", sloc: "ST02", serial: "SN1" }];
+    expect(buildGrnPostPayload("2026-11-01", rows)).toEqual({ PostingDate: "2026-11-01", StorageLocations: "1:ST01,2:ST02", Serials: "1:SN9,2:SN1" });
+    expect(rows.map((r) => r.item)).toEqual(["90", "10"]);
   });
 });
 
@@ -36,15 +36,13 @@ describe("missingSerialRows", () => {
 });
 
 describe("missingGrnInputs", () => {
-  it("identifies each missing input for highlighting", () => {
-    expect(missingGrnInputs([{}])).toEqual([
-      { row: 0, field: "item" }, { row: 0, field: "sloc" }, { row: 0, field: "serial" }, { row: 0, field: "purchaseOrder" },
-    ]);
+  it("identifies missing item, location and serial inputs", () => {
+    expect(missingGrnInputs([{}])).toEqual([{ row: 0, field: "item" }, { row: 0, field: "sloc" }, { row: 0, field: "serial" }]);
   });
-  it("validates every line and does not require PO for multiple lines", () => {
+  it("validates storage for every line", () => {
     expect(missingGrnInputs([{ item: "10", sloc: "ST00", serial: "SN0000101" }, { item: "20", serial: "SN0000201" }])).toEqual([{ row: 1, field: "sloc" }]);
   });
-  it("accepts the single-item header PO fallback", () => {
-    expect(missingGrnInputs([{ item: "10", storageLocation: "ST00", serial: "SN0000101" }], "410000777")).toEqual([]);
+  it("accepts a single item without a PO number", () => {
+    expect(missingGrnInputs([{ item: "10", storageLocation: "ST00", serial: "SN0000101" }])).toEqual([]);
   });
 });

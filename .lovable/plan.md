@@ -1,10 +1,12 @@
-# Green download buttons and one shared hover animation
+# Coordinated file buttons and one shared hover animation
 
 ## Button colors
 
 - **Download PDF:** light mint-green at rest, with a slightly deeper green fill on hover and readable text.
 - **Download Excel:** stronger green at rest, with a darker green left-to-right fill and white text on hover.
-- Add dedicated semantic PDF and Excel color tokens so these choices remain consistent in light and dark modes without affecting success, warning, or destructive buttons.
+- **Upload PDF / Image:** professional deep navy at rest with white text and a lighter navy fill on hover, clearly distinct from the green downloads.
+- Apply the same coordinated upload treatment to matching upload/import controls wherever they appear.
+- Add dedicated semantic PDF, Excel, and upload color tokens so these choices remain consistent in light and dark modes without affecting success, warning, or destructive buttons.
 
 ## Shared hover animation
 
@@ -21,8 +23,9 @@
 
 ## Technical files
 
-- `src/index.css` — semantic PDF/Excel colors and shared animation.
+- `src/index.css` — semantic PDF/Excel/upload colors and shared animation.
 - `src/components/ui/button.tsx` — button variants and common effect.
 - `src/components/ui/file-action-button.tsx` — matching file-action behavior and state colors.
 - `src/pages/SapGateEntries.tsx` — light-green PDF and green Excel assignments.
-- Small cleanups only in screens still requesting the old glow effect.
+- `src/components/OcrCaptureCard.tsx` — navy Upload PDF / Image treatment.
+- Small cleanups only in screens still requesting the old glow effect or using matching upload/import controls.

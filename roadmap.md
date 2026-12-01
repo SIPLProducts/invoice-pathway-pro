@@ -3,7 +3,7 @@
 - [x] Update the specific-read host and add reversal fields.
 - [x] Add approved-origin GET routing and middleware setup instructions.
 - [x] Verify mode flows and the attached response on desktop/phone using intercepted SAP responses; all 73 frontend tests and origin-validation tests passed, preview build OK.
-- [ ] Verify live specific reads: the real request could not reach the middleware with the new header. Deploy the four updated middleware files, set SAP_READ_ALLOWED_ORIGINS to the supplied host, and restart the running service; external deployment required.
+- [ ] Enable live specific reads: signed-in verification confirms the running Windows middleware rejects the supplied host with `sap_read_origin_rejected`. The user must add the supplied HTTPS origin to `SAP_READ_ALLOWED_ORIGINS` in their local middleware/.env and restart the process; Lovable cannot change that external process.
 
 ## All Mat Doc
 - [x] Add the GRN menu entry, live read screen, and non-destructive API defaults.
@@ -11,7 +11,7 @@
 - [x] Run tests and signed-in desktop/mobile checks (all 69 tests passed; screen flows verified using simulated SAP responses; preview build OK).
 - [x] Attempt read-only live SAP verification; no SAP writes. Both API definitions are saved in Cloud.
 - [x] Explain the SAP rejection in plain language after the user requested clarification.
-- [ ] Load real material documents: blocked by SAP rejecting the supplied service with "Service 'ZSD_GATEMATDOC' repository 'SRVD' is not assigned to group 'ZSB_GATEMATDOC_O4'". The SAP team must confirm a working published GET address.
+- [ ] Load real material documents: signed-in verification still receives SAP's service-assignment 403 from the original host. After the Windows allowlist update, test an unfiltered GET on the supplied alternate host; update only the All Mat Doc saved API if that read succeeds. Otherwise the SAP team must confirm the service address or assignment.
 
 ## All Mat Doc files changed
 - `src/pages/AllMatDoc.tsx`, `src/hooks/useMaterialDocuments.ts`

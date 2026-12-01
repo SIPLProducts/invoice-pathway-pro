@@ -26,6 +26,3 @@ read-only / disabled             -> plain grey (unchanged)
 - Create DMR, Update DMR and Service Entry Sheet forms checked the same way.
 - Light and dark themes, desktop and phone widths.
 - Field-state tests and the preview build run clean.
-
-## Open choice
-The red-on-missing behaviour currently appears after you press Save/Submit. If you would rather a required field show red immediately while it is empty, say so and I will switch it.

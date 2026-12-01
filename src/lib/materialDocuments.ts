@@ -3,8 +3,9 @@ import { getPath } from "./getPath";
 
 export const ALL_MAT_DOC_API = "Get All Material Documents";
 export const GATE_MAT_DOC_API = "Get Material Documents By Gate ID";
-const endpoint = "/sap/opu/odata4/sap/zsb_gatematdoc_o4/srvd/sap/zsd_gatematdoc/0001/ZC_GateMatDoc";
-const specificEndpoint = endpoint.replace("/srvd/", "/srvd_a2x/");
+const previousEndpoint = "/sap/opu/odata4/sap/zsb_gatematdoc_o4/srvd/sap/zsd_gatematdoc/0001/ZC_GateMatDoc";
+const endpoint = previousEndpoint.replace("/srvd/", "/srvd_a2x/");
+const specificEndpoint = endpoint;
 const primaryHost = "https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com";
 const fields = [
   ["MaterialDoc", "Material Doc"], ["MaterialDocYear", "Year"], ["MaterialDocItem", "Item"],
@@ -24,11 +25,18 @@ export const MATERIAL_DOCUMENT_APIS: SapApi[] = [ALL_MAT_DOC_API, GATE_MAT_DOC_A
 }));
 
 export type MaterialDocumentMode = "all" | "specific";
+/** Refresh only recognized previous all-document defaults, preserving custom targets. */
+export function refreshAllMaterialDocumentConfig(api: SapApi): SapApi {
+  const previousHosts = [primaryHost, "https://dde5e873-b32e-4495-9700-5a705108a5a6.abap.us10.hana.ondemand.com"];
+  if (api.name !== ALL_MAT_DOC_API || !previousHosts.includes(api.baseUrl) || ![previousEndpoint, `${previousEndpoint}?`].includes(api.endpoint)) return api;
+  return { ...api, baseUrl: primaryHost, endpoint };
+}
+
 /** Refresh known previous defaults only; custom targets and all-document reads stay untouched. */
 export function refreshSpecificMaterialDocumentConfig(api: SapApi): SapApi {
   const previousHosts = [primaryHost, "https://dde5e873-b32e-4495-9700-5a705108a5a6.abap.us10.hana.ondemand.com"];
-  const previousEndpoint = `${endpoint}?$filter=GateId eq '{gate_id}'`;
-  if (api.name !== GATE_MAT_DOC_API || !previousHosts.includes(api.baseUrl) || api.endpoint !== previousEndpoint) return api;
+  const previousSpecificEndpoint = `${previousEndpoint}?$filter=GateId eq '{gate_id}'`;
+  if (api.name !== GATE_MAT_DOC_API || !previousHosts.includes(api.baseUrl) || api.endpoint !== previousSpecificEndpoint) return api;
   return { ...api, baseUrl: primaryHost, endpoint: `${specificEndpoint}?$filter=GateId eq '{gate_id}'` };
 }
 

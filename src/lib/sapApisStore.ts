@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { refreshGrnPostConfig } from "./grnPostConfig";
-import { MATERIAL_DOCUMENT_APIS, refreshSpecificMaterialDocumentConfig } from "./materialDocuments";
+import { MATERIAL_DOCUMENT_APIS, refreshAllMaterialDocumentConfig, refreshSpecificMaterialDocumentConfig } from "./materialDocuments";
 
 export type SapMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
 export type SapAuth = "Basic" | "OAuth" | "Bearer" | "API Key";
@@ -726,10 +726,10 @@ async function bootstrapCloud(): Promise<void> {
       console.warn("[sapApisStore] Endpoint refresh failed (non-fatal).", e);
     }
 
-    // Refresh only recognized previous specific-read targets, preserving custom configuration.
+    // Refresh recognized previous all/specific read targets independently, preserving custom configuration.
     try {
       const updates = cloud.flatMap((api) => {
-        const refreshed = refreshSpecificMaterialDocumentConfig(api);
+        const refreshed = refreshAllMaterialDocumentConfig(refreshSpecificMaterialDocumentConfig(api));
         return refreshed === api ? [] : [refreshed];
       });
       if (updates.length) { await bulkUpsert(updates); cloud = await fetchAllFromCloud(); }

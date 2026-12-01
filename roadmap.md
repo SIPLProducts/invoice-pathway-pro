@@ -1,4 +1,9 @@
 # Matching radiant save, submit, and export buttons
+## Updated All Mat Doc URL
+- [x] Update the all-document default and safe saved-setting refresh independently of specific-document settings.
+- [x] All 17 focused material-document tests passed, including exact URL and preservation checks.
+- [x] Saved Cloud address confirmed; signed-in All Mat Doc loaded 80 real SAP rows using the exact new GET path without a Gate ID filter. Preview build OK; no SAP writes.
+
 ## Updated specific material-document URL
 - [x] Update the specific-read default and safe saved-setting refresh without changing All Mat Doc.
 - [x] All 15 focused tests passed; saved Cloud address confirmed; a temporary signed-in test account loaded six real SAP rows for Gate 2008260002. Exact-target intercepted check and preview build passed without SAP writes.
@@ -43,7 +48,7 @@
 - [x] Run tests and signed-in desktop/mobile checks (all 69 tests passed; screen flows verified using simulated SAP responses; preview build OK).
 - [x] Attempt read-only live SAP verification; no SAP writes. Both API definitions are saved in Cloud.
 - [x] Explain the SAP rejection in plain language after the user requested clarification.
-- [ ] Load real All Mat Doc results: the unchanged all-document `/srvd/` endpoint still returns SAP's service-assignment error on 2026-12-01; awaiting a confirmed all-document URL or SAP service assignment. This request updates only the specific-document view.
+- [x] Load real All Mat Doc results: the newly supplied `/srvd_a2x/` endpoint loaded 80 real SAP rows in the signed-in preview on 2026-12-01.
 
 ## All Mat Doc files changed
 - `src/pages/AllMatDoc.tsx`, `src/hooks/useMaterialDocuments.ts`

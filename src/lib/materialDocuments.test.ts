@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, MATERIAL_DOCUMENT_APIS, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, materialDocumentRequest, readMaterialDocumentPage, refreshSpecificMaterialDocumentConfig } from "./materialDocuments";
+import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, MATERIAL_DOCUMENT_APIS, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, materialDocumentRequest, readMaterialDocumentPage, refreshAllMaterialDocumentConfig, refreshSpecificMaterialDocumentConfig } from "./materialDocuments";
 
 const all = MATERIAL_DOCUMENT_APIS.find((a) => a.name === ALL_MAT_DOC_API);
 const gate = MATERIAL_DOCUMENT_APIS.find((a) => a.name === GATE_MAT_DOC_API);
@@ -26,9 +26,9 @@ describe("material-document reads", () => {
     expect(readMaterialDocumentPage({ value: [original, reversal] }).rows).toEqual([original, reversal]);
     expect(materialDocumentKey(original)).not.toBe(materialDocumentKey(reversal));
   });
-  it("uses the documented all-document entity", () => {
+  it("uses the updated All Mat Doc URL without any Gate ID filter", () => {
     if (!all) throw new Error("Missing all-document API");
-    expect(materialDocumentPath(all)).toBe(path);
+    expect(`${all.baseUrl}${materialDocumentPath(all)}`).toBe("https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com/sap/opu/odata4/sap/zsb_gatematdoc_o4/srvd_a2x/sap/zsd_gatematdoc/0001/ZC_GateMatDoc");
     expect(all.method).toBe("GET");
     expect(all.scripts?.csrfFetch).toBe(false);
   });
@@ -86,5 +86,25 @@ describe("material-document reads", () => {
     expect(refreshSpecificMaterialDocumentConfig(custom)).toBe(custom);
     expect(refreshSpecificMaterialDocumentConfig(customHost)).toBe(customHost);
     expect(refreshSpecificMaterialDocumentConfig(all)).toBe(all);
+  });
+  it("refreshes recognized previous All Mat Doc addresses without changing other settings", () => {
+    if (!all) throw new Error("Missing all-document API");
+    for (const baseUrl of [all.baseUrl, "https://dde5e873-b32e-4495-9700-5a705108a5a6.abap.us10.hana.ondemand.com"]) {
+      for (const endpoint of [path, `${path}?`]) {
+        const previous = { ...all, baseUrl, endpoint, description: "Saved description", middleware: { url: "/api", secret: "test-only" } };
+        expect(refreshAllMaterialDocumentConfig(previous)).toEqual({ ...previous, baseUrl: all.baseUrl, endpoint: specificPath });
+      }
+    }
+    expect(refreshAllMaterialDocumentConfig(all)).toBe(all);
+  });
+  it("preserves specific-document settings and custom All Mat Doc targets", () => {
+    if (!all || !gate) throw new Error("Missing material-document APIs");
+    const custom = { ...all, endpoint: "/sap/custom/Docs" };
+    const customHost = { ...all, baseUrl: "https://custom.sap.test", endpoint: path };
+    const customQuery = { ...all, endpoint: `${path}?$top=5` };
+    expect(refreshAllMaterialDocumentConfig(gate)).toBe(gate);
+    expect(refreshAllMaterialDocumentConfig(custom)).toBe(custom);
+    expect(refreshAllMaterialDocumentConfig(customHost)).toBe(customHost);
+    expect(refreshAllMaterialDocumentConfig(customQuery)).toBe(customQuery);
   });
 });

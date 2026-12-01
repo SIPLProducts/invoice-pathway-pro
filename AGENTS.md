@@ -5,7 +5,7 @@
 - DMR line items are saved together via one SAP $batch call (middleware POST /api/gate/batch, changed fields per changed line plus the original Unit when Quantity changes, paired in the pure batch helper); item entity/key names come from the batch API's batchItemEndpoint; why: atomic multi-line save with consistent quantity/unit pairs without hardcoding SAP names in middleware.
 - Keep GRN posting payload validation, actual-item-number mapping, saved-contract refresh, and response deduplication in pure helpers without mutating SAP identifiers; why: posting contracts can be tested independently without affecting other SAP operations.
 - Read material documents through the configured generic OData route, with service-scoped pagination and composite item identities in pure helpers; why: all pages and distinct items must remain visible without adding SAP-specific middleware routes.
-- Refresh recognized previous specific-material-document targets through a pure helper independently of all-document defaults; why: saved settings must adopt corrected addresses without overwriting custom targets or unrelated reads.
+- Refresh recognized previous all- and specific-material-document targets through independent pure helpers; why: saved settings must adopt corrected addresses without overwriting custom targets or unrelated reads.
 - Alternate generic SAP read origins require a server-side HTTPS allowlist and cookie-free Basic Auth, with no redirects; why: per-API tenants must not expose credentials to arbitrary destinations or change write routing.
 
 - Keep GRN action choices and write eligibility in a shared pure helper; Display-mode controls and submit guards must use it so viewing cannot trigger SAP writes.

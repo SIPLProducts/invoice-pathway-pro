@@ -382,18 +382,16 @@ body {
   letter-spacing: 0;
 }
 .button-brand { --button-tone: var(--button-brand-tone); --button-gradient: var(--button-brand-gradient); }
-.button-success { --button-tone: var(--button-success-tone); --button-gradient: var(--button-success-gradient); }
+.button-success { --button-tone: var(--button-pdf-tone); --button-gradient: var(--button-pdf-gradient); --button-rest: var(--button-pdf-rest); }
 .button-info { --button-tone: var(--button-info-tone); --button-gradient: var(--button-info-gradient); }
 .button-warning { --button-tone: var(--button-warning-tone); --button-gradient: var(--button-warning-gradient); }
 .button-danger { --button-tone: var(--button-danger-tone); --button-gradient: var(--button-danger-gradient); }
-.button-pdf { --button-tone: var(--button-pdf-tone); --button-gradient: var(--button-pdf-gradient); }
-.button-excel { --button-tone: var(--button-excel-tone); --button-gradient: var(--button-excel-gradient); }
+.button-pdf, .button-excel, .button-export { --button-tone: var(--button-pdf-tone); --button-gradient: var(--button-pdf-gradient); --button-rest: var(--button-pdf-rest); }
 .button-upload { --button-tone: var(--button-upload-tone); --button-gradient: var(--button-upload-gradient); --button-fill-shade: var(--button-upload-fill-shade); }
-.button-pdf.button-outline { background: var(--button-pdf-rest); }
 .bg-gradient-primary, .bg-gradient-accent, .bg-gradient-success { --primary-foreground: var(--button-on-fill); }
 .button-filled { background: var(--button-gradient); color: hsl(var(--button-on-fill)); box-shadow: var(--shadow-sm); }
 .button-outline {
-  background: linear-gradient(135deg, hsl(var(--button-tone) / var(--button-rest-start)), hsl(var(--button-tone) / var(--button-rest-end)));
+  background: var(--button-rest, linear-gradient(135deg, hsl(var(--button-tone) / var(--button-rest-start)), hsl(var(--button-tone) / var(--button-rest-end))));
   color: hsl(var(--button-tone));
   border-color: hsl(var(--button-tone) / .35);
 }
@@ -485,6 +483,7 @@ table :is(td, th):is(.py-3, .py-4, .p-4) { padding-block: .5rem; }
 .file-action-label { grid-area: 1 / 1; transition: opacity 150ms ease; }
 .file-action-button:is(.button-outline, .button-ghost)[data-state="success"] .file-action-state-icon { color: hsl(var(--success)); animation: file-action-success 360ms cubic-bezier(.2,.8,.2,1); }
 .file-action-button:is(.button-outline, .button-ghost)[data-state="error"] .file-action-state-icon { color: hsl(var(--destructive)); }
+.file-action-button:is(.button-outline, .button-ghost):not(:disabled):is(:hover, :focus-visible, :active) .file-action-state-icon { color: inherit; }
 @keyframes file-action-success {
   0% { opacity: 0; transform: translateY(-4px) scale(.75); }
   70% { transform: translateY(0) scale(1.12); }

@@ -80,7 +80,7 @@ export default function Documents() {
                 </div>
                 <div className="mt-2 font-mono text-[11px] text-primary">→ {d.linked}</div>
               </div>
-              <Button variant="ghost" effect="glow" size="icon" aria-label={`Download ${d.name}`} title={`Download ${d.name}`} className="shrink-0">
+              <Button variant="export" effect="fill" size="icon" aria-label={`Download ${d.name}`} title={`Download ${d.name}`} className="shrink-0">
                 <Download className="h-4 w-4" />
               </Button>
             </div>

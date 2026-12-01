@@ -10,13 +10,14 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "button-brand button-filled",
-        success: "button-success button-filled",
+        success: "button-success button-outline border",
         info: "button-info button-outline border",
         warning: "button-warning button-outline border",
         destructive: "button-danger button-filled",
         destructiveOutline: "button-danger button-outline border",
         pdf: "button-pdf button-outline border",
-        excel: "button-excel button-filled",
+        excel: "button-excel button-outline border",
+        export: "button-export button-outline border",
         upload: "button-upload button-filled",
         outline: "button-info button-outline border",
         secondary: "button-brand button-outline border",

@@ -214,7 +214,7 @@ export default function Tracker() {
         actions={
           <>
             <Button variant="outline" size="sm"><Filter className="h-4 w-4" />Advanced</Button>
-            <FileActionButton variant="info" size="sm" label="Export" onAction={() => exportTracker(cols, filtered)} disabled={!filtered.length} />
+            <FileActionButton variant="export" size="sm" label="Export" onAction={() => exportTracker(cols, filtered)} disabled={!filtered.length} />
           </>
         }
       />

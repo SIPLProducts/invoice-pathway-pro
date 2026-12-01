@@ -1,3 +1,8 @@
+# Matching radiant save, submit, and export buttons
+- [x] Confirm application-wide scope and identical Download PDF-style emphasis.
+- [x] Apply shared soft radiant green styling without changing upload, cancel, or sign-in treatments.
+- [x] Verify signed-in DMR, GRN, SES and administration actions, real PDF/Excel/JSON downloads, mobile/light/dark and reduced-motion states; all 76 tests and preview build passed without SAP writes.
+
 # Coordinated file buttons and shared hover
 - [x] Add light-green PDF, green Excel, and navy upload/import variants.
 - [x] Use the same left-to-right fill animation for every action button, including New DMR Entry and file actions.

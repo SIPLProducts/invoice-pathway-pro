@@ -252,9 +252,9 @@ export function AddApiDialog() {
         <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between">
           <Button
             type="button"
-            variant="ghost"
+            variant="success"
             size="sm"
-            className="gap-1 text-primary"
+            className="gap-1"
             onClick={() => handleSave(true)}
           >
             Save & open advanced editor <ArrowRight className="h-3.5 w-3.5" />
@@ -263,7 +263,7 @@ export function AddApiDialog() {
             <Button variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={() => handleSave(false)}>Save API</Button>
+            <Button variant="success" onClick={() => handleSave(false)}>Save API</Button>
           </div>
         </DialogFooter>
       </DialogContent>

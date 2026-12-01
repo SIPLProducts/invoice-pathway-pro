@@ -50,7 +50,7 @@ export default function DMRPage() {
         description="Create, validate, approve, and track DMR entries across all sites."
         actions={
           <>
-            <Button variant="outline" effect="glow" size="sm">
+            <Button variant="export" effect="fill" size="sm">
               <Download className="h-4 w-4" />
               Export
             </Button>

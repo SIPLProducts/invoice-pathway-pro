@@ -60,7 +60,7 @@ export default function ResetPassword() {
               <Input id="pwd2" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="h-11 pl-9" />
             </div>
           </div>
-          <Button type="submit" disabled={!ready || saving} className="h-11 w-full font-semibold">
+          <Button variant="success" type="submit" disabled={!ready || saving} className="h-11 w-full font-semibold">
             {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : "Update password"}
           </Button>
         </form>

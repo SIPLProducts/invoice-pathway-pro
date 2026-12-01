@@ -27,7 +27,7 @@ export function FileActionButton({
   errorLabel = "Try again",
   className,
   disabled,
-  variant = "outline",
+  variant = "export",
   effect = "fill",
   ...props
 }: FileActionButtonProps) {

@@ -13,5 +13,6 @@
 
 - Scope header-row and cell presentation through optional SapLiveTable rowClassName and renderCell callbacks, sharing one status-tone helper; why: All DMR row colors and badges must stay consistent without affecting other tables or SAP data.
 - Keep action gradients in semantic CSS tokens and shared Button variants; pass confirmation tones explicitly rather than inferring them from labels, so visual meaning stays stable when wording changes.
+- Share save/submit and export presentation through semantic Button variants and CSS tokens, with export as the FileActionButton default; why: matching file and form actions must not depend on label detection or duplicate page styling.
 - Choose file-action glow through the shared Button effect prop, never labels or icon detection; isolate fill/glow layers beneath content so visual treatments remain predictable for links and icon-only controls.
 - Track filled state in shared form controls and style native controlled inputs through their value attributes; keep presentation in semantic CSS tokens and preserve validation overrides so appearance never changes form data or submission behavior.

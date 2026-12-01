@@ -241,7 +241,7 @@ export default function SAPSettings() {
                 <Activity className="h-4 w-4" />
                 {testing ? "Testing…" : "Test SAP connection"}
               </Button>
-              <Button variant="outline" effect="glow" size="sm" className="gap-2">
+              <Button variant="pdf" effect="fill" size="sm" className="gap-2">
                 <Download className="h-4 w-4" /> Download PDF
               </Button>
             </div>
@@ -687,7 +687,7 @@ export default function SAPSettings() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button size="sm" onClick={handleSaveManual} className="gap-2">
+                    <Button variant="success" size="sm" onClick={handleSaveManual} className="gap-2">
                       Save cookies
                     </Button>
                     <Button

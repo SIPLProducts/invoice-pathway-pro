@@ -43,3 +43,6 @@
 - `AGENTS.md`
 - `roadmap.md`
 - Plan archived from `.lovable/plan.md` to `.lovable/plan/update-post-mat-doc-against-dmr-2026-12-01.md`.
+## GRN Display-only action
+- [x] Remove Change; make Display fields read-only and block writes while preserving browsing.
+- [x] All 11 focused tests passed; signed-in checks with a real loaded Gate ID verified all tabs read-only, posting disabled, receipt editing restored, and desktop/phone layouts. No SAP writes sent.

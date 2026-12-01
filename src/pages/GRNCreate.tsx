@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { useSapGrnPost } from "@/hooks/useSapGrnPost";
 import { buildGrnPostPayload, missingGrnInputs, type GrnInputIssue } from "@/lib/grnPostPayload";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
+import { GRN_ACTIONS, canWriteGrn, isGrnDisplay } from "@/lib/grnActions";
 
 type Row = Record<string, string | boolean>;
 
@@ -142,6 +143,7 @@ export default function GRNCreate() {
   const cancelApi = useMemo(() => apis.find((a) => a.status === "Active" && /cancelgoodsreceipt/i.test(a.endpoint ?? "")) ?? null, [apis]);
   const grnCancel = useSapGrnPost(cancelApi);
   const isCancel = h.action.startsWith("A04");
+  const isDisplay = isGrnDisplay(h.action);
   const busy = grnPost.loading || grnCancel.loading;
   const schema = useMemo(() => (selectedApi ? buildSchemaFromApi(selectedApi) : null), [selectedApi]);
   const proxy = useSapProxy<Record<string, unknown>>(selectedApi, schema ?? ({ proxyPath: "", columns: [] } as never));
@@ -185,7 +187,7 @@ export default function GRNCreate() {
   };
   const resetScreen = () => { pickGate(""); setH((p) => ({ ...p, action: "", postDate: today })); };
   const onPost = async () => {
-    if (!gateId || !h.action) return;
+    if (!gateId || !canWriteGrn(h.action) || busy) return;
     const id = gateId;
     if (isCancel) {
       if (!(await confirmAction(`Cancel GRN for Gate ${id}?`, "This reverses the material document in SAP.", "Yes, cancel"))) return;
@@ -221,8 +223,12 @@ export default function GRNCreate() {
     });
     await alertSuccess("GRN posted", messages.join("; ") || `Posted for Gate ${id}`);
   };
-  const set = (k: keyof typeof h, v: string | boolean) => setH((p) => ({ ...p, [k]: v }));
+  const set = (k: keyof typeof h, v: string | boolean) => {
+    if (isDisplay && k !== "action") return;
+    setH((p) => ({ ...p, [k]: v }));
+  };
   const setCell = (i: number, k: string, v: string | boolean) => {
+    if (isDisplay) return;
     setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v, ...(k === "sloc" ? { storageLocation: v } : k === "storageLocation" ? { sloc: v } : {}) } : x)));
     setMissingInputs((issues) => issues.filter((issue) => issue.row !== i || (issue.field !== k && !(issue.field === "sloc" && k === "storageLocation"))));
   };
@@ -236,7 +242,7 @@ export default function GRNCreate() {
           <>
             <Button variant="outline" size="sm" className="border-primary/40 text-primary hover:bg-primary/10" onClick={() => toast.info("Check completed — no errors found")}>Check</Button>
             <Button variant="outline" size="sm" disabled={busy} onClick={async () => { if (await confirmAction("Reset the screen?", "All entered data will be cleared.", "Yes, reset")) resetScreen(); }}><RotateCcw className="h-4 w-4" />Reset</Button>
-            <Button size="sm" className="bg-gradient-primary shadow-card hover:opacity-90" disabled={!gateId || !h.action || busy} onClick={onPost}><Save className="h-4 w-4" />{busy ? "Working…" : isCancel ? "Cancel GRN" : "Post"}</Button>
+            <Button size="sm" className="bg-gradient-primary shadow-card hover:opacity-90" disabled={!gateId || !canWriteGrn(h.action) || busy} onClick={onPost}><Save className="h-4 w-4" />{busy ? "Working…" : isCancel ? "Cancel GRN" : "Post"}</Button>
           </>
         }
       />
@@ -248,25 +254,25 @@ export default function GRNCreate() {
           <div className="space-y-1"><Label className="text-xs text-muted-foreground">Action</Label>
             <select className={sel} value={h.action} onChange={(e) => set("action", e.target.value)}>
               <option value="">Select Action</option>
-              {["A01 Goods Receipt", "A02 Change", "A03 Display", "A04 Cancel"].map((o) => <option key={o}>{o}</option>)}
+              {GRN_ACTIONS.map((o) => <option key={o}>{o}</option>)}
             </select></div>
           {!gateId && (<>
             <div className="space-y-1"><Label className="text-xs text-muted-foreground">Reference</Label>
-              <select className={sel} value={h.ref} onChange={(e) => set("ref", e.target.value)}>
+              <select disabled={isDisplay} className={sel} value={h.ref} onChange={(e) => set("ref", e.target.value)}>
                 {["R01 Purchase Order", "R02 Material Document", "R05 Outbound Delivery"].map((o) => <option key={o}>{o}</option>)}
               </select></div>
             <div className="space-y-1"><Label className="text-xs text-muted-foreground">PO Number</Label>
               <div className="flex gap-1">
-                <Input className="min-w-0 font-mono" placeholder="PO Number" value={h.poNumber} onChange={(e) => set("poNumber", e.target.value)} />
-                <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" aria-label="Search PO" onClick={() => toast.info("PO lookup is not connected yet")}><Search className="h-4 w-4" /></Button>
+                <Input readOnly={isDisplay} className="min-w-0 font-mono" placeholder="PO Number" value={h.poNumber} onChange={(e) => set("poNumber", e.target.value)} />
+                <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" disabled={isDisplay} aria-label="Search PO" onClick={() => toast.info("PO lookup is not connected yet")}><Search className="h-4 w-4" /></Button>
               </div></div>
             <div className="space-y-1"><Label className="text-xs text-muted-foreground">Item</Label>
-              <Input className="font-mono" placeholder="Item" value={h.poItem} onChange={(e) => set("poItem", e.target.value)} /></div>
+              <Input readOnly={isDisplay} className="font-mono" placeholder="Item" value={h.poItem} onChange={(e) => set("poItem", e.target.value)} /></div>
           </>)}
           <div className="space-y-1"><Label className="text-xs text-muted-foreground">Plant</Label>
-            <Input value={h.plant} onChange={(e) => set("plant", e.target.value)} /></div>
+            <Input readOnly={isDisplay} value={h.plant} onChange={(e) => set("plant", e.target.value)} /></div>
           <div className="space-y-1"><Label className="text-xs text-muted-foreground">GR goods receipt</Label>
-            <Input className="font-mono" value={h.movementType} onChange={(e) => set("movementType", e.target.value)} /></div>
+            <Input readOnly={isDisplay} className="font-mono" value={h.movementType} onChange={(e) => set("movementType", e.target.value)} /></div>
             </div>
           </div>
           <div className={cardCls}>
@@ -281,45 +287,45 @@ export default function GRNCreate() {
           <TabsContent value="general" className="pt-3">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <div className="space-y-2">
-                <Field label="Document Date"><Input type="date" value={h.docDate} onChange={(e) => set("docDate", e.target.value)} /></Field>
-                <Field label="Posting Date"><Input type="date" value={h.postDate} onChange={(e) => set("postDate", e.target.value)} /></Field>
+                <Field label="Document Date"><Input readOnly={isDisplay} type="date" value={h.docDate} onChange={(e) => set("docDate", e.target.value)} /></Field>
+                <Field label="Posting Date"><Input readOnly={isDisplay} type="date" value={h.postDate} onChange={(e) => set("postDate", e.target.value)} /></Field>
                 <div className="grid grid-cols-[100px_1fr] items-center gap-3">
                   <div className="flex items-center justify-end gap-2">
                     <Printer className="h-4 w-4 text-muted-foreground" />
-                    <Checkbox checked={h.printSlip} onCheckedChange={(v) => set("printSlip", !!v)} aria-label="Print slip" />
+                    <Checkbox disabled={isDisplay} checked={h.printSlip} onCheckedChange={(v) => set("printSlip", !!v)} aria-label="Print slip" />
                   </div>
-                  <select className={sel} value={h.slip} onChange={(e) => set("slip", e.target.value)}>
+                  <select disabled={isDisplay} className={sel} value={h.slip} onChange={(e) => set("slip", e.target.value)}>
                     {["1 Individual Slip", "2 Indiv. Slip w. Inspect. Text", "3 Collective Slip"].map((o) => <option key={o}>{o}</option>)}
                   </select>
                 </div>
               </div>
               <div className="space-y-2">
-                <Field label="Delivery Note"><Input value={h.deliveryNote} onChange={(e) => set("deliveryNote", e.target.value)} /></Field>
-                <Field label="Bill of Lading"><Input value={h.billOfLading} onChange={(e) => set("billOfLading", e.target.value)} /></Field>
-                <Field label="GR/GI Slip No."><Input value={h.slipNo} onChange={(e) => set("slipNo", e.target.value)} /></Field>
+                <Field label="Delivery Note"><Input readOnly={isDisplay} value={h.deliveryNote} onChange={(e) => set("deliveryNote", e.target.value)} /></Field>
+                <Field label="Bill of Lading"><Input readOnly={isDisplay} value={h.billOfLading} onChange={(e) => set("billOfLading", e.target.value)} /></Field>
+                <Field label="GR/GI Slip No."><Input readOnly={isDisplay} value={h.slipNo} onChange={(e) => set("slipNo", e.target.value)} /></Field>
               </div>
               <div className="space-y-2">
                 <Field label="Supplier"><Input readOnly className="bg-muted" value={h.supplier} /></Field>
-                <Field label="Header Text"><Input value={h.headerText} onChange={(e) => set("headerText", e.target.value)} /></Field>
+                <Field label="Header Text"><Input readOnly={isDisplay} value={h.headerText} onChange={(e) => set("headerText", e.target.value)} /></Field>
               </div>
             </div>
           </TabsContent>
           <TabsContent value="vendor" className="pt-3">
             <div className="grid gap-3 md:grid-cols-2">
-              <Field label="Vendor"><Input className="font-mono" value={h.vendor} onChange={(e) => set("vendor", e.target.value)} /></Field>
-              <Field label="Name"><Input value={h.vendorName} onChange={(e) => set("vendorName", e.target.value)} /></Field>
+              <Field label="Vendor"><Input readOnly={isDisplay} className="font-mono" value={h.vendor} onChange={(e) => set("vendor", e.target.value)} /></Field>
+              <Field label="Name"><Input readOnly={isDisplay} value={h.vendorName} onChange={(e) => set("vendorName", e.target.value)} /></Field>
               <Field label="Postal Code / City">
                 <div className="grid grid-cols-[120px_1fr] gap-2">
-                  <Input value={h.postalCode} onChange={(e) => set("postalCode", e.target.value)} />
-                  <Input value={h.city} onChange={(e) => set("city", e.target.value)} />
+                  <Input readOnly={isDisplay} value={h.postalCode} onChange={(e) => set("postalCode", e.target.value)} />
+                  <Input readOnly={isDisplay} value={h.city} onChange={(e) => set("city", e.target.value)} />
                 </div>
               </Field>
             </div>
           </TabsContent>
           <TabsContent value="partner" className="pt-3">
             <div className="grid gap-3 md:grid-cols-2">
-              <Field label="Purchasing Group"><Input value={h.purchasingGroup} onChange={(e) => set("purchasingGroup", e.target.value)} /></Field>
-              <Field label="Ordered By"><Input value={h.orderedBy} onChange={(e) => set("orderedBy", e.target.value)} /></Field>
+              <Field label="Purchasing Group"><Input readOnly={isDisplay} value={h.purchasingGroup} onChange={(e) => set("purchasingGroup", e.target.value)} /></Field>
+              <Field label="Ordered By"><Input readOnly={isDisplay} value={h.orderedBy} onChange={(e) => set("orderedBy", e.target.value)} /></Field>
             </div>
           </TabsContent>
         </Tabs>
@@ -342,13 +348,13 @@ export default function GRNCreate() {
       <div className={`mt-4 ${cardCls}`}>
         <div className={`${stripCls} flex items-center justify-between py-1.5`}>
           <h3 className="font-display text-sm font-semibold">Items <span className="text-xs font-normal opacity-80">({rows.length})</span></h3>
-          <div className="flex gap-2">
+          {!isDisplay && <div className="flex gap-2">
             <Button variant="secondary" size="sm" className="h-7" onClick={() => setRows((r) => [...r, emptyRow()])}><Plus className="h-4 w-4" />Add Line</Button>
             <Button variant="secondary" size="sm" className="h-7" disabled={selected === null}
               onClick={() => { setRows((r) => r.filter((_, i) => i !== selected)); setSelected(null); }}>
               <Trash2 className="h-4 w-4" />Delete
             </Button>
-          </div>
+          </div>}
         </div>
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-max min-w-full text-sm">
@@ -368,13 +374,13 @@ export default function GRNCreate() {
                   {COLUMNS.map((c) => (
                     <td key={c.key} className="px-1 py-1">
                       {c.type === "check" ? (
-                        <div className="flex justify-center"><Checkbox checked={!!r[c.key]} onCheckedChange={(v) => setCell(i, c.key, !!v)} /></div>
+                        <div className="flex justify-center"><Checkbox disabled={isDisplay} checked={!!r[c.key]} onCheckedChange={(v) => setCell(i, c.key, !!v)} /></div>
                       ) : c.type === "select" ? (
-                        <select className={`${sel} h-8 min-w-[150px]`} value={String(r[c.key] ?? "")} onChange={(e) => setCell(i, c.key, e.target.value)}>
+                        <select disabled={isDisplay} className={`${sel} h-8 min-w-[150px]`} value={String(r[c.key] ?? "")} onChange={(e) => setCell(i, c.key, e.target.value)}>
                           {c.options?.map((o) => <option key={o}>{o}</option>)}
                         </select>
                       ) : (
-                        <Input aria-label={`${c.label} for line ${i + 1}`} data-grn-row={i} data-grn-field={c.key} aria-invalid={missingInputs.some((issue) => issue.row === i && issue.field === c.key)} className={`h-8 ${c.w ?? "min-w-[110px]"} ${missingInputs.some((issue) => issue.row === i && issue.field === c.key) ? "border-destructive bg-destructive/10 ring-1 ring-destructive" : ""}`} value={String(r[c.key] ?? "")} onChange={(e) => setCell(i, c.key, e.target.value)} />
+                        <Input readOnly={isDisplay} aria-label={`${c.label} for line ${i + 1}`} data-grn-row={i} data-grn-field={c.key} aria-invalid={missingInputs.some((issue) => issue.row === i && issue.field === c.key)} className={`h-8 ${c.w ?? "min-w-[110px]"} ${missingInputs.some((issue) => issue.row === i && issue.field === c.key) ? "border-destructive bg-destructive/10 ring-1 ring-destructive" : ""}`} value={String(r[c.key] ?? "")} onChange={(e) => setCell(i, c.key, e.target.value)} />
                       )}
                     </td>
                   ))}
@@ -388,7 +394,7 @@ export default function GRNCreate() {
         const di = Math.min(selected ?? 0, rows.length - 1);
         const r = rows[di];
         const v = (k: string) => String(r[k] ?? "");
-        const ed = (k: string, cls = "") => <Input className={cls} value={v(k)} onChange={(e) => setCell(di, k, e.target.value)} />;
+        const ed = (k: string, cls = "") => <Input readOnly={isDisplay} className={cls} value={v(k)} onChange={(e) => setCell(di, k, e.target.value)} />;
         const ro = (k: string, cls = "") => <Input readOnly className={`bg-muted ${cls}`} value={v(k)} />;
         const pair = (a: React.ReactNode, b: React.ReactNode) => <div className="grid grid-cols-[1fr_100px] gap-2">{a}{b}</div>;
         return (
@@ -438,7 +444,7 @@ export default function GRNCreate() {
                   </div>
                   <div className="space-y-3">
                     <Field label="Stock type">
-                      <select className={sel} value={v("stockType")} onChange={(e) => setCell(di, "stockType", e.target.value)}>
+                      <select disabled={isDisplay} className={sel} value={v("stockType")} onChange={(e) => setCell(di, "stockType", e.target.value)}>
                         {["Unrestricted-Use", "Quality Inspection", "Blocked Stock"].map((o) => <option key={o}>{o}</option>)}
                       </select>
                     </Field>
@@ -450,7 +456,7 @@ export default function GRNCreate() {
                   <div className="space-y-3">
                     <Field label="Purchase Order">{pair(ro("purchaseOrder", "font-mono"), ro("poItem", "font-mono"))}</Field>
                     <Field label='"Del.Completed" Ind.'>
-                      <select className={sel} value={v("delComplInd")} onChange={(e) => setCell(di, "delComplInd", e.target.value)}>
+                      <select disabled={isDisplay} className={sel} value={v("delComplInd")} onChange={(e) => setCell(di, "delComplInd", e.target.value)}>
                         {["1 Set automatically", "2 Set", "3 Do not set"].map((o) => <option key={o}>{o}</option>)}
                       </select>
                     </Field>
@@ -478,7 +484,7 @@ export default function GRNCreate() {
                 <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Previous line" disabled={di === 0} onClick={() => setSelected(di - 1)}><ChevronLeft className="h-4 w-4" /></Button>
                 <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Next line" disabled={di >= rows.length - 1} onClick={() => setSelected(di + 1)}><ChevronRight className="h-4 w-4" /></Button>
               </div>
-              <label className="flex items-center gap-2 text-sm"><Checkbox checked={!!r.ok} onCheckedChange={(x) => setCell(di, "ok", !!x)} />Item OK</label>
+              <label className="flex items-center gap-2 text-sm"><Checkbox disabled={isDisplay} checked={!!r.ok} onCheckedChange={(x) => setCell(di, "ok", !!x)} />Item OK</label>
               <div className="ml-8 flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">Line:</span>
                 <Input type="number" min={1} max={rows.length} className="h-8 w-20" value={di + 1}

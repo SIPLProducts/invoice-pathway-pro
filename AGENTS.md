@@ -6,3 +6,5 @@
 - Keep GRN posting payload validation, saved-contract refresh, and response deduplication in pure helpers; why: SAP request rules can be tested without creating live documents.
 - Read material documents through the configured generic OData route, with service-scoped pagination and composite item identities in pure helpers; why: all pages and distinct items must remain visible without adding SAP-specific middleware routes.
 - Alternate generic SAP read origins require a server-side HTTPS allowlist and cookie-free Basic Auth, with no redirects; why: per-API tenants must not expose credentials to arbitrary destinations or change write routing.
+
+- Keep GRN action choices and write eligibility in a shared pure helper; Display-mode controls and submit guards must use it so viewing cannot trigger SAP writes.

@@ -67,6 +67,22 @@ Steps for **Render**:
 
 ## Wire into the frontend
 
+### Material-document reads on a different SAP tenant
+
+Deploy the updated `src/server.js`, `src/sapClient.js`, `src/routes/odata.js`, and
+`src/util/sapReadOrigin.js` together. Add this non-secret setting to the running
+middleware environment, keeping credentials and SAP_BASE_URL unchanged:
+
+```dotenv
+SAP_READ_ALLOWED_ORIGINS=https://dde5e873-b32e-4495-9700-5a705108a5a6.abap.us10.hana.ondemand.com
+```
+
+Restart using the existing service manager, or stop the local process and run
+`npm start` from `middleware`. Do not start a second process on the same port.
+The generic GET route accepts `x-sap-read-origin` only for approved HTTPS origins;
+other routes and writes keep the default host. Alternate origins require
+cookie-free Basic Auth. GET requests have no body or CSRF fetch.
+
 In the Lovable project, set:
 
 ```

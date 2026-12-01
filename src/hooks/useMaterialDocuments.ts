@@ -3,7 +3,7 @@ import { useSapApis } from "@/lib/sapApisStore";
 import { ensureSapConnectionLoaded, useSapConnection } from "@/lib/sapConnection";
 import { getSapTargetHeaders } from "@/lib/sapTarget";
 import { logTag } from "@/lib/sapCallLog";
-import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, readMaterialDocumentPage } from "@/lib/materialDocuments";
+import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, materialDocumentRequest, readMaterialDocumentPage, type MaterialDocumentMode } from "@/lib/materialDocuments";
 import { describeFetchError, resolveProxySecret, resolveProxyUrl } from "./useSapProxy";
 
 export function useMaterialDocuments() {
@@ -15,23 +15,26 @@ export function useMaterialDocuments() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [gateId, setGateId] = useState("");
+  const [mode, setMode] = useState<MaterialDocumentMode>("all");
   const [lastFetched, setLastFetched] = useState<Date | null>(null);
   const request = useRef<AbortController | null>(null);
 
-  const load = useCallback(async (gate = "") => {
+  const load = useCallback(async (selectedMode: MaterialDocumentMode, gate = "") => {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
-    setGateId(gate.trim()); setRows([]); setError(null); setLastFetched(null); setLoading(true);
-    const api = gate.trim() ? gateApi : allApi;
+    const selection = materialDocumentRequest(selectedMode, gate);
+    setGateId(selection?.gateId ?? ""); setRows([]); setError(null); setLastFetched(null); setLoading(Boolean(selection));
+    if (!selection) return;
+    const api = selection.apiName === GATE_MAT_DOC_API ? gateApi : allApi;
     let proxy = "";
     try {
-      if (!api || api.status !== "Active") throw new Error(`Activate ${gate.trim() ? GATE_MAT_DOC_API : ALL_MAT_DOC_API} in API Settings.`);
+      if (!api || api.status !== "Active") throw new Error(`Activate ${selection.apiName} in API Settings.`);
       await ensureSapConnectionLoaded();
       if (controller.signal.aborted) return;
       proxy = resolveProxyUrl(api);
       if (!proxy) throw new Error("Set the middleware URL in Connection & Credentials first.");
-      let path: string | null = materialDocumentPath(api, gate);
+      let path: string | null = materialDocumentPath(api, selection.gateId);
       const accumulated = new Map<string, Record<string, unknown>>();
       const visited = new Set<string>();
       while (path) {
@@ -42,6 +45,7 @@ export function useMaterialDocuments() {
           ...getSapTargetHeaders(api), "x-sap-path": path, ...logTag(api.name, "fetch"),
         };
         const secret = resolveProxySecret(api);
+        if (selectedMode === "specific" && api.baseUrl) headers["x-sap-read-origin"] = new URL(api.baseUrl).origin;
         if (secret) headers["x-proxy-secret"] = secret;
         const response = await fetch(`${proxy}/api/odata`, { headers, signal: controller.signal });
         const text = await response.text();
@@ -63,8 +67,15 @@ export function useMaterialDocuments() {
     }
   }, [allApi, gateApi, connection.sapHost]);
 
-  useEffect(() => { void load(); return () => request.current?.abort(); }, [load]);
-  return { rows, loading, error, gateId, lastFetched, load, refresh: () => load(gateId) };
+  const currentGate = useRef("");
+  currentGate.current = gateId;
+  useEffect(() => { void load(mode, currentGate.current); return () => request.current?.abort(); }, [load, mode]);
+  const selectMode = (next: MaterialDocumentMode, enteredGate = "") => {
+    currentGate.current = next === "specific" ? enteredGate.trim() : "";
+    setGateId(currentGate.current);
+    setMode(next);
+  };
+  return { rows, loading, error, gateId, mode, selectMode, lastFetched, load: (gate: string) => load(mode, gate), refresh: () => load(mode, gateId) };
 }
 
 function getErrorMessage(data: unknown): string {

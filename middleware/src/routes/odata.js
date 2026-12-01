@@ -8,6 +8,7 @@
  */
 const express = require("express");
 const { sapGet, sapWrite, buildCookieFromHeaders } = require("../sapClient");
+const { resolveReadOrigin } = require("../util/sapReadOrigin");
 
 const router = express.Router();
 
@@ -27,7 +28,8 @@ router.all("/", async (req, res, next) => {
     }
     const cookies = buildCookieFromHeaders(req);
     const method = req.method.toUpperCase();
-    if (method === "GET") return res.json(await sapGet(path, cookies));
+    const origin = resolveReadOrigin(req.headers["x-sap-read-origin"], method);
+    if (method === "GET") return res.json(await sapGet(path, cookies, origin));
     const extra = {};
     if (req.headers["if-match"]) extra["If-Match"] = req.headers["if-match"];
     const data = await sapWrite(method, path, method === "DELETE" ? undefined : req.body ?? {}, extra, cookies);

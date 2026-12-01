@@ -727,6 +727,16 @@ async function bootstrapCloud(): Promise<void> {
       console.warn("[sapApisStore] Endpoint refresh failed (non-fatal).", e);
     }
 
+    // Refresh only the previous untouched specific-read host.
+    try {
+      const specific = MATERIAL_DOCUMENT_APIS.find((a) => a.name === "Get Material Documents By Gate ID");
+      const oldHost = "https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com";
+      const updates = specific ? cloud.filter((a) => a.name === specific.name && a.baseUrl === oldHost && a.endpoint === specific.endpoint).map((a) => ({ ...a, baseUrl: specific.baseUrl })) : [];
+      if (updates.length) { await bulkUpsert(updates); cloud = await fetchAllFromCloud(); }
+    } catch (e) {
+      console.warn("[sapApisStore] Material-document read host refresh failed.", e);
+    }
+
     // Refresh the selected Gate-ID posting contract; never migrate back to the PO-based action.
     try {
       const s = seed.find((x) => x.name === "Post Mat Doc Against DMR");

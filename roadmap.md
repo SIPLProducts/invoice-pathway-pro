@@ -1,4 +1,11 @@
-# All Mat Doc
+# Material-document viewing choices
+- [x] Add exclusive viewing choices, dynamic titles, and mode-specific fetching.
+- [x] Update the specific-read host and add reversal fields.
+- [x] Add approved-origin GET routing and middleware setup instructions.
+- [x] Verify mode flows and the attached response on desktop/phone using intercepted SAP responses; all 73 frontend tests and origin-validation tests passed, preview build OK.
+- [ ] Verify live specific reads: the real request could not reach the middleware with the new header. Deploy the four updated middleware files, set SAP_READ_ALLOWED_ORIGINS to the supplied host, and restart the running service; external deployment required.
+
+## All Mat Doc
 - [x] Add the GRN menu entry, live read screen, and non-destructive API defaults.
 - [x] Add safe Gate ID filtering, pagination, search, and item identities.
 - [x] Run tests and signed-in desktop/mobile checks (all 69 tests passed; screen flows verified using simulated SAP responses; preview build OK).

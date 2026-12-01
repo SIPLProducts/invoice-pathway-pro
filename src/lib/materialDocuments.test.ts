@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, MATERIAL_DOCUMENT_APIS, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, readMaterialDocumentPage } from "./materialDocuments";
+import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, MATERIAL_DOCUMENT_APIS, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, materialDocumentRequest, readMaterialDocumentPage } from "./materialDocuments";
 
 const all = MATERIAL_DOCUMENT_APIS.find((a) => a.name === ALL_MAT_DOC_API);
 const gate = MATERIAL_DOCUMENT_APIS.find((a) => a.name === GATE_MAT_DOC_API);
@@ -8,6 +8,23 @@ const host = "https://example.sap.test";
 const row = { MaterialDoc: "5000001585", MaterialDocYear: "2026", MaterialDocItem: "1", GateId: "0000000006", PostingDate: "2026-10-22", CreatedBy: "CB9980000000", CreatedAt: "2026-10-22T10:20:06.055765Z" };
 
 describe("material-document reads", () => {
+  it("all mode ignores any previous Gate ID", () => {
+    expect(materialDocumentRequest("all", "0000000006")).toEqual({ apiName: ALL_MAT_DOC_API, gateId: "" });
+  });
+  it("specific mode never falls back to all documents for an empty ID", () => {
+    expect(materialDocumentRequest("specific", " ")).toBeNull();
+    expect(materialDocumentRequest("specific", " 0000000006 ")).toEqual({ apiName: GATE_MAT_DOC_API, gateId: "0000000006" });
+  });
+  it("uses the supplied specific-read tenant without changing the all-read host", () => {
+    expect(gate?.baseUrl).toBe("https://dde5e873-b32e-4495-9700-5a705108a5a6.abap.us10.hana.ondemand.com");
+    expect(all?.baseUrl).toBe("https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com");
+  });
+  it("preserves both original and reversal documents from the supplied response", () => {
+    const original = { ...row, CancelRefDoc: "", CancelRefYear: "0" };
+    const reversal = { ...row, MaterialDoc: "5000001597", PostingDate: "2026-10-26", CancelRefDoc: "5000001585", CancelRefYear: "2026" };
+    expect(readMaterialDocumentPage({ value: [original, reversal] }).rows).toEqual([original, reversal]);
+    expect(materialDocumentKey(original)).not.toBe(materialDocumentKey(reversal));
+  });
   it("uses the documented all-document entity", () => {
     if (!all) throw new Error("Missing all-document API");
     expect(materialDocumentPath(all)).toBe(path);

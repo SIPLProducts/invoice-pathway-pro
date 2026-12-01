@@ -311,7 +311,21 @@ async function withAutoSession(method, path, extraCookies, attempt) {
   }
 }
 
-async function sapGet(path, extraCookies = "") {
+async function sapGet(path, extraCookies = "", readOrigin) {
+  // Alternate reads never share cookies or OAuth tokens with the default host.
+  if (readOrigin && readOrigin !== String(SAP_BASE_URL || "").replace(/\/+$/, "")) {
+    const credentials = resolveBasicCredentials();
+    if (!credentials || !COOKIES_DISABLED || useBearer || useOauthCc) {
+      const error = new Error("Alternate SAP read hosts require cookie-free Basic Auth credentials in middleware/.env.");
+      error.code = "sap_read_auth_not_configured";
+      error.sapStatus = 400;
+      throw error;
+    }
+    const res = await axios.get(withClient(path), { baseURL: readOrigin, auth: credentials, headers: { Accept: "application/json" }, timeout: 30000, maxRedirects: 0, withCredentials: false, validateStatus: () => true });
+    ensureJson(res, `GET ${path}`, false);
+    if (res.status >= 400) throw fromAxios({ message: `GET ${path} failed`, response: res });
+    return res.data;
+  }
   return withAutoSession("GET", path, extraCookies, async ({ cookies }) => {
     _log.logSapPayload({ method: "GET", path });
     const cfg = buildRequestConfig(cookies);

@@ -7,11 +7,12 @@ const endpoint = "/sap/opu/odata4/sap/zsb_gatematdoc_o4/srvd/sap/zsd_gatematdoc/
 const fields = [
   ["MaterialDoc", "Material Doc"], ["MaterialDocYear", "Year"], ["MaterialDocItem", "Item"],
   ["GateId", "Gate ID"], ["PostingDate", "Posting Date"], ["CreatedBy", "Created By"], ["CreatedAt", "Created At"],
+  ["CancelRefDoc", "Cancel Ref Doc"], ["CancelRefYear", "Cancel Ref Year"],
 ];
 export const MATERIAL_DOCUMENT_APIS: SapApi[] = [ALL_MAT_DOC_API, GATE_MAT_DOC_API].map((name) => ({
   name,
   description: name === ALL_MAT_DOC_API ? "Read all SAP material-document items." : "Read SAP material-document items for an entered Gate ID.",
-  baseUrl: "https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com",
+  baseUrl: name === GATE_MAT_DOC_API ? "https://dde5e873-b32e-4495-9700-5a705108a5a6.abap.us10.hana.ondemand.com" : "https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com",
   endpoint: name === ALL_MAT_DOC_API ? endpoint : `${endpoint}?$filter=GateId eq '{gate_id}'`,
   method: "GET", auth: "Basic", status: "Active", tag: "Proxy", type: "live",
   autoSync: { enabled: false, frequencyMinutes: 5 }, rowsPath: "value", rowKey: "MaterialDoc",
@@ -19,6 +20,11 @@ export const MATERIAL_DOCUMENT_APIS: SapApi[] = [ALL_MAT_DOC_API, GATE_MAT_DOC_A
   responseHeaderFields: fields.map(([key, label]) => ({ key, label, type: key === "PostingDate" ? "date" : "string", showInTable: true })),
   middleware: { url: "", secret: "", connectionMode: "Via Proxy Server" },
 }));
+
+export type MaterialDocumentMode = "all" | "specific";
+export function materialDocumentRequest(mode: MaterialDocumentMode, gateId: string) {
+  return mode === "all" ? { apiName: ALL_MAT_DOC_API, gateId: "" } : gateId.trim() ? { apiName: GATE_MAT_DOC_API, gateId: gateId.trim() } : null;
+}
 
 export function materialDocumentPath(api: Pick<SapApi, "endpoint">, gateId?: string): string {
   const raw = api.endpoint.trim();

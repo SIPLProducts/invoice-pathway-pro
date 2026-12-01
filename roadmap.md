@@ -1,7 +1,7 @@
 # Matching radiant save, submit, and export buttons
 ## Updated specific material-document URL
 - [x] Update the specific-read default and safe saved-setting refresh without changing All Mat Doc.
-- [ ] Verify exact target tests and signed-in View Specific Doc; confirm saved Cloud address.
+- [x] All 15 focused tests passed; saved Cloud address confirmed; a temporary signed-in test account loaded six real SAP rows for Gate 2008260002. Exact-target intercepted check and preview build passed without SAP writes.
 
 - [x] Confirm application-wide scope and identical Download PDF-style emphasis.
 - [x] Apply shared soft radiant green styling without changing upload, cancel, or sign-in treatments.
@@ -35,7 +35,7 @@
 - [x] Update the specific-read host and add reversal fields.
 - [x] Add approved-origin GET routing and middleware setup instructions.
 - [x] Verify mode flows and the attached response on desktop/phone using intercepted SAP responses; all 73 frontend tests and origin-validation tests passed, preview build OK.
-- [ ] Enable live specific reads: signed-in verification confirms the running Windows middleware rejects the supplied host with `sap_read_origin_rejected`. The user must add the supplied HTTPS origin to `SAP_READ_ALLOWED_ORIGINS` in their local middleware/.env and restart the process; Lovable cannot change that external process.
+- [x] Enable live specific reads: the updated primary-host `/srvd_a2x/` endpoint returned six real rows for Gate 2008260002 on 2026-12-01; the previous alternate-host rejection no longer blocks this view.
 
 ## All Mat Doc
 - [x] Add the GRN menu entry, live read screen, and non-destructive API defaults.
@@ -43,7 +43,7 @@
 - [x] Run tests and signed-in desktop/mobile checks (all 69 tests passed; screen flows verified using simulated SAP responses; preview build OK).
 - [x] Attempt read-only live SAP verification; no SAP writes. Both API definitions are saved in Cloud.
 - [x] Explain the SAP rejection in plain language after the user requested clarification.
-- [ ] Load real material documents: signed-in verification still receives SAP's service-assignment 403 from the original host. After the Windows allowlist update, test an unfiltered GET on the supplied alternate host; update only the All Mat Doc saved API if that read succeeds. Otherwise the SAP team must confirm the service address or assignment.
+- [ ] Load real All Mat Doc results: the unchanged all-document `/srvd/` endpoint still returns SAP's service-assignment error on 2026-12-01; awaiting a confirmed all-document URL or SAP service assignment. This request updates only the specific-document view.
 
 ## All Mat Doc files changed
 - `src/pages/AllMatDoc.tsx`, `src/hooks/useMaterialDocuments.ts`

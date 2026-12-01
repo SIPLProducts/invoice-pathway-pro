@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
+import { FileActionButton } from "@/components/ui/file-action-button";
 import { StatusBadge } from "@/components/StatusBadge";
 import { sapEntries } from "@/lib/seed";
 import { inr } from "@/lib/format";
 import type { SAPEntry } from "@/lib/types";
-import { Download, Filter, Search, CheckCircle2 } from "lucide-react";
+import { Filter, Search, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import * as XLSX from "xlsx";
 
@@ -213,7 +214,7 @@ export default function Tracker() {
         actions={
           <>
             <Button variant="outline" size="sm"><Filter className="h-4 w-4" />Advanced</Button>
-            <Button variant="info" effect="glow" size="sm" onClick={() => exportTracker(cols, filtered)} disabled={!filtered.length}><Download className="h-4 w-4" />Export</Button>
+            <FileActionButton variant="info" size="sm" label="Export" onAction={() => exportTracker(cols, filtered)} disabled={!filtered.length} />
           </>
         }
       />

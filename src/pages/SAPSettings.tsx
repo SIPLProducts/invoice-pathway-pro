@@ -6,6 +6,7 @@ import { resolveProxyUrl, resolveProxySecret, describeFetchError, checkMiddlewar
 import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
+import { FileActionButton } from "@/components/ui/file-action-button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -352,31 +353,26 @@ export default function SAPSettings() {
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button
-                variant="outline"
+              <FileActionButton
                 size="sm"
-                effect="glow"
-                onClick={() => {
-                  try {
-                    const json = exportApis();
-                    const blob = new Blob([json], { type: "application/json" });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    const date = new Date().toISOString().slice(0, 10);
-                    a.href = url;
-                    a.download = `sap-apis-${date}.json`;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    URL.revokeObjectURL(url);
-                    toast.success(`Exported ${apis.length} API${apis.length === 1 ? "" : "s"}`);
-                  } catch (e) {
-                    toast.error("Export failed", { description: String((e as Error).message ?? e) });
-                  }
+                label="Export APIs"
+                successLabel="Export started"
+                onAction={() => {
+                  const json = exportApis();
+                  const blob = new Blob([json], { type: "application/json" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  const date = new Date().toISOString().slice(0, 10);
+                  a.href = url;
+                  a.download = `sap-apis-${date}.json`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+                  toast.success(`Exported ${apis.length} API${apis.length === 1 ? "" : "s"}`);
                 }}
-              >
-                <Download className="mr-2 h-4 w-4" /> Export APIs
-              </Button>
+                onError={(error) => toast.error("Export failed", { description: String(error) })}
+              />
               <Button
                 variant="outline"
                 size="sm"

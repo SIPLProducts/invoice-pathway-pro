@@ -337,6 +337,8 @@ body {
 /* Shared action treatments: colors belong to an action, never its text. */
 :root {
   --button-on-fill: 0 0% 100%;
+  --button-rest-start: .10;
+  --button-rest-end: .045;
   --button-brand-tone: 174 65% 29%;
   --button-success-tone: 152 65% 28%;
   --button-info-tone: 202 78% 33%;
@@ -351,6 +353,8 @@ body {
   --navigation-gradient: linear-gradient(90deg, hsl(174 60% 26% / .8), hsl(174 60% 32% / .3));
 }
 .dark {
+  --button-rest-start: .15;
+  --button-rest-end: .07;
   --button-brand-tone: 174 65% 72%;
   --button-success-tone: 152 65% 75%;
   --button-info-tone: 202 85% 78%;
@@ -369,7 +373,12 @@ body {
 .button-danger { --button-tone: var(--button-danger-tone); --button-gradient: var(--button-danger-gradient); }
 .bg-gradient-primary, .bg-gradient-accent, .bg-gradient-success { --primary-foreground: var(--button-on-fill); }
 .button-filled { background: var(--button-gradient); color: hsl(var(--button-on-fill)); box-shadow: var(--shadow-sm); }
-.button-outline { background: hsl(var(--card)); color: hsl(var(--button-tone)); border-color: hsl(var(--button-tone) / .3); }
+.button-outline {
+  background: linear-gradient(135deg, hsl(var(--button-tone) / var(--button-rest-start)), hsl(var(--button-tone) / var(--button-rest-end)));
+  color: hsl(var(--button-tone));
+  border-color: hsl(var(--button-tone) / .35);
+}
+.button-ghost { background: hsl(var(--button-tone) / .06); color: hsl(var(--button-tone)); }
 .portal-button:is(.button-filled, .button-outline):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible, :active) {
   color: hsl(var(--button-on-fill));
   border-color: hsl(var(--button-tone) / .65);
@@ -457,11 +466,11 @@ table :is(td, th):is(.py-3, .py-4, .p-4) { padding-block: .5rem; }
 .portal-button.button-glow {
   isolation: isolate;
   overflow: visible;
-  --glow-surface: hsl(var(--card));
+  --glow-surface: linear-gradient(135deg, hsl(var(--button-tone) / var(--button-rest-start)), hsl(var(--button-tone) / var(--button-rest-end)));
 }
 .portal-button.button-glow:not(.absolute):not(.fixed) { position: relative; }
 .portal-button.button-glow.button-filled { --glow-surface: var(--button-gradient); }
-.portal-button.button-glow.button-ghost { --glow-surface: hsl(var(--card)); }
+.portal-button.button-glow.button-ghost { --glow-surface: hsl(var(--button-tone) / .06); }
 .portal-button.button-glow::before {
   content: "";
   position: absolute;
@@ -495,7 +504,18 @@ table :is(td, th):is(.py-3, .py-4, .p-4) { padding-block: .5rem; }
   0%, 100% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
 }
+/* Stable file-action labels reserve the widest state, preventing nearby controls from moving. */
+.file-action-labels { display: inline-grid; align-items: center; }
+.file-action-label { grid-area: 1 / 1; transition: opacity 150ms ease; }
+.file-action-button:is(.button-outline, .button-ghost)[data-state="success"] .file-action-state-icon { color: hsl(var(--success)); animation: file-action-success 360ms cubic-bezier(.2,.8,.2,1); }
+.file-action-button:is(.button-outline, .button-ghost)[data-state="error"] .file-action-state-icon { color: hsl(var(--destructive)); }
+@keyframes file-action-success {
+  0% { opacity: 0; transform: translateY(-4px) scale(.75); }
+  70% { transform: translateY(0) scale(1.12); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .portal-button, .portal-button.button-fill:not(.button-link), .portal-button.button-glow, .portal-button.login-submit, .portal-alert-button { transition: none; }
-  .portal-button.button-fill:not(.button-link)::before, .portal-button.button-glow::before, .portal-alert-button::before { transition: none; animation: none; }
+  .portal-button, .portal-button.button-fill:not(.button-link), .portal-button.button-glow, .portal-button.login-submit, .portal-alert-button, .file-action-label { transition: none; }
+  .portal-button.button-fill:not(.button-link)::before, .portal-button.button-glow::before, .portal-alert-button::before, .file-action-button .animate-spin, .file-action-button .file-action-state-icon { transition: none; animation: none; }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { FileSpreadsheet, FileDown, Loader2, CheckCircle2, ClipboardCheck, Ban, CircleAlert } from "lucide-react";
+import { FileActionButton } from "@/components/ui/file-action-button";
+import { FileSpreadsheet, FileDown, CheckCircle2, ClipboardCheck, Ban, CircleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { exportDmrExcel, exportDmrPdf } from "@/lib/dmrExport";
 import type { ColumnDef } from "@/lib/sapApiSchemas";
@@ -42,7 +42,6 @@ export default function SapGateEntries() {
     columns: ColumnDef[];
     childColumns?: ColumnDef[];
   }>({ rows: [], selected: [], columns: [] });
-  const [pdfBusy, setPdfBusy] = useState(false);
   const onDataChange = useCallback((d: typeof data) => setData(d), []);
   const { selectedApi, updateApi, updateNeedsConfig, itemUpdateApi, itemUpdateNeedsConfig } = useGateApis();
 
@@ -53,16 +52,6 @@ export default function SapGateEntries() {
     [selectedApi],
   );
   const childKey = selectedSchema?.childKey;
-  const downloadPdf = async (row: Record<string, unknown>) => {
-    setPdfBusy(true);
-    try {
-      await exportDmrPdf([row], data.columns, childKey, data.childColumns, logoUrl);
-    } catch (e) {
-      toast.error("Could not create PDF", { description: String(e) });
-    } finally {
-      setPdfBusy(false);
-    }
-  };
   const body = 
         (() => {
           if (!selectedApi) {
@@ -164,40 +153,24 @@ export default function SapGateEntries() {
         description="Live gate entries from SAP — view and edit headers and line items."
         actions={
           <>
-            <Button
-              variant="outline"
-              effect="glow"
-              disabled={data.selected.length !== 1 || pdfBusy}
-              onClick={async () => {
+            <FileActionButton
+              label="Download PDF"
+              icon={<FileDown aria-hidden="true" />}
+              disabled={data.selected.length !== 1}
+              onAction={async () => {
                 const row = data.selected[0];
-                if (!row) return;
-                setPdfBusy(true);
-                try {
-                  await exportDmrPdf([row], data.columns, childKey, data.childColumns, logoUrl);
-                } catch (e) {
-                  toast.error("Could not create PDF", { description: String(e) });
-                } finally {
-                  setPdfBusy(false);
-                }
+                if (!row) throw new Error("Select one DMR first.");
+                await exportDmrPdf([row], data.columns, childKey, data.childColumns, logoUrl);
               }}
-            >
-              <FileDown className="h-4 w-4" /> Download PDF
-            </Button>
-            <Button
-              variant="outline"
-              effect="glow"
+              onError={(error) => toast.error("Could not create PDF", { description: String(error) })}
+            />
+            <FileActionButton
+              label="Download Excel"
+              icon={<FileSpreadsheet aria-hidden="true" />}
               disabled={data.rows.length === 0}
-              onClick={() =>
-                exportDmrExcel(data.rows, data.columns, childKey, data.childColumns)
-              }
-            >
-              <FileSpreadsheet className="h-4 w-4" /> Download Excel
-            </Button>
-            {pdfBusy && (
-              <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Creating PDF…
-              </span>
-            )}
+              onAction={() => exportDmrExcel(data.rows, data.columns, childKey, data.childColumns)}
+              onError={(error) => toast.error("Could not create Excel", { description: String(error) })}
+            />
           </>
         }
       />

@@ -76,3 +76,8 @@
 - [x] Remove field side borders and replace regular button sweeps with isolated fill layers, preserving positioned icon controls.
 - [x] Mark file-action buttons for semantic animated glow without changing click behavior.
 - [x] All 76 regression tests passed; preview build OK. Verified signed-in DMR/GRN fields, fill progression/reversal, desktop/phone and light/dark glow, keyboard focus, simulated validation styling and reduced motion. Tracker XLSX download and OCR file selection/readback worked; no extraction or SAP writes. Sign-in password visibility and placement retained.
+
+## Resting buttons and download feedback
+- [x] Add subtle semantic resting backgrounds while preserving current fill and glow interactions.
+- [x] Add shared preparing/success/error feedback to real All DMR, Tracker, and API-settings exports.
+- [x] Verify actual downloads, repeat-click prevention, keyboard/reduced-motion states, and desktop/phone layouts.

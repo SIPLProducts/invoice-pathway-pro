@@ -222,6 +222,7 @@ export function EditHeaderDialog({ api, row, onClose, onSaved }: Props) {
             Cancel
           </Button>
           <Button
+            variant="success"
             onClick={onSubmit}
             disabled={loading || !changedCount || !proxyConfigured || !updateConfigured || !!missing}
             className="gap-1.5"

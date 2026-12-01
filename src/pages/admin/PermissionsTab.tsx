@@ -109,7 +109,7 @@ export function PermissionsTab({ roles, screens, permissions, loading, reload }:
           The master role (Sharvi Admin) always has full access and cannot be edited.
         </p>
         {editable && (
-          <Button size="sm" className="ml-auto" onClick={save} disabled={saving || !roleId}>
+          <Button variant="success" size="sm" className="ml-auto" onClick={save} disabled={saving || !roleId}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save permissions
           </Button>
         )}

@@ -153,7 +153,7 @@ export function EditableItemsTable({
               <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" disabled={loading} onClick={cancel}>
                 <X className="h-3 w-3" /> Cancel
               </Button>
-              <Button size="sm" className="h-7 gap-1.5 text-xs" disabled={loading || changedCount === 0} onClick={onSaveAll}>
+              <Button variant="success" size="sm" className="h-7 gap-1.5 text-xs" disabled={loading || changedCount === 0} onClick={onSaveAll}>
                 {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
                 Save All to SAP
               </Button>

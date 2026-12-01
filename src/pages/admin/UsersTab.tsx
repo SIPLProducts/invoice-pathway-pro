@@ -372,8 +372,8 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
                         </Button>
                       )}
                       {can("user_management", "delete") && (
-                        <Button size="icon" variant="ghost" onClick={() => setDeleteTarget(u)} aria-label="Delete user">
-                          <Trash2 className="h-4 w-4 text-destructive" />
+                        <Button size="icon" variant="destructiveOutline" onClick={() => setDeleteTarget(u)} aria-label="Delete user">
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       )}
                     </div>
@@ -593,7 +593,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={save} disabled={saving}>
+            <Button variant="success" onClick={save} disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save
             </Button>
           </DialogFooter>
@@ -611,8 +611,8 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <Button variant="outline" onClick={() => doDelete("soft")}>Temporary delete</Button>
-            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => doDelete("permanent")}>
+            <Button variant="warning" onClick={() => doDelete("soft")}>Temporary delete</Button>
+            <AlertDialogAction className="button-danger" onClick={() => doDelete("permanent")}>
               Permanent delete
             </AlertDialogAction>
           </AlertDialogFooter>

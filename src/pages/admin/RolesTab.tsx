@@ -118,8 +118,8 @@ export function RolesTab({ roles, users, loading, reload }: Props) {
                       </Button>
                     )}
                     {can("role_management", "delete") && !r.is_system && (
-                      <Button size="icon" variant="ghost" aria-label="Delete role" onClick={() => remove(r)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
+                      <Button size="icon" variant="destructiveOutline" aria-label="Delete role" onClick={() => remove(r)}>
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
                   </div>
@@ -155,7 +155,7 @@ export function RolesTab({ roles, users, loading, reload }: Props) {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={save} disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin" />} Save</Button>
+            <Button variant="success" onClick={save} disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin" />} Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

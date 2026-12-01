@@ -14,7 +14,7 @@ export default function GRN() {
         actions={
           <>
             <Button variant="outline" size="sm"><RefreshCw className="h-4 w-4" />Retry Failed</Button>
-            <Button size="sm" className="bg-gradient-primary"><Download className="h-4 w-4" />Export</Button>
+            <Button variant="info" size="sm"><Download className="h-4 w-4" />Export</Button>
           </>
         }
       />

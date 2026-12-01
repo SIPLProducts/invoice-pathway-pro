@@ -4,11 +4,10 @@ export interface AlertDetail { label: string; value: string; newGroup?: boolean 
 export type AlertContent = string | AlertDetail[];
 
 const base = {
-  confirmButtonColor: "hsl(var(--primary))",
-  cancelButtonColor: "hsl(var(--muted-foreground))",
+  buttonsStyling: false,
   background: "hsl(var(--card))",
   color: "hsl(var(--foreground))",
-  customClass: { popup: "portal-alert", htmlContainer: "portal-alert-content" },
+  customClass: { popup: "portal-alert", htmlContainer: "portal-alert-content", confirmButton: "portal-button button-success button-filled portal-alert-button", cancelButton: "portal-button button-brand button-outline portal-alert-button" },
 };
 
 // SAP values are always text nodes, never executable HTML.
@@ -35,5 +34,5 @@ export const alertSuccess = (title: string, content?: AlertContent) =>
 export const alertError = (title: string, content?: AlertContent) =>
   Swal.fire({ ...base, icon: "error", titleText: title, ...contentOptions(content) });
 
-export const confirmAction = async (title: string, content?: AlertContent, confirmText = "Yes, post") =>
-  (await Swal.fire({ ...base, icon: "question", titleText: title, ...contentOptions(content), showCancelButton: true, confirmButtonText: confirmText })).isConfirmed;
+export const confirmAction = async (title: string, content?: AlertContent, confirmText = "Yes, post", tone: "success" | "warning" | "danger" = "success") =>
+  (await Swal.fire({ ...base, customClass: { ...base.customClass, confirmButton: `portal-button button-${tone} button-filled portal-alert-button` }, icon: "question", titleText: title, ...contentOptions(content), showCancelButton: true, confirmButtonText: confirmText })).isConfirmed;

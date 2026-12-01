@@ -24,7 +24,7 @@ export default function AllMatDoc() {
         <div className="flex items-center gap-2 bg-gradient-primary px-4 py-2 text-primary-foreground"><Filter className="h-4 w-4" /><h2 className="text-sm font-semibold">Document Filters</h2></div>
         <form className="flex flex-wrap items-end gap-3 p-4" onSubmit={(e) => { e.preventDefault(); if (input.trim()) { setSearch(""); void load(input); } }}>
           <div className="w-full min-w-0 sm:w-72"><Label htmlFor="mat-doc-gate">Gate ID</Label><Input id="mat-doc-gate" list="material-doc-gates" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Search or enter Gate ID" className="mt-1" /><datalist id="material-doc-gates">{gates.map((id) => <option key={id} value={id} />)}</datalist></div>
-          <Button type="submit" disabled={loading || !input.trim()}><Search className="h-4 w-4" />View</Button>
+          <Button variant="info" type="submit" disabled={loading || !input.trim()}><Search className="h-4 w-4" />View</Button>
           {gateId && <span className="pb-2 text-xs text-muted-foreground">Gate {gateId}</span>}
         </form>
       </section>}

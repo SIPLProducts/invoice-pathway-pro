@@ -42,8 +42,8 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
     setS(saved); setEditing(false); onSaved(saved);
     alertSuccess("Saved (design preview)", [{ label: "Service Entry Sheet", value: saved.id }, { label: "Status", value: "Design preview — not sent to SAP yet" }]);
   };
-  const discard = async () => { if (await confirmAction("Discard draft?", undefined, "Yes, discard")) onBack(); };
-  const del = async () => { if (await confirmAction(`Delete Service Entry Sheet ${s.id}?`, undefined, "Yes, delete")) { onDeleted(s.id); alertSuccess("Deleted", [{ label: "Service Entry Sheet", value: s.id }, { label: "Status", value: "Removed (design preview)" }]); } };
+  const discard = async () => { if (await confirmAction("Discard draft?", undefined, "Yes, discard", "warning")) onBack(); };
+  const del = async () => { if (await confirmAction(`Delete Service Entry Sheet ${s.id}?`, undefined, "Yes, delete", "danger")) { onDeleted(s.id); alertSuccess("Deleted", [{ label: "Service Entry Sheet", value: s.id }, { label: "Status", value: "Removed (design preview)" }]); } };
   const approve = async () => { if (await confirmAction("Send for approval?", undefined, "Yes, send")) { const n = { ...s, approvalStatus: "Workflow started (20)" }; setS(n); onSaved(n); alertSuccess("Sent for approval", "Design preview — SAP not connected yet."); } };
 
   const bad = (i: number, f: string) => missing.has(`${i}:${f}`) && "border-destructive ring-1 ring-destructive";
@@ -59,12 +59,12 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
         </div>
         <div className="flex gap-2">
           {editing ? (<>
-            <Button size="sm" variant="outline" onClick={discard}><X className="h-4 w-4" />Discard Draft</Button>
-            <Button size="sm" className="bg-gradient-primary hover:opacity-90" onClick={create}><Save className="h-4 w-4" />{isNew ? "Create" : "Save"}</Button>
+            <Button size="sm" variant="warning" onClick={discard}><X className="h-4 w-4" />Discard Draft</Button>
+            <Button size="sm" variant="success" onClick={create}><Save className="h-4 w-4" />{isNew ? "Create" : "Save"}</Button>
           </>) : (<>
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />Edit</Button>
-            <Button size="sm" variant="outline" onClick={del}><Trash2 className="h-4 w-4" />Delete</Button>
-            <Button size="sm" className="bg-gradient-primary hover:opacity-90" onClick={approve}><Send className="h-4 w-4" />Send for Approval</Button>
+            <Button size="sm" variant="destructiveOutline" onClick={del}><Trash2 className="h-4 w-4" />Delete</Button>
+            <Button size="sm" variant="success" onClick={approve}><Send className="h-4 w-4" />Send for Approval</Button>
           </>)}
         </div>
       </div>

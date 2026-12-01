@@ -851,6 +851,7 @@ export default function SAPApiEdit() {
           Cancel
         </Button>
         <Button
+          variant="success"
           className="gap-2"
           onClick={() => {
             if (!api.name.trim() || !api.endpoint.trim()) {

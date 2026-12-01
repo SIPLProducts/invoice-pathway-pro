@@ -213,22 +213,23 @@ export default function Tracker() {
         actions={
           <>
             <Button variant="outline" size="sm"><Filter className="h-4 w-4" />Advanced</Button>
-            <Button size="sm" className="bg-gradient-primary" onClick={() => exportTracker(cols, filtered)} disabled={!filtered.length}><Download className="h-4 w-4" />Export</Button>
+            <Button variant="info" size="sm" onClick={() => exportTracker(cols, filtered)} disabled={!filtered.length}><Download className="h-4 w-4" />Export</Button>
           </>
         }
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {tabs.map((t) => (
-          <button
+          <Button
+            variant={tab === t ? "default" : "outline"}
+            size="sm"
             key={t}
             onClick={() => setTab(t)}
-            className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
-              tab === t ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"
-            }`}
+            aria-pressed={tab === t}
+            className="h-8 px-3 text-xs"
           >
             {t}
-          </button>
+          </Button>
         ))}
         <div className="relative ml-auto w-full md:w-80">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

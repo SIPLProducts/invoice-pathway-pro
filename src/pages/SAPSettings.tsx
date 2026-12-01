@@ -482,9 +482,9 @@ export default function SAPSettings() {
                               <Play className="h-3.5 w-3.5" /> Test
                             </Button>
                             <Button
-                              variant="ghost"
+                              variant="destructiveOutline"
                               size="icon"
-                              className="h-8 w-8 text-destructive"
+                              className="h-8 w-8"
                               onClick={() => setPendingDelete(api.name)}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -862,7 +862,7 @@ export default function SAPSettings() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="button-danger"
             >
               Delete
             </AlertDialogAction>
@@ -996,7 +996,7 @@ function ConnectionCard({ onTest, testing }: { onTest: () => void; testing: bool
           <Button variant="outline" size="sm" className="gap-2" onClick={onTest} disabled={testing}>
             <Activity className="h-4 w-4" /> {testing ? "Testing…" : "Test connection"}
           </Button>
-          <Button size="sm" onClick={save} disabled={saving}>
+          <Button variant="success" size="sm" onClick={save} disabled={saving}>
             {saving ? "Saving…" : "Save connection"}
           </Button>
         </div>

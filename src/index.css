@@ -79,7 +79,7 @@ body {
     --shadow-sm: 0 1px 2px 0 hsl(222 47% 11% / 0.04);
     --shadow-md: 0 4px 12px -2px hsl(222 47% 11% / 0.08), 0 2px 4px -2px hsl(222 47% 11% / 0.04);
     --shadow-lg: 0 12px 32px -8px hsl(222 47% 11% / 0.12), 0 4px 8px -4px hsl(222 47% 11% / 0.06);
-    --shadow-glow: 0 0 0 4px hsl(217 91% 35% / 0.12);
+    --shadow-glow: 0 0 0 4px hsl(var(--primary) / 0.12);
     --shadow-card: 0 1px 3px 0 hsl(222 47% 11% / 0.06), 0 1px 2px -1px hsl(222 47% 11% / 0.04);
 
     /* Motion */
@@ -131,8 +131,8 @@ body {
     --sidebar-border: 222 40% 12%;
     --sidebar-ring: 199 89% 55%;
 
-    --gradient-primary: linear-gradient(135deg, hsl(217 91% 18%), hsl(217 91% 30%));
-    --gradient-accent: linear-gradient(135deg, hsl(217 91% 22%), hsl(199 89% 50%));
+    --gradient-primary: linear-gradient(135deg, hsl(174 60% 26%), hsl(174 60% 36%));
+    --gradient-accent: linear-gradient(135deg, hsl(174 60% 28%), hsl(174 65% 38%));
     --gradient-surface: linear-gradient(180deg, hsl(222 47% 8%), hsl(222 47% 6%));
   }
 }
@@ -178,7 +178,7 @@ body {
   --login-surface: 220 30% 92%;
   --login-foreground: 218 22% 29%;
   --login-muted: 218 12% 43%;
-  --login-link: 229 48% 44%;
+  --login-link: 174 60% 28%;
   --login-highlight: 0 0% 100%;
   --login-shade: 218 22% 68%;
   --login-shadow-surface: 14px 14px 28px hsl(var(--login-shade) / .65), -10px -10px 25px hsl(var(--login-highlight) / .85), inset 1px 1px 3px hsl(var(--login-highlight) / .9);
@@ -190,7 +190,7 @@ body {
   --login-surface: 220 17% 19%;
   --login-foreground: 220 25% 92%;
   --login-muted: 220 18% 73%;
-  --login-link: 220 85% 78%;
+  --login-link: 174 65% 72%;
   --login-highlight: 220 15% 30%;
   --login-shade: 220 25% 7%;
 }
@@ -239,8 +239,8 @@ body {
 .login-input:focus-visible { outline: 2px solid hsl(var(--login-link)); outline-offset: 3px; --tw-ring-shadow: 0 0 transparent; }
 .login-forgot { color: hsl(var(--login-link)); }
 .login-password-toggle { color: hsl(var(--login-muted)); }
-.login-password-toggle:hover { color: hsl(var(--login-foreground)); background: hsl(var(--login-background)); }
-.login-submit {
+.login-password-toggle:hover { color: hsl(var(--login-link)); background: hsl(var(--primary) / .12); }
+.portal-button.login-submit {
   height: 52px;
   margin-top: 8px;
   background: hsl(var(--login-surface));
@@ -250,7 +250,12 @@ body {
   box-shadow: var(--login-shadow-control);
   font-size: 16px;
 }
-.login-submit:hover { background: hsl(var(--login-background)); }
+.login-submit:not(:disabled):is(:hover, :focus-visible, :active) {
+  background: var(--button-brand-gradient);
+  color: hsl(var(--button-on-fill));
+  border-color: hsl(var(--button-brand-tone));
+  box-shadow: var(--button-hover-shadow), var(--login-shadow-control);
+}
 .login-submit:active { box-shadow: var(--login-shadow-inset); }
 .login-submit:focus-visible, .login-forgot:focus-visible, .login-password-toggle:focus-visible { outline: 2px solid hsl(var(--login-link)); outline-offset: 3px; --tw-ring-shadow: 0 0 transparent; }
 .login-note { margin-top: 26px; line-height: 1.5; }
@@ -328,4 +333,67 @@ body {
 .dmr-status-row[data-state="selected"] {
   background-color: var(--dmr-row-selected);
   box-shadow: var(--dmr-row-selection-shadow);
+}
+
+/* Shared action treatments: colors belong to an action, never its text. */
+:root {
+  --button-on-fill: 0 0% 100%;
+  --button-brand-tone: 174 65% 29%;
+  --button-success-tone: 152 65% 28%;
+  --button-info-tone: 202 78% 33%;
+  --button-warning-tone: 35 90% 30%;
+  --button-danger-tone: 350 73% 39%;
+  --button-brand-gradient: linear-gradient(135deg, hsl(174 65% 26%), hsl(174 62% 36%));
+  --button-success-gradient: linear-gradient(135deg, hsl(150 65% 25%), hsl(170 65% 34%));
+  --button-info-gradient: linear-gradient(135deg, hsl(205 78% 32%), hsl(182 65% 32%));
+  --button-warning-gradient: linear-gradient(135deg, hsl(30 90% 31%), hsl(40 85% 35%));
+  --button-danger-gradient: linear-gradient(135deg, hsl(350 73% 36%), hsl(5 73% 43%));
+  --button-hover-shadow: 0 3px 9px -3px hsl(var(--button-tone, var(--button-brand-tone)) / .35), inset 0 1px 0 hsl(var(--button-on-fill) / .16);
+  --navigation-gradient: linear-gradient(90deg, hsl(174 60% 26% / .8), hsl(174 60% 32% / .3));
+}
+.dark {
+  --button-brand-tone: 174 65% 72%;
+  --button-success-tone: 152 65% 75%;
+  --button-info-tone: 202 85% 78%;
+  --button-warning-tone: 40 85% 76%;
+  --button-danger-tone: 350 85% 80%;
+  --ring: 174 65% 48%;
+}
+.portal-button {
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  letter-spacing: 0;
+}
+.button-brand { --button-tone: var(--button-brand-tone); --button-gradient: var(--button-brand-gradient); }
+.button-success { --button-tone: var(--button-success-tone); --button-gradient: var(--button-success-gradient); }
+.button-info { --button-tone: var(--button-info-tone); --button-gradient: var(--button-info-gradient); }
+.button-warning { --button-tone: var(--button-warning-tone); --button-gradient: var(--button-warning-gradient); }
+.button-danger { --button-tone: var(--button-danger-tone); --button-gradient: var(--button-danger-gradient); }
+.bg-gradient-primary, .bg-gradient-accent, .bg-gradient-success { --primary-foreground: var(--button-on-fill); }
+.button-filled { background: var(--button-gradient); color: hsl(var(--button-on-fill)); box-shadow: var(--shadow-sm); }
+.button-outline { background: hsl(var(--card)); color: hsl(var(--button-tone)); border-color: hsl(var(--button-tone) / .3); }
+.portal-button:is(.button-filled, .button-outline):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible, :active) {
+  background: var(--button-gradient);
+  color: hsl(var(--button-on-fill));
+  border-color: hsl(var(--button-tone) / .65);
+  box-shadow: var(--button-hover-shadow);
+}
+.button-ghost:not(:disabled):is(:hover, :focus-visible, :active) { background: hsl(var(--button-tone) / .12); color: hsl(var(--button-tone)); }
+.button-link { color: hsl(var(--button-tone)); }
+.button-link:not(:disabled):is(:hover, :focus-visible) { color: hsl(var(--primary)); }
+.portal-button:not(:disabled):active { box-shadow: inset 0 2px 4px hsl(var(--foreground) / .18); }
+.portal-alert-button { min-height: 40px; padding: 8px 20px; margin: 5px; border: 1px solid hsl(var(--border)); border-radius: 6px; font-weight: 600; cursor: pointer; }
+.portal-alert-button:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
+.portal-tab { transition: color 160ms ease, background-color 160ms ease, box-shadow 160ms ease; }
+.portal-tab:not(:disabled):hover { color: hsl(var(--primary)); background: hsl(var(--primary) / .08); }
+.portal-tab[data-state="active"] { background: hsl(var(--card)); color: hsl(var(--primary)); box-shadow: inset 0 -2px 0 hsl(var(--primary)), var(--shadow-sm); }
+.portal-input { transition: border-color 160ms ease, box-shadow 160ms ease; }
+.portal-input:not(:disabled):not([readonly]):hover { border-color: hsl(var(--primary) / .45); }
+.portal-input:focus-visible { border-color: hsl(var(--primary)); }
+.portal-nav:is(:hover, :focus-visible), .portal-nav[aria-current="page"], .portal-nav[data-active="true"] {
+  background-image: var(--navigation-gradient);
+  color: hsl(var(--sidebar-accent-foreground));
+}
+.portal-nav:focus-visible { outline: 2px solid hsl(var(--sidebar-ring)); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .portal-button, .portal-tab, .portal-input, .portal-nav { transition: none; }
 }

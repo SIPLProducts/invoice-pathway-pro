@@ -191,7 +191,7 @@ export default function GRNCreate() {
     if (!gateId || !canWriteGrn(h.action) || busy) return;
     const id = gateId;
     if (isCancel) {
-      if (!(await confirmAction(`Cancel GRN for Gate ${id}?`, [{ label: "Gate ID", value: id }, { label: "Action", value: "Reverse the material document in SAP" }], "Yes, cancel"))) return;
+      if (!(await confirmAction(`Cancel GRN for Gate ${id}?`, [{ label: "Gate ID", value: id }, { label: "Action", value: "Reverse the material document in SAP" }], "Yes, cancel", "danger"))) return;
       const r = await grnCancel.post(id, {});
       if (!r.ok) { await alertError("Cancel failed", r.error); return; }
       resetScreen();
@@ -236,9 +236,9 @@ export default function GRNCreate() {
         description="Post goods receipt against a DMR."
         actions={
           <>
-            <Button variant="outline" size="sm" className="border-primary/40 text-primary hover:bg-primary/10" onClick={() => toast.info("Check completed — no errors found")}>Check</Button>
-            <Button variant="outline" size="sm" disabled={busy} onClick={async () => { if (await confirmAction("Reset the screen?", "All entered data will be cleared.", "Yes, reset")) resetScreen(); }}><RotateCcw className="h-4 w-4" />Reset</Button>
-            <Button size="sm" className="bg-gradient-primary shadow-card hover:opacity-90" disabled={!gateId || !canWriteGrn(h.action) || busy} onClick={onPost}><Save className="h-4 w-4" />{busy ? "Working…" : isCancel ? "Cancel GRN" : "Post"}</Button>
+            <Button variant="info" size="sm" onClick={() => toast.info("Check completed — no errors found")}>Check</Button>
+            <Button variant="warning" size="sm" disabled={busy} onClick={async () => { if (await confirmAction("Reset the screen?", "All entered data will be cleared.", "Yes, reset", "warning")) resetScreen(); }}><RotateCcw className="h-4 w-4" />Reset</Button>
+            <Button variant={isCancel ? "destructive" : "success"} size="sm" disabled={!gateId || !canWriteGrn(h.action) || busy} onClick={onPost}><Save className="h-4 w-4" />{busy ? "Working…" : isCancel ? "Cancel GRN" : "Post"}</Button>
           </>
         }
       />
@@ -346,7 +346,7 @@ export default function GRNCreate() {
           <h3 className="font-display text-sm font-semibold">Items <span className="text-xs font-normal opacity-80">({rows.length})</span></h3>
           {!isDisplay && <div className="flex gap-2">
             <Button variant="secondary" size="sm" className="h-7" onClick={() => setRows((r) => [...r, emptyRow()])}><Plus className="h-4 w-4" />Add Line</Button>
-            <Button variant="secondary" size="sm" className="h-7" disabled={selected === null}
+            <Button variant="destructiveOutline" size="sm" className="h-7" disabled={selected === null}
               onClick={() => { setRows((r) => r.filter((_, i) => i !== selected)); setSelected(null); }}>
               <Trash2 className="h-4 w-4" />Delete
             </Button>

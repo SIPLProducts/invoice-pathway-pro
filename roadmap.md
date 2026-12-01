@@ -1,4 +1,8 @@
 # Revised material-document posting payload
+## Application-wide action styling
+- [x] Add semantic gradient buttons, logo-teal Sign in hover, shared tab/input/navigation polish, and explicit confirmation colors without changing workflows.
+- [x] All 76 tests passed; verified Sign in hover/keyboard focus and reduced motion, signed-in DMR/GRN controls, reset/cancel/delete confirmations, SES draft buttons, approvals and tracker exports. Desktop/phone and light/dark appearances checked; preview build OK and no live writes sent.
+
 ## Clearer All DMR status presentation
 - [x] Strengthen scoped row gradients and add highlighted GateStatus badges with icons and row accents.
 - [x] All 76 tests passed; signed-in real SAP rows and simulated status variants verified on desktop/phone, including selection, scrolling, light/dark appearances and unchanged item popups. Preview build OK; no SAP writes.

@@ -373,13 +373,13 @@ export default function DMRNew() {
         description="Capture a daily material receipt — fields are driven by the selected SAP API configuration."
         actions={
           <div className="flex shrink-0 flex-nowrap items-center gap-2">
-            <Button variant="outline" size="sm">
+            <Button variant="success" size="sm">
               <Save className="h-4 w-4" />
               Save Draft
             </Button>
             <Button
               size="sm"
-              className="bg-gradient-primary"
+              variant="success"
               onClick={onSubmit}
               disabled={loading || !api}
             >

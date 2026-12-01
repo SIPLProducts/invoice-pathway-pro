@@ -149,9 +149,9 @@ export function AppShell() {
       >
         <div className="flex h-16 items-center justify-between border-b border-sidebar-border bg-white px-5">
           <img src={logo} alt="Rithwik" className="h-8 w-auto" />
-          <button className="lg:hidden text-foreground" onClick={() => setOpen(false)}>
+          <Button variant="ghost" size="icon" className="lg:hidden text-foreground" aria-label="Close menu" onClick={() => setOpen(false)}>
             <X className="h-5 w-5" />
-          </button>
+          </Button>
         </div>
         <div className="flex items-center gap-2.5 border-b border-sidebar-border px-5 py-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-gradient-accent shadow-glow">
@@ -173,10 +173,11 @@ export function AppShell() {
               const isOpen = openGroups[item.label] || groupActive;
               return (
                 <div key={item.label}>
-                  <button
+                  <Button variant="ghost"
+                    data-active={groupActive}
                     onClick={() => setOpenGroups((g) => ({ ...g, [item.label]: !isOpen }))}
                     className={cn(
-                      "group flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                      "portal-nav group flex h-auto w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                       groupActive
                         ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
                         : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
@@ -187,7 +188,7 @@ export function AppShell() {
                     <ChevronRight
                       className={cn("h-3.5 w-3.5 transition-transform", isOpen && "rotate-90")}
                     />
-                  </button>
+                  </Button>
                   {isOpen && (
                     <div className="ml-3 mt-0.5 space-y-0.5 border-l border-sidebar-border pl-2">
                       {item.children.map((c) => (
@@ -198,7 +199,7 @@ export function AppShell() {
                           onClick={() => setOpen(false)}
                           className={({ isActive }) =>
                             cn(
-                              "flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                              "portal-nav flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
                               isActive
                                 ? "bg-sidebar-accent text-sidebar-accent-foreground"
                                 : "text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
@@ -222,7 +223,7 @@ export function AppShell() {
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
                   cn(
-                    "group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                    "portal-nav group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                     isActive
                       ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
                       : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
@@ -259,9 +260,9 @@ export function AppShell() {
           className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-card/80 px-4 backdrop-blur-md lg:px-8"
           style={{ paddingTop: "env(safe-area-inset-top)" }}
         >
-          <button className="lg:hidden" onClick={() => setOpen(true)}>
+          <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}>
             <Menu className="h-5 w-5" />
-          </button>
+          </Button>
 
           <div className="hidden items-center gap-1.5 text-sm text-muted-foreground md:flex">
             <span>Workspace</span>
@@ -288,7 +289,7 @@ export function AppShell() {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 rounded-md p-1.5 text-left transition-colors hover:bg-muted">
+                <Button variant="ghost" className="flex h-auto items-center gap-2 rounded-md p-1.5 text-left font-normal" aria-label="Account menu">
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-primary text-xs font-semibold text-primary-foreground">
                     {initials(profile?.name)}
                   </div>
@@ -299,7 +300,7 @@ export function AppShell() {
                     </div>
                   </div>
                   <ChevronDown className="hidden h-3.5 w-3.5 text-muted-foreground md:block" />
-                </button>
+                </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
                 <DropdownMenuLabel className="leading-tight">

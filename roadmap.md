@@ -51,3 +51,7 @@
 ## GRN Display-only action
 - [x] Remove Change; make Display fields read-only and block writes while preserving browsing.
 - [x] All 11 focused tests passed; signed-in checks with a real loaded Gate ID verified all tabs read-only, posting disabled, receipt editing restored, and desktop/phone layouts. No SAP writes sent.
+
+## Clear result popups
+- [x] Separate Gate ID, material document/year, cancellation reference, and SES into labelled SweetAlert lines; use the same details for DMR updates and SES preview results.
+- [x] All 13 focused tests passed; signed-in simulated post/cancel flows verified at 1092×557 and 390×844: labelled line order, multiple documents and SES, duplicate removal, successful reset, long-error wrapping and preserved edits. Preview build OK; no live SAP writes.

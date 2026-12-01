@@ -341,7 +341,7 @@ export default function DMRNew() {
       const norm = (k: string) => k.toLowerCase().replace(/_/g, "");
       const want = norm(api.rowKey ?? "GateId");
       const idKey = Object.keys(d).find((k) => norm(k) === want) ?? Object.keys(d).find((k) => norm(k) === "gateid");
-      await alertSuccess("DMR created", idKey ? `Gate ID ${String(d[idKey] ?? "")}` : undefined);
+      await alertSuccess("DMR created", idKey ? [{ label: "Gate ID", value: String(d[idKey] ?? "") }] : undefined);
       navigate("/dmr/sap-gate-entries");
     } else {
       const sapErr = (res.sapBody as { error?: { hint?: string; code?: string } } | undefined)

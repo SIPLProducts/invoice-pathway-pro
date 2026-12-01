@@ -131,7 +131,7 @@ export function EditHeaderDialog({ api, row, onClose, onSaved }: Props) {
       void alertError("Update failed", result.error);
       return;
     }
-    void alertSuccess("DMR updated", `Updated ${keyField} = ${previewKey}`);
+    void alertSuccess("DMR updated", [{ label: "Gate ID", value: String(previewKey) }]);
     onSaved?.();
     onClose();
   };

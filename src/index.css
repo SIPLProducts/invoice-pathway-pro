@@ -273,3 +273,18 @@ body {
   .login-avatar { width: 72px; height: 72px; margin-bottom: 18px; }
   .login-heading { font-size: 24px; }
 }
+
+/* Shared SweetAlert result details and long SAP messages. */
+.portal-alert { max-width: calc(100vw - 2rem); }
+.portal-alert .portal-alert-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+.portal-alert-details { text-align: left; }
+.portal-alert-detail { padding: .3rem 0; }
+.portal-alert-detail strong { color: hsl(var(--foreground)); }
+.portal-alert-detail span { font-variant-numeric: tabular-nums; }
+.portal-alert-group { border-top: 1px solid hsl(var(--border)); margin-top: .75rem; padding-top: .75rem; }

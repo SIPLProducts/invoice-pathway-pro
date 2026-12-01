@@ -40,10 +40,10 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
     const saved: SesSheet = { ...s, editingStatus: "Saved", id: isNew ? String(Math.floor(100 + Math.random() * 900)) : s.id,
       createdOn: s.createdOn || new Date().toISOString(), createdBy: s.createdBy || "You" };
     setS(saved); setEditing(false); onSaved(saved);
-    alertSuccess("Saved (design preview)", `Service Entry Sheet ${saved.id} — not sent to SAP yet.`);
+    alertSuccess("Saved (design preview)", [{ label: "Service Entry Sheet", value: saved.id }, { label: "Status", value: "Design preview — not sent to SAP yet" }]);
   };
   const discard = async () => { if (await confirmAction("Discard draft?", undefined, "Yes, discard")) onBack(); };
-  const del = async () => { if (await confirmAction(`Delete Service Entry Sheet ${s.id}?`, undefined, "Yes, delete")) { onDeleted(s.id); alertSuccess("Deleted", `Service Entry Sheet ${s.id} removed (design preview).`); } };
+  const del = async () => { if (await confirmAction(`Delete Service Entry Sheet ${s.id}?`, undefined, "Yes, delete")) { onDeleted(s.id); alertSuccess("Deleted", [{ label: "Service Entry Sheet", value: s.id }, { label: "Status", value: "Removed (design preview)" }]); } };
   const approve = async () => { if (await confirmAction("Send for approval?", undefined, "Yes, send")) { const n = { ...s, approvalStatus: "Workflow started (20)" }; setS(n); onSaved(n); alertSuccess("Sent for approval", "Design preview — SAP not connected yet."); } };
 
   const bad = (i: number, f: string) => missing.has(`${i}:${f}`) && "border-destructive ring-1 ring-destructive";

@@ -124,7 +124,7 @@ export function EditableItemsTable({
     }
     const ok = await confirmAction(
       "Save line items to SAP?",
-      `${body.items.length} item(s) will be updated in one call: ${body.items.map((i) => i.item_no).join(", ")}`,
+      [{ label: "Gate ID", value: gateId }, { label: "Items to Update", value: body.items.map((i) => i.item_no).join(", ") }],
       "Yes, save",
     );
     if (!ok) return;
@@ -133,7 +133,7 @@ export function EditableItemsTable({
       void alertError("Update failed", result.error);
       return;
     }
-    void alertSuccess("Items updated", `Updated item(s) ${body.items.map((i) => i.item_no).join(", ")} for Gate ${gateId}`);
+    void alertSuccess("Items updated", [{ label: "Gate ID", value: gateId }, { label: "Updated Items", value: body.items.map((i) => i.item_no).join(", ") }]);
     body.items.forEach(({ item_no: _n, ...patch }, k) => {
       const idx = Number(Object.keys(changes)[k]);
       onSaved?.({ ...items[idx], ...patch }, idx);

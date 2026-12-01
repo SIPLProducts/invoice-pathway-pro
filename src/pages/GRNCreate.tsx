@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { useSapGrnPost } from "@/hooks/useSapGrnPost";
 import { buildGrnPostPayload, missingGrnInputs, type GrnInputIssue } from "@/lib/grnPostPayload";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
+import { grnResultDetails } from "@/lib/grnPostResult";
 import { GRN_ACTIONS, canWriteGrn, isGrnDisplay } from "@/lib/grnActions";
 
 type Row = Record<string, string | boolean>;
@@ -190,12 +191,11 @@ export default function GRNCreate() {
     if (!gateId || !canWriteGrn(h.action) || busy) return;
     const id = gateId;
     if (isCancel) {
-      if (!(await confirmAction(`Cancel GRN for Gate ${id}?`, "This reverses the material document in SAP.", "Yes, cancel"))) return;
+      if (!(await confirmAction(`Cancel GRN for Gate ${id}?`, [{ label: "Gate ID", value: id }, { label: "Action", value: "Reverse the material document in SAP" }], "Yes, cancel"))) return;
       const r = await grnCancel.post(id, {});
       if (!r.ok) { await alertError("Cancel failed", r.error); return; }
       resetScreen();
-      const d = r.data ?? {};
-      await alertSuccess("GRN cancelled", `Material Document ${str(d, "cancel_ref_doc")} / ${str(d, "cancel_ref_year")} cancelled by ${str(d, "material_doc")} / ${str(d, "material_doc_year")} for Gate ${id}`);
+      await alertSuccess("GRN cancelled", grnResultDetails(r.documents ?? (r.data ? [r.data] : []), id, true));
       return;
     }
     if (!rows.length) { await alertError("Items required", "Add at least one item before posting."); return; }
@@ -208,20 +208,16 @@ export default function GRNCreate() {
         el?.scrollIntoView({ block: "center", inline: "center" }); el?.focus();
       }, 50);
       const labels = { item: "Item No.", sloc: "Storage Location", serial: "Serial No." };
-      await alertError("Required item fields missing", missing.map((issue) => `${labels[issue.field]} — item ${rows[issue.row].item || `line ${issue.row + 1}`}`).join("; ") + ". Enter the highlighted values and post again.");
+      await alertError("Required item fields missing", missing.map((issue) => `${labels[issue.field]} — line ${issue.row + 1}`).join("\n") + "\nEnter the highlighted values and post again.");
       return;
     }
     const body = buildGrnPostPayload(h.postDate, rows);
     if (!body.PostingDate) { await alertError("Posting Date is required"); return; }
-    if (!(await confirmAction(`Post GRN for Gate ${id}?`, `Posting date ${body.PostingDate ?? "-"}`))) return;
+    if (!(await confirmAction(`Post GRN for Gate ${id}?`, [{ label: "Gate ID", value: id }, { label: "Posting Date", value: String(body.PostingDate ?? "-") }]))) return;
     const r = await grnPost.post(id, body);
     if (!r.ok) { await alertError("Post failed", r.error); return; }
     resetScreen();
-    const messages = (r.documents ?? []).map((d) => {
-      const doc = str(d, "material_doc"); const yr = str(d, "material_doc_year");
-      return doc ? `Material Document ${doc} / ${yr} posted for Gate ${str(d, "gate_id") || id}${str(d, "service_entry_sheet") ? ` · Service Entry Sheet ${str(d, "service_entry_sheet")}` : ""}` : `Posted for Gate ${id}`;
-    });
-    await alertSuccess("GRN posted", messages.join("; ") || `Posted for Gate ${id}`);
+    await alertSuccess("GRN posted", grnResultDetails(r.documents ?? (r.data ? [r.data] : []), id));
   };
   const set = (k: keyof typeof h, v: string | boolean) => {
     if (isDisplay && k !== "action") return;

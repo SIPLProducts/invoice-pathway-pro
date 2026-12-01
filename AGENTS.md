@@ -8,3 +8,5 @@
 - Alternate generic SAP read origins require a server-side HTTPS allowlist and cookie-free Basic Auth, with no redirects; why: per-API tenants must not expose credentials to arbitrary destinations or change write routing.
 
 - Keep GRN action choices and write eligibility in a shared pure helper; Display-mode controls and submit guards must use it so viewing cannot trigger SAP writes.
+
+- Render structured SweetAlert details through the shared alerts helper using text nodes; why: consistent readable results without interpreting SAP text as HTML.

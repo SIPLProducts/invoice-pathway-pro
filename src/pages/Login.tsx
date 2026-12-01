@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, EyeOff, Loader2, ShieldCheck, Lock, Mail, Building2, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, ShieldCheck, Lock, Mail, Building2, ArrowRight, CheckCircle2, UserRound } from "lucide-react";
 import logo from "@/assets/rithwik-logo.png";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -112,55 +112,57 @@ export default function Login() {
         </div>
       </aside>
 
-      <main className="flex min-h-screen flex-col justify-center px-6 py-10 sm:px-10 lg:px-14">
-        <div className="mx-auto w-full max-w-md">
-          <div className="mb-8 flex items-center justify-end">
-            <span className="rounded-full border bg-card px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+      <main className="login-panel flex min-h-screen flex-col justify-center">
+        <div className="login-surface mx-auto w-full max-w-md">
+          <div className="login-security flex items-center justify-end">
+            <span className="login-security-label px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider">
               Secure sign-in
             </span>
           </div>
 
-          <h2 className="font-display text-2xl font-bold tracking-tight">Sign in to your workspace</h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">Use your SAP User ID or work email with your password.</p>
+          <div className="login-avatar mx-auto flex items-center justify-center" aria-hidden="true"><UserRound /></div>
+          <h2 className="login-heading font-display text-2xl font-bold">Sign in to your workspace</h2>
+          <p className="login-description mt-1.5 text-center text-sm">Use your SAP User ID or work email with your password.</p>
 
-          <form onSubmit={onSubmit} className="mt-7 space-y-4">
+          <form onSubmit={onSubmit} className="login-form space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="company" className="text-xs font-medium">Company</Label>
+              <Label htmlFor="company" className="login-label text-xs font-medium">Company</Label>
               <div className="relative">
-                <Building2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input id="company" defaultValue="RITHWIK" readOnly className="h-11 pl-9 font-medium" />
+                <Building2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 login-field-icon" />
+                <Input id="company" defaultValue="RITHWIK" readOnly className="login-input h-11 pl-10 font-medium" />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="login" className="text-xs font-medium">SAP User ID or email</Label>
+              <Label htmlFor="login" className="login-label text-xs font-medium">SAP User ID or email</Label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 login-field-icon" />
                 <Input
                   id="login"
                   autoComplete="username"
                   value={login}
                   onChange={(e) => setLogin(e.target.value)}
                   placeholder="sharvi or name@company.com"
-                  className="h-11 pl-9"
+                  className="login-input h-11 pl-10"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label htmlFor="password" className="text-xs font-medium">Password</Label>
-                <button
+                <Label htmlFor="password" className="login-label text-xs font-medium">Password</Label>
+                <Button
+                  variant="link"
                   type="button"
                   onClick={onForgot}
                   disabled={resetting}
-                  className="text-xs font-medium text-primary hover:underline"
+                  className="login-forgot h-auto p-0 text-xs font-medium"
                 >
                   {resetting ? "Sending…" : "Forgot password?"}
-                </button>
+                </Button>
               </div>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 login-field-icon" />
                 <Input
                   id="password"
                   type={showPwd ? "text" : "password"}
@@ -168,20 +170,22 @@ export default function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="h-11 pl-9 pr-10"
+                  className="login-input h-11 pl-10 pr-10"
                 />
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon"
                   type="button"
                   onClick={() => setShowPwd((s) => !s)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-muted-foreground hover:bg-muted"
+                  className="login-password-toggle absolute right-2 top-1/2 h-8 w-8 -translate-y-1/2"
                   aria-label={showPwd ? "Hide password" : "Show password"}
                 >
                   {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+                </Button>
               </div>
             </div>
 
-            <Button type="submit" disabled={loading} className="h-11 w-full text-sm font-semibold">
+            <Button variant="secondary" type="submit" disabled={loading} className="login-submit h-11 w-full text-sm font-semibold">
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" /> Signing in…
@@ -194,7 +198,7 @@ export default function Login() {
             </Button>
           </form>
 
-          <p className="mt-8 text-center text-xs text-muted-foreground">
+          <p className="login-note text-center text-xs">
             Accounts are created by your administrator in User Management.
           </p>
         </div>

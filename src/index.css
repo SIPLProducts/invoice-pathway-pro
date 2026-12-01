@@ -171,3 +171,105 @@ body {
     border-radius: 3px;
   }
 }
+
+/* Scoped login surfaces: keep the reference treatment out of other screens. */
+:root {
+  --login-background: 220 28% 90%;
+  --login-surface: 220 30% 92%;
+  --login-foreground: 218 22% 29%;
+  --login-muted: 218 12% 43%;
+  --login-link: 229 48% 44%;
+  --login-highlight: 0 0% 100%;
+  --login-shade: 218 22% 68%;
+  --login-shadow-surface: 14px 14px 28px hsl(var(--login-shade) / .65), -10px -10px 25px hsl(var(--login-highlight) / .85), inset 1px 1px 3px hsl(var(--login-highlight) / .9);
+  --login-shadow-control: 5px 6px 10px hsl(var(--login-shade) / .65), -4px -4px 9px hsl(var(--login-highlight) / .9), inset 1px 1px 2px hsl(var(--login-highlight) / .95);
+  --login-shadow-inset: inset 5px 5px 10px hsl(var(--login-shade) / .6), inset -5px -5px 10px hsl(var(--login-highlight) / .9);
+}
+.dark {
+  --login-background: 220 17% 15%;
+  --login-surface: 220 17% 19%;
+  --login-foreground: 220 25% 92%;
+  --login-muted: 220 18% 73%;
+  --login-link: 220 85% 78%;
+  --login-highlight: 220 15% 30%;
+  --login-shade: 220 25% 7%;
+}
+.login-panel {
+  background: hsl(var(--login-background));
+  color: hsl(var(--login-foreground));
+  padding: 36px 32px;
+}
+.login-surface {
+  background: hsl(var(--login-surface));
+  border-radius: 32px;
+  box-shadow: var(--login-shadow-surface);
+  padding: 28px 32px 30px;
+}
+.login-security { margin-bottom: 16px; }
+.login-security-label { color: hsl(var(--login-muted)); }
+.login-avatar {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  box-shadow: var(--login-shadow-inset);
+  border: 2px solid hsl(var(--login-highlight) / .45);
+  margin-bottom: 22px;
+}
+.login-avatar svg {
+  width: 48px;
+  height: 48px;
+  color: hsl(var(--login-muted));
+  stroke-width: 1.4;
+  filter: drop-shadow(2px 3px 2px hsl(var(--login-shade) / .7));
+}
+.login-heading { text-align: center; line-height: 1.3; }
+.login-description, .login-note { color: hsl(var(--login-muted)); }
+.login-form { margin-top: 26px; }
+.login-label { color: hsl(var(--login-foreground)); }
+.login-field-icon { color: hsl(var(--login-muted)); }
+.login-input {
+  height: 50px;
+  background: hsl(var(--login-surface));
+  color: hsl(var(--login-foreground));
+  border: 1px solid hsl(var(--login-highlight) / .55);
+  border-radius: 14px;
+  box-shadow: var(--login-shadow-control);
+}
+.login-input::placeholder { color: hsl(var(--login-muted)); }
+.login-input:focus-visible { outline: 2px solid hsl(var(--login-link)); outline-offset: 3px; --tw-ring-shadow: 0 0 transparent; }
+.login-forgot { color: hsl(var(--login-link)); }
+.login-password-toggle { color: hsl(var(--login-muted)); }
+.login-password-toggle:hover { color: hsl(var(--login-foreground)); background: hsl(var(--login-background)); }
+.login-submit {
+  height: 52px;
+  margin-top: 8px;
+  background: hsl(var(--login-surface));
+  color: hsl(var(--login-foreground));
+  border: 1px solid hsl(var(--login-highlight) / .65);
+  border-radius: 14px;
+  box-shadow: var(--login-shadow-control);
+  font-size: 16px;
+}
+.login-submit:hover { background: hsl(var(--login-background)); }
+.login-submit:active { box-shadow: var(--login-shadow-inset); }
+.login-submit:focus-visible, .login-forgot:focus-visible, .login-password-toggle:focus-visible { outline: 2px solid hsl(var(--login-link)); outline-offset: 3px; --tw-ring-shadow: 0 0 transparent; }
+.login-note { margin-top: 26px; line-height: 1.5; }
+@media (max-height: 700px) and (min-width: 640px) {
+  .login-panel { padding: 18px 28px; }
+  .login-surface { padding: 16px 28px 18px; border-radius: 26px; }
+  .login-security { margin-bottom: 4px; }
+  .login-avatar { width: 52px; height: 52px; margin-bottom: 10px; }
+  .login-avatar svg { width: 32px; height: 32px; }
+  .login-heading { font-size: 22px; }
+  .login-form { margin-top: 18px; }
+  .login-form > :not([hidden]) ~ :not([hidden]) { margin-top: 12px; }
+  .login-input { height: 42px; }
+  .login-submit { height: 44px; }
+  .login-note { margin-top: 18px; }
+}
+@media (max-width: 639px) {
+  .login-panel { padding: 24px 20px; }
+  .login-surface { padding: 22px 22px 26px; border-radius: 28px; }
+  .login-avatar { width: 72px; height: 72px; margin-bottom: 18px; }
+  .login-heading { font-size: 24px; }
+}

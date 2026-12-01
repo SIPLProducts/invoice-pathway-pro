@@ -443,7 +443,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
 
       {/* Items popup */}
       <Dialog open={!!openRow} onOpenChange={(o) => !o && setOpenRow(null)}>
-        <DialogContent className="max-w-5xl">
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-5xl min-w-0 flex-col overflow-hidden">
           <DialogHeader>
             <DialogTitle>Line items — {openRow?.key}</DialogTitle>
             <DialogDescription>

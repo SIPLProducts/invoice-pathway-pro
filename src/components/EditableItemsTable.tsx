@@ -142,9 +142,9 @@ export function EditableItemsTable({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="flex min-h-0 min-w-0 max-w-full flex-col gap-2">
       {itemUpdateApi && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           {editing ? (
             <>
               <span className="mr-auto text-xs text-muted-foreground">
@@ -172,7 +172,7 @@ export function EditableItemsTable({
           )}
         </div>
       )}
-      <div className="overflow-x-auto rounded border bg-background">
+      <div className="min-h-0 min-w-0 max-w-full overflow-auto rounded border bg-background">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40">

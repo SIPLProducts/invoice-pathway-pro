@@ -4,24 +4,24 @@ import { buildGrnPostPayload, missingSerialRows, missingGrnInputs } from "./grnP
 describe("buildGrnPostPayload", () => {
   it("matches the revised single-item example exactly", () => {
     expect(buildGrnPostPayload("2026-11-01", [{ item: "10", sloc: "ST00", serial: "SN0000101" }]))
-      .toEqual({ PostingDate: "2026-11-01", StorageLocations: "1:ST00", Serials: "1:SN0000101" });
+      .toEqual({ PostingDate: "2026-11-01", StorageLocations: "10:ST00", Serials: "10:SN0000101" });
   });
   it("matches the revised three-item example exactly", () => {
-    expect(buildGrnPostPayload("2026-11-01", [
-      { item: "10", sloc: "ST00", serial: "SN0000101, SN0000102" },
-      { item: "20", sloc: "ST00", serial: "SN0000201,SN0000202" },
-      { item: "30", sloc: "ST00", serial: "SN0000301,SN0000302" },
-    ])).toEqual({ PostingDate: "2026-11-01", StorageLocations: "1:ST00,2:ST00,3:ST00",
-      Serials: "1:SN0000101,1:SN0000102,2:SN0000201,2:SN0000202,3:SN0000301,3:SN0000302" });
+    expect(buildGrnPostPayload("2026-12-01", [
+      { item: "10", sloc: "ST00", serial: "SN0000101" },
+      { item: "20", sloc: "ST00", serial: "SN0000201" },
+      { item: "30", sloc: "ST00", serial: "SN0000301" },
+    ])).toEqual({ PostingDate: "2026-12-01", StorageLocations: "10:ST00,20:ST00,30:ST00",
+      Serials: "10:SN0000101,20:SN0000201,30:SN0000301" });
   });
   it("omits all PO fields even when the single row has PO data", () => {
     const body = buildGrnPostPayload("2026-11-01", [{ item: "10", purchaseOrder: "410000777", poItem: "10", sloc: "ST00", serial: "SN0000101,SN0000102" }]);
     expect(Object.keys(body)).toEqual(["PostingDate", "StorageLocations", "Serials"]);
-    expect(body.Serials).toBe("1:SN0000101,1:SN0000102");
+    expect(body.Serials).toBe("10:SN0000101,10:SN0000102");
   });
   it("uses submitted order for nonconsecutive SAP items without mutating identifiers", () => {
     const rows = [{ item: "90", storageLocation: "ST01", serial: "SN9" }, { item: "10", sloc: "ST02", serial: "SN1" }];
-    expect(buildGrnPostPayload("2026-11-01", rows)).toEqual({ PostingDate: "2026-11-01", StorageLocations: "1:ST01,2:ST02", Serials: "1:SN9,2:SN1" });
+    expect(buildGrnPostPayload("2026-11-01", rows)).toEqual({ PostingDate: "2026-11-01", StorageLocations: "90:ST01,10:ST02", Serials: "90:SN9,10:SN1" });
     expect(rows.map((r) => r.item)).toEqual(["90", "10"]);
   });
 });

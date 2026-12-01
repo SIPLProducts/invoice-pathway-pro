@@ -397,3 +397,56 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .portal-button, .portal-tab, .portal-input, .portal-nav { transition: none; }
 }
+
+/* Filled fields: two background layers keep the bottom accent truly radiant. */
+:root {
+  --field-filled-gradient: linear-gradient(110deg, hsl(var(--primary) / .07), hsl(var(--primary-glow) / .16));
+  --field-bottom-gradient: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary-glow)), hsl(var(--primary) / .45));
+  --card-polish-shadow: 0 2px 8px -4px hsl(var(--foreground) / .12);
+  --button-sweep-gradient: linear-gradient(90deg, hsl(var(--button-on-fill) / .20), hsl(var(--button-on-fill) / .06));
+}
+.dark {
+  --field-filled-gradient: linear-gradient(110deg, hsl(var(--primary) / .10), hsl(var(--primary-glow) / .19));
+}
+:is(.portal-input[data-filled="true"], .portal-select:not([data-placeholder]), input[class*="border"][value]:not([value=""]):not(.portal-input), select[class*="border"]:has(option:checked:not([value=""]))):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([aria-invalid="true"]):not([class*="border-destructive"]):not([class*="border-amber"]) {
+  background-image: var(--field-bottom-gradient), var(--field-filled-gradient);
+  background-size: 100% 2px, 100% 100%;
+  background-position: left bottom, left top;
+  background-repeat: no-repeat;
+}
+.portal-card { box-shadow: var(--card-polish-shadow); }
+.portal-card-header { border-radius: inherit; }
+.portal-section-title { width: fit-content; padding-bottom: 6px; background: var(--field-bottom-gradient) left bottom / 40px 2px no-repeat; }
+
+/* Compact native tables too, leaving already-tight editors and empty states alone. */
+table :is(td, th):is(.px-4, .px-5, .px-6, .p-4) { padding-inline: .75rem; }
+table :is(td, th):is(.py-3, .py-4, .p-4) { padding-block: .5rem; }
+
+/* Background sizing sweeps beneath text/icons without wrapping or moving them. */
+.portal-button:is(.button-filled, .button-outline, .button-ghost),
+.portal-button.login-submit,
+.portal-alert-button {
+  background-image: var(--button-gradient);
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: 0% 100%;
+  transition: background-size 360ms cubic-bezier(.2,.7,.2,1), color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.portal-button.button-filled { background-image: var(--button-sweep-gradient), var(--button-gradient); background-size: 0% 100%, 100% 100%; }
+.portal-button.login-submit { background-image: var(--button-gradient); background-size: 0% 100%; }
+.portal-button:is(.button-filled, .button-outline, .button-ghost):not(:disabled):not([aria-disabled="true"]):is(:hover, :focus-visible, :active),
+.portal-button.login-submit:not(:disabled):is(:hover, :focus-visible, :active),
+.portal-alert-button:not(:disabled):is(:hover, :focus-visible, :active) {
+  background-image: var(--button-gradient);
+  background-size: 100% 100%;
+  background-position: left center;
+  background-repeat: no-repeat;
+  color: hsl(var(--button-on-fill));
+}
+.portal-button.button-filled:not(.login-submit):not(:disabled):is(:hover, :focus-visible, :active) {
+  background-image: var(--button-sweep-gradient), var(--button-gradient);
+  background-size: 100% 100%, 100% 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-button, .portal-button.login-submit, .portal-alert-button { transition: none; }
+}

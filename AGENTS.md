@@ -13,3 +13,4 @@
 
 - Scope header-row and cell presentation through optional SapLiveTable rowClassName and renderCell callbacks, sharing one status-tone helper; why: All DMR row colors and badges must stay consistent without affecting other tables or SAP data.
 - Keep action gradients in semantic CSS tokens and shared Button variants; pass confirmation tones explicitly rather than inferring them from labels, so visual meaning stays stable when wording changes.
+- Track filled state in shared form controls and style native controlled inputs through their value attributes; keep presentation in semantic CSS tokens and preserve validation overrides so appearance never changes form data or submission behavior.

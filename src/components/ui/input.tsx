@@ -3,7 +3,9 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, ...props }, ref) => {
+  ({ className, type, onChange, ...props }, ref) => {
+    const [localValue, setLocalValue] = React.useState(props.defaultValue ?? "");
+    const filled = String(props.value ?? localValue).trim().length > 0;
     return (
       <input
         type={type}
@@ -13,6 +15,11 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
         )}
         ref={ref}
         {...props}
+        data-filled={filled}
+        onChange={(event) => {
+          setLocalValue(event.currentTarget.value);
+          onChange?.(event);
+        }}
       />
     );
   },

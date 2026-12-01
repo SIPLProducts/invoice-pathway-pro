@@ -67,3 +67,7 @@
 ## All DMR GateStatus colors
 - [x] Confirm live statuses and add scoped semantic gradients: GR POSTED green, SES POSTED blue, CANCELLED rose, unknown amber and blank neutral.
 - [x] Verified real signed-in rows and simulated statuses at 1092×557 and 390×844, including hover, selection, blank/fallback values, dark mode and horizontal scrolling. All 19 relevant tests passed; preview build OK. No SAP writes.
+
+## Filled fields and compact application styling
+- [x] Apply filled-field teal gradients, animated action fills, and restrained card refinement.
+- [x] Compact shared and spacious native tables; verified signed-in filled/cleared fields at desktop/phone sizes, light/dark appearances, Sign in fill progression and reduced motion. All 76 tests passed; preview build OK. No SAP writes; live All DMR rows were unavailable during this check.

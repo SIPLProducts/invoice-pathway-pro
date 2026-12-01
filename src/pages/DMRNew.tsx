@@ -738,8 +738,8 @@ function FieldInput({
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border bg-card p-5 shadow-card">
-      <h3 className="mb-4 font-display text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+    <div className="portal-card rounded-lg border bg-card p-5 shadow-card">
+      <h3 className="portal-section-title mb-4 font-display text-sm font-semibold text-foreground">
         {title}
       </h3>
       {children}

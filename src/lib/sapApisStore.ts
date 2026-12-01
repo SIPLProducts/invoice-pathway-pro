@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { refreshGrnPostConfig } from "./grnPostConfig";
-import { MATERIAL_DOCUMENT_APIS } from "./materialDocuments";
+import { MATERIAL_DOCUMENT_APIS, refreshSpecificMaterialDocumentConfig } from "./materialDocuments";
 
 export type SapMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
 export type SapAuth = "Basic" | "OAuth" | "Bearer" | "API Key";
@@ -726,11 +726,12 @@ async function bootstrapCloud(): Promise<void> {
       console.warn("[sapApisStore] Endpoint refresh failed (non-fatal).", e);
     }
 
-    // Refresh only the previous untouched specific-read host.
+    // Refresh only recognized previous specific-read targets, preserving custom configuration.
     try {
-      const specific = MATERIAL_DOCUMENT_APIS.find((a) => a.name === "Get Material Documents By Gate ID");
-      const oldHost = "https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com";
-      const updates = specific ? cloud.filter((a) => a.name === specific.name && a.baseUrl === oldHost && a.endpoint === specific.endpoint).map((a) => ({ ...a, baseUrl: specific.baseUrl })) : [];
+      const updates = cloud.flatMap((api) => {
+        const refreshed = refreshSpecificMaterialDocumentConfig(api);
+        return refreshed === api ? [] : [refreshed];
+      });
       if (updates.length) { await bulkUpsert(updates); cloud = await fetchAllFromCloud(); }
     } catch (e) {
       console.warn("[sapApisStore] Material-document read host refresh failed.", e);

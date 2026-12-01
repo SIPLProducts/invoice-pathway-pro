@@ -4,6 +4,8 @@ import { getPath } from "./getPath";
 export const ALL_MAT_DOC_API = "Get All Material Documents";
 export const GATE_MAT_DOC_API = "Get Material Documents By Gate ID";
 const endpoint = "/sap/opu/odata4/sap/zsb_gatematdoc_o4/srvd/sap/zsd_gatematdoc/0001/ZC_GateMatDoc";
+const specificEndpoint = endpoint.replace("/srvd/", "/srvd_a2x/");
+const primaryHost = "https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com";
 const fields = [
   ["MaterialDoc", "Material Doc"], ["MaterialDocYear", "Year"], ["MaterialDocItem", "Item"],
   ["GateId", "Gate ID"], ["PostingDate", "Posting Date"], ["CreatedBy", "Created By"], ["CreatedAt", "Created At"],
@@ -12,8 +14,8 @@ const fields = [
 export const MATERIAL_DOCUMENT_APIS: SapApi[] = [ALL_MAT_DOC_API, GATE_MAT_DOC_API].map((name) => ({
   name,
   description: name === ALL_MAT_DOC_API ? "Read all SAP material-document items." : "Read SAP material-document items for an entered Gate ID.",
-  baseUrl: name === GATE_MAT_DOC_API ? "https://dde5e873-b32e-4495-9700-5a705108a5a6.abap.us10.hana.ondemand.com" : "https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com",
-  endpoint: name === ALL_MAT_DOC_API ? endpoint : `${endpoint}?$filter=GateId eq '{gate_id}'`,
+  baseUrl: primaryHost,
+  endpoint: name === ALL_MAT_DOC_API ? endpoint : `${specificEndpoint}?$filter=GateId eq '{gate_id}'`,
   method: "GET", auth: "Basic", status: "Active", tag: "Proxy", type: "live",
   autoSync: { enabled: false, frequencyMinutes: 5 }, rowsPath: "value", rowKey: "MaterialDoc",
   proxyPath: "/api/odata", scripts: { csrfFetch: false },
@@ -22,6 +24,14 @@ export const MATERIAL_DOCUMENT_APIS: SapApi[] = [ALL_MAT_DOC_API, GATE_MAT_DOC_A
 }));
 
 export type MaterialDocumentMode = "all" | "specific";
+/** Refresh known previous defaults only; custom targets and all-document reads stay untouched. */
+export function refreshSpecificMaterialDocumentConfig(api: SapApi): SapApi {
+  const previousHosts = [primaryHost, "https://dde5e873-b32e-4495-9700-5a705108a5a6.abap.us10.hana.ondemand.com"];
+  const previousEndpoint = `${endpoint}?$filter=GateId eq '{gate_id}'`;
+  if (api.name !== GATE_MAT_DOC_API || !previousHosts.includes(api.baseUrl) || api.endpoint !== previousEndpoint) return api;
+  return { ...api, baseUrl: primaryHost, endpoint: `${specificEndpoint}?$filter=GateId eq '{gate_id}'` };
+}
+
 export function materialDocumentRequest(mode: MaterialDocumentMode, gateId: string) {
   return mode === "all" ? { apiName: ALL_MAT_DOC_API, gateId: "" } : gateId.trim() ? { apiName: GATE_MAT_DOC_API, gateId: gateId.trim() } : null;
 }

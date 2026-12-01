@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, MATERIAL_DOCUMENT_APIS, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, materialDocumentRequest, readMaterialDocumentPage } from "./materialDocuments";
+import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, MATERIAL_DOCUMENT_APIS, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, materialDocumentRequest, readMaterialDocumentPage, refreshSpecificMaterialDocumentConfig } from "./materialDocuments";
 
 const all = MATERIAL_DOCUMENT_APIS.find((a) => a.name === ALL_MAT_DOC_API);
 const gate = MATERIAL_DOCUMENT_APIS.find((a) => a.name === GATE_MAT_DOC_API);
 const path = "/sap/opu/odata4/sap/zsb_gatematdoc_o4/srvd/sap/zsd_gatematdoc/0001/ZC_GateMatDoc";
+const specificPath = "/sap/opu/odata4/sap/zsb_gatematdoc_o4/srvd_a2x/sap/zsd_gatematdoc/0001/ZC_GateMatDoc";
 const host = "https://example.sap.test";
 const row = { MaterialDoc: "5000001585", MaterialDocYear: "2026", MaterialDocItem: "1", GateId: "0000000006", PostingDate: "2026-10-22", CreatedBy: "CB9980000000", CreatedAt: "2026-10-22T10:20:06.055765Z" };
 
@@ -16,7 +17,7 @@ describe("material-document reads", () => {
     expect(materialDocumentRequest("specific", " 0000000006 ")).toEqual({ apiName: GATE_MAT_DOC_API, gateId: "0000000006" });
   });
   it("uses the supplied specific-read tenant without changing the all-read host", () => {
-    expect(gate?.baseUrl).toBe("https://dde5e873-b32e-4495-9700-5a705108a5a6.abap.us10.hana.ondemand.com");
+    expect(gate?.baseUrl).toBe("https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com");
     expect(all?.baseUrl).toBe("https://1f674db9-07aa-4869-885b-435d1624cc4c.abap.us10.hana.ondemand.com");
   });
   it("preserves both original and reversal documents from the supplied response", () => {
@@ -33,13 +34,14 @@ describe("material-document reads", () => {
   });
   it("matches the document's Gate ID filter and keeps leading zeros", () => {
     if (!gate) throw new Error("Missing Gate ID API");
-    expect(materialDocumentPath(gate, "0000000006")).toBe(`${path}?$filter=GateId%20eq%20'0000000006'`);
+    expect(materialDocumentPath(gate, "0000000006")).toBe(`${specificPath}?$filter=GateId%20eq%20'0000000006'`);
+    expect(materialDocumentPath(gate, "2008260002")).toBe(`${specificPath}?$filter=GateId%20eq%20'2008260002'`);
     expect(gate.method).toBe("GET");
     expect(gate.scripts?.csrfFetch).toBe(false);
   });
   it("escapes apostrophes and query characters in Gate IDs", () => {
     if (!gate) throw new Error("Missing Gate ID API");
-    expect(materialDocumentPath(gate, " a'b&x ")).toBe(`${path}?$filter=GateId%20eq%20'a''b%26x'`);
+    expect(materialDocumentPath(gate, " a'b&x ")).toBe(`${specificPath}?$filter=GateId%20eq%20'a''b%26x'`);
   });
   it("rejects a missing Gate ID and unresolved placeholders", () => {
     if (!gate) throw new Error("Missing Gate ID API");
@@ -68,5 +70,21 @@ describe("material-document reads", () => {
   it("rejects malformed collections instead of treating them as successful empty results", () => {
     expect(() => readMaterialDocumentPage({ value: {} })).toThrow("did not return");
     expect(readMaterialDocumentPage({ value: [] }).rows).toEqual([]);
+  });
+  it("refreshes previous specific addresses without changing other settings", () => {
+    if (!gate) throw new Error("Missing Gate ID API");
+    for (const baseUrl of [gate.baseUrl, "https://dde5e873-b32e-4495-9700-5a705108a5a6.abap.us10.hana.ondemand.com"]) {
+      const previous = { ...gate, baseUrl, endpoint: `${path}?$filter=GateId eq '{gate_id}'`, description: "Saved description" };
+      expect(refreshSpecificMaterialDocumentConfig(previous)).toEqual({ ...previous, baseUrl: gate.baseUrl, endpoint: gate.endpoint });
+    }
+    expect(refreshSpecificMaterialDocumentConfig(gate)).toBe(gate);
+  });
+  it("preserves custom targets and All Mat Doc settings", () => {
+    if (!gate || !all) throw new Error("Missing material-document APIs");
+    const custom = { ...gate, endpoint: "/sap/custom/Docs?$filter=GateId eq '{gate_id}'" };
+    const customHost = { ...gate, baseUrl: "https://custom.sap.test", endpoint: `${path}?$filter=GateId eq '{gate_id}'` };
+    expect(refreshSpecificMaterialDocumentConfig(custom)).toBe(custom);
+    expect(refreshSpecificMaterialDocumentConfig(customHost)).toBe(customHost);
+    expect(refreshSpecificMaterialDocumentConfig(all)).toBe(all);
   });
 });

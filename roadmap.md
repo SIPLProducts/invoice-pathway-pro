@@ -1,4 +1,8 @@
 # Matching radiant save, submit, and export buttons
+## Updated specific material-document URL
+- [x] Update the specific-read default and safe saved-setting refresh without changing All Mat Doc.
+- [ ] Verify exact target tests and signed-in View Specific Doc; confirm saved Cloud address.
+
 - [x] Confirm application-wide scope and identical Download PDF-style emphasis.
 - [x] Apply shared soft radiant green styling without changing upload, cancel, or sign-in treatments.
 - [x] Verify signed-in DMR, GRN, SES and administration actions, real PDF/Excel/JSON downloads, mobile/light/dark and reduced-motion states; all 76 tests and preview build passed without SAP writes.

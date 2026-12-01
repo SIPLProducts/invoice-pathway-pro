@@ -1,10 +1,12 @@
-# Green download buttons and one shared hover animation
+# Coordinated file buttons and one shared hover animation
 
 ## Button colors
 
 - **Download PDF:** light mint-green at rest, with a slightly deeper green fill on hover and readable text.
 - **Download Excel:** stronger green at rest, with a darker green left-to-right fill and white text on hover.
-- Add dedicated semantic PDF and Excel color tokens so these choices remain consistent in light and dark modes without affecting success, warning, or destructive buttons.
+- **Upload PDF / Image:** professional deep navy at rest with white text and a lighter navy fill on hover, clearly distinct from the green downloads.
+- Apply the same coordinated upload treatment to matching upload/import controls wherever they appear.
+- Add dedicated semantic PDF, Excel, and upload color tokens so these choices remain consistent in light and dark modes without affecting success, warning, or destructive buttons.
 
 ## Shared hover animation
 

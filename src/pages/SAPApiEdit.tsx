@@ -42,6 +42,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { FieldsEditor } from "@/components/api-edit/FieldsEditor";
+import { GrnRequestEditor } from "@/components/api-edit/GrnRequestEditor";
+import { GRN_POST_API, parseGrnRequest } from "@/lib/grnRequest";
 
 const TABS = [
   { id: "details", label: "API Details" },
@@ -161,6 +163,7 @@ export default function SAPApiEdit() {
   const applyRequestPasteSample = () => {
     try {
       const parsed = JSON.parse(reqPasteText);
+      if (api.name === GRN_POST_API) parseGrnRequest(reqPasteText);
       const obj: Record<string, unknown> = Array.isArray(parsed?.value)
         ? (parsed.value[0] as Record<string, unknown>)
         : Array.isArray(parsed)
@@ -200,6 +203,7 @@ export default function SAPApiEdit() {
         ...p,
         requestHeaderFields: headerFields,
         requestItemFields: itemFields.length ? itemFields : p.requestItemFields,
+        ...(p.name === GRN_POST_API ? { requestPayloadSource: "configured" as const, requestPayloadJson: reqPasteText } : {}),
       }));
       toast.success(
         `Imported ${headerFields.length} header + ${itemFields.length} item request fields`,
@@ -455,6 +459,7 @@ export default function SAPApiEdit() {
 
         {/* ============ REQUEST FIELDS ============ */}
         <TabsContent value="request" className="mt-5 space-y-5">
+          {api.name === GRN_POST_API && <GrnRequestEditor api={api} onChange={setApi} attempted={attempted} />}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs text-muted-foreground">
               These fields render as inputs on New DMR (header) and the Edit Header dialog on the
@@ -861,6 +866,13 @@ export default function SAPApiEdit() {
           className="gap-2"
           onClick={() => {
             setAttempted(true);
+            if (api.name === GRN_POST_API && api.requestPayloadSource === "configured") {
+              try { parseGrnRequest(api.requestPayloadJson); } catch (e) {
+                setTab("request");
+                toast.error(e instanceof Error ? e.message : String(e));
+                return;
+              }
+            }
             if (!api.name.trim() || !api.endpoint.trim()) {
               setTab("details");
               setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 50);

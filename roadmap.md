@@ -1,3 +1,8 @@
+# Exact configured GRN request
+- [x] Save/import configured request JSON and preserve it through settings refresh.
+- [x] Send configured JSON unchanged with payload confirmation; keep screen-mode and write guards.
+- [x] All 126 frontend tests and preview build passed; signed-in settings save/reload, invalid JSON rejection, file import, exact 1 and 10/20 payloads, Display blocking, cancellation and desktop/phone confirmation verified with intercepted settings/SAP writes. No live SAP writes or live settings changes.
+
 # DMR quantity entry
 - [x] Remove quantity steppers and prevent negative entry in Create/Change DMR and the shared All DMR editor; allow zero and decimals.
 - [x] All 108 tests and preview build passed. Signed-in intercepted Create/Change DMR verified zero/decimal payloads, update Quantity + Unit pairing, no steppers or negative entry, prefilled-negative submit blocking and red-field correction at desktop/phone sizes. No live SAP writes.

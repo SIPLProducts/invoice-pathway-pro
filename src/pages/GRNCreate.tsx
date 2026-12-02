@@ -12,7 +12,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChevronLeft, ChevronRight, Plus, Printer, RotateCcw, Save, Search, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useSapGrnPost } from "@/hooks/useSapGrnPost";
-import { buildGrnPostPayload, missingGrnInputs, type GrnInputIssue } from "@/lib/grnPostPayload";
+import { missingGrnInputs, type GrnInputIssue } from "@/lib/grnPostPayload";
+import { resolveGrnRequest, usesConfiguredGrnRequest } from "@/lib/grnRequest";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 import { grnResultDetails } from "@/lib/grnPostResult";
 import { GRN_ACTIONS, canWriteGrn, isGrnDisplay } from "@/lib/grnActions";
@@ -200,9 +201,11 @@ export default function GRNCreate() {
       await alertSuccess("GRN cancelled", grnResultDetails(r.documents ?? (r.data ? [r.data] : []), id, true));
       return;
     }
-    if (!rows.length) { await alertError("Items required", "Add at least one item before posting."); return; }
-    const missing = missingGrnInputs(rows);
+    const configured = usesConfiguredGrnRequest(postApi);
+    if (!configured && !rows.length) { await alertError("Items required", "Add at least one item before posting."); return; }
+    const missing = configured ? [] : missingGrnInputs(rows);
     setMissingInputs(missing);
+    setMissingPostDate(false);
     if (missing.length) {
       setTimeout(() => {
         const first = missing[0];
@@ -213,9 +216,13 @@ export default function GRNCreate() {
       await alertError("Required item fields missing", missing.map((issue) => `${labels[issue.field]} — line ${issue.row + 1}`).join("\n") + "\nEnter the highlighted values and post again.");
       return;
     }
-    const body = buildGrnPostPayload(h.postDate, rows);
-    if (!body.PostingDate) { setMissingPostDate(true); await alertError("Posting Date is required"); return; }
-    if (!(await confirmAction(`Post GRN for Gate ${id}?`, [{ label: "Gate ID", value: id }, { label: "Posting Date", value: String(body.PostingDate ?? "-") }]))) return;
+    let body: Record<string, unknown>;
+    try { body = resolveGrnRequest(postApi, h.postDate, rows); } catch (e) {
+      await alertError("Invalid configured request", e instanceof Error ? e.message : String(e));
+      return;
+    }
+    if (!configured && !body.PostingDate) { setMissingPostDate(true); await alertError("Posting Date is required"); return; }
+    if (!(await confirmAction(`Post GRN for Gate ${id}?`, [{ label: "Gate ID", value: id }, { label: "Payload source", value: configured ? "Configured JSON — saved values override screen values" : "Screen values" }, { label: "Request JSON", value: JSON.stringify(body, null, 2) }]))) return;
     const r = await grnPost.post(id, body);
     if (!r.ok) { await alertError("Post failed", r.error); return; }
     resetScreen();

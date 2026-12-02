@@ -86,6 +86,9 @@ export interface SapApi {
   childKey?: string;
   requestHeaderFields?: FieldDef[];
   requestItemFields?: FieldDef[];
+  /** GRN post only: exact saved JSON or the existing screen-derived request. */
+  requestPayloadSource?: "screen" | "configured";
+  requestPayloadJson?: string;
   responseHeaderFields?: FieldDef[];
   responseItemFields?: FieldDef[];
 

@@ -1,3 +1,7 @@
+# Simple GRN posting confirmation
+- [x] Show only Gate ID and line item count, with Yes/No buttons; retain existing payload and result handling.
+- [x] Verified signed-in single/multiple requests and No preserving edits at desktop/phone sizes with intercepted writes; 25 focused tests and preview build passed.
+
 # GRN payload selection by line count
 - [x] Add separate single/multiple JSON editors, import and validation with preserved settings.
 - [x] Automatically select unchanged saved JSON by actual line count; block empty items and show selected request.

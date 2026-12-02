@@ -1,3 +1,7 @@
+# DMR quantity entry
+- [x] Remove quantity steppers and prevent negative entry in Create/Change DMR and the shared All DMR editor; allow zero and decimals.
+- [x] All 108 tests and preview build passed. Signed-in intercepted Create/Change DMR verified zero/decimal payloads, update Quantity + Unit pairing, no steppers or negative entry, prefilled-negative submit blocking and red-field correction at desktop/phone sizes. No live SAP writes.
+
 # Optional GRN serial numbers
 - [x] Remove serial mandatory validation and use the supplied quoted-space placeholder for blank item serials.
 - [x] All 19 focused tests and preview build passed; signed-in intercepted blank/mixed payloads matched exactly, confirmation remained available and errors preserved edits. No live SAP writes.

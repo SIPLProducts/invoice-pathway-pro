@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 import { getPath, resolveKey } from "@/lib/getPath";
 import { normalizeForCompare } from "@/lib/changedPayload";
 import { isEditableItemField } from "@/lib/itemEditable";
+import { QuantityInput } from "@/components/ui/quantity-input";
+import { isQuantityField, isValidQuantity } from "@/lib/quantity";
 
 interface Props {
   schema: SapApiSchema;
@@ -88,6 +90,7 @@ export function EditableItemsTable({
   const [editing, setEditing] = useState(false);
   const [initial, setInitial] = useState<Record<string, string>[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>[]>([]);
+  const [attempted, setAttempted] = useState(false);
 
   const toDraft = (row: Record<string, unknown>) => {
     const d: Record<string, string> = {};
@@ -100,8 +103,9 @@ export function EditableItemsTable({
     setInitial(d);
     setDrafts(d.map((x) => ({ ...x })));
     setEditing(true);
+    setAttempted(false);
   };
-  const cancel = () => { setEditing(false); setDrafts([]); setInitial([]); };
+  const cancel = () => { setEditing(false); setDrafts([]); setInitial([]); setAttempted(false); };
 
   const changes: Record<number, Record<string, unknown>> = {};
   if (editing) {
@@ -116,6 +120,17 @@ export function EditableItemsTable({
     editing && (initial[idx]?.[path] ?? "") !== (drafts[idx]?.[path] ?? "");
 
   const onSaveAll = async () => {
+    setAttempted(true);
+    const invalidQuantity = items.some((_row, idx) => cols.some((c) =>
+      isQuantityField(c.path) && !isReadOnlyCol(c.path) && !isValidQuantity(drafts[idx]?.[c.path]),
+    ));
+    if (invalidQuantity) {
+      await alertError("Invalid quantity", "Enter a valid quantity of 0 or more before saving.");
+      const first = document.querySelector<HTMLInputElement>('[data-item-quantity-invalid="true"]');
+      first?.scrollIntoView({ block: "center", inline: "center" });
+      first?.focus();
+      return;
+    }
     const gateId = String(getPath(parentRow, "gate_id") ?? getPath(items[0] ?? {}, "gate_id") ?? "").trim();
     const body = buildItemsBatchBody(gateId, items, changes);
     if (!gateId || body.items.length === 0) {
@@ -195,6 +210,19 @@ export function EditableItemsTable({
                   const isKey = KEY_COLS.has(c.path) || ["gateid", "itemno", "poitem", "ponumber"].includes(nk(c.path));
                   const isReadOnly = isReadOnlyCol(c.path);
                   if (editing && !isKey && !isReadOnly) {
+                    if (isQuantityField(c.path)) {
+                      const invalid = !isValidQuantity(drafts[idx]?.[c.path]);
+                      return <TableCell key={c.path} className="whitespace-nowrap p-1">
+                        <QuantityInput
+                          aria-label={`${c.header} item ${getPath(child, "item_no") ?? idx + 1}`}
+                          aria-invalid={attempted && invalid}
+                          data-item-quantity-invalid={invalid || undefined}
+                          value={drafts[idx]?.[c.path] ?? ""}
+                          onValueChange={(value) => setDrafts((previous) => previous.map((draft, i) => i === idx ? { ...draft, [c.path]: value } : draft))}
+                          className={cn("h-8 min-w-24 text-xs", c.align === "right" && "text-right")}
+                        />
+                      </TableCell>;
+                    }
                     return (
                       <TableCell key={c.path} className="whitespace-nowrap p-1">
                         <Input

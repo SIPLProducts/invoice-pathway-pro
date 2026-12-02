@@ -25,6 +25,14 @@ describe("items batch body", () => {
   it("sends no items when nothing changed", () => {
     expect(buildItemsBatchBody("1", rows, {}).items).toEqual([]);
   });
+  it("sends zero Quantity with the original Unit", () => {
+    expect(buildItemsBatchBody("2007260011", rows, { 1: { Quantity: 0 } }).items)
+      .toEqual([{ item_no: "20", Quantity: 0, Unit: "EA" }]);
+  });
+  it("sends decimal Quantity with the original Unit", () => {
+    expect(buildItemsBatchBody("2007260011", rows, { 1: { Quantity: 2.75 } }).items)
+      .toEqual([{ item_no: "20", Quantity: 2.75, Unit: "EA" }]);
+  });
   it("does not add Quantity or Unit to unrelated edits", () => {
     expect(buildItemsBatchBody("2007260011", rows, { 1: { Remarks: "updated" } }).items)
       .toEqual([{ item_no: "20", Remarks: "updated" }]);

@@ -20,6 +20,8 @@ import {
 import { inr } from "@/lib/format";
 import { missingRequired } from "@/lib/fieldState";
 import { lowConfidenceKeys } from "@/lib/llmSettings";
+import { QuantityInput } from "@/components/ui/quantity-input";
+import { invalidQuantityFields, isQuantityField, isValidQuantity } from "@/lib/quantity";
 
 
 
@@ -326,6 +328,17 @@ export default function DMRNew() {
     if (!api) return;
     // Validate required fields
     setAttempted(true);
+    const invalidQuantity = items.some((row) => invalidQuantityFields(row, itemFields).length > 0)
+      || invalidQuantityFields(header, headerFields).length > 0;
+    if (invalidQuantity) {
+      toast.error("Enter a valid quantity of 0 or more.");
+      setTimeout(() => {
+        const first = document.querySelector<HTMLElement>('[data-dmr-field][aria-invalid="true"]');
+        first?.scrollIntoView({ block: "center", inline: "center" });
+        first?.focus();
+      }, 50);
+      return;
+    }
     const missing = findMissingRequired(header, items, headerFields, itemFields);
     if (missing) {
       toast.error(missing);
@@ -749,15 +762,30 @@ function FieldInput({
 }) {
   const base = `${compact ? "h-8" : "h-9"} w-full rounded-md border-b bg-background px-2.5 text-sm outline-none`;
   const v = value ?? (field.type === "number" ? 0 : field.type === "boolean" ? false : "");
-  const invalid = missingRequired(v, Boolean(field.required), attempted);
+  const quantity = isQuantityField(field.key);
+  const quantityInvalid = quantity && attempted && String(v).trim() !== "" && !isValidQuantity(v);
+  const invalid = missingRequired(v, Boolean(field.required), attempted) || quantityInvalid;
   const errorId = useId();
   const confidenceId = useId();
   const describedBy = [invalid ? errorId : "", lowConfidence ? confidenceId : ""].filter(Boolean).join(" ") || undefined;
-  const error = invalid ? <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">{field.label || field.key} is required.</p> : null;
+  const error = invalid ? <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">{quantityInvalid ? "Enter a quantity of 0 or more." : `${field.label || field.key} is required.`}</p> : null;
   const confidenceWarning = lowConfidence
     ? <p id={confidenceId} className="mt-1 whitespace-normal text-[11px] font-medium text-warning">Low OCR confidence — review this value.</p>
     : null;
   const confidenceClass = lowConfidence ? "border-warning bg-warning/10" : "";
+
+  if (quantity) {
+    return <><QuantityInput
+      data-dmr-field={field.key}
+      data-low-confidence={lowConfidence || undefined}
+      aria-label={field.label || field.key}
+      aria-invalid={invalid}
+      aria-describedby={describedBy}
+      className={`${base} ${confidenceClass} ${field.align === "right" ? "text-right font-mono" : ""}`}
+      value={String(v)}
+      onValueChange={onChange}
+    />{error}{confidenceWarning}</>;
+  }
 
   if (field.type === "boolean") {
     return (

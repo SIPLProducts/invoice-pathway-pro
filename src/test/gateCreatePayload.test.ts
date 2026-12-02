@@ -2,6 +2,16 @@ import { describe, it, expect } from "vitest";
 import { buildGateCreatePayload } from "@/lib/gateCreatePayload";
 
 describe("Create DMR body matches Postman", () => {
+  it("preserves zero quantities in Create DMR", () => {
+    expect(buildGateCreatePayload({}, [{ Material: "2", Quantity: "0" }])).toEqual({
+      EntryType: "IN", _Item: [{ Material: "2", Quantity: 0, StorageLocation: "" }],
+    });
+  });
+  it("preserves decimal quantities in Create DMR", () => {
+    expect(buildGateCreatePayload({}, [{ Material: "2", Quantity: "2.75" }])).toEqual({
+      EntryType: "IN", _Item: [{ Material: "2", Quantity: 2.75, StorageLocation: "" }],
+    });
+  });
   it("maps screen fields to the SAP GateHeader deep-insert payload", () => {
     const header = {
       plant: "1000", gate_date: "2026-10-12", gate_time: "10:30", vendor: "1000000",

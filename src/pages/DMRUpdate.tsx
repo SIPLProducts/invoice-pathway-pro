@@ -55,7 +55,7 @@ export default function DMRUpdate() {
 
   return (
     <>
-      <PageHeader title="Update DMR" description="Enter a Gate ID to load the DMR from SAP, then edit and update it." />
+      <PageHeader title="Change DMR" description="Enter a Gate ID to load the DMR from SAP, then edit and update it." />
       {!selectedApi ? (
         <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
           No Get DMR API configured. Open <Link to="/sap/settings" className="font-semibold text-primary hover:underline">SAP Settings</Link>.

@@ -69,7 +69,7 @@ const nav: NavItem[] = [
     children: [
       { to: "/ocr", label: "OCR Capture", icon: Camera, screen: "gate_entries" },
       { to: "/dmr/new", label: "Create DMR", icon: FileText, end: true, screen: "dmr" },
-      { to: "/dmr/update", label: "Update DMR", icon: FileText, end: true, screen: "dmr" },
+      { to: "/dmr/update", label: "Change DMR", icon: FileText, end: true, screen: "dmr" },
       { to: "/dmr/sap-gate-entries", label: "All DMR", icon: Database, end: true, screen: "dmr" },
     ],
   },

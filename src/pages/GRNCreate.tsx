@@ -13,7 +13,7 @@ import { ChevronLeft, ChevronRight, Plus, Printer, RotateCcw, Save, Search, Tras
 import { toast } from "sonner";
 import { useSapGrnPost } from "@/hooks/useSapGrnPost";
 import { missingGrnInputs, type GrnInputIssue } from "@/lib/grnPostPayload";
-import { resolveGrnRequest, usesConfiguredGrnRequest } from "@/lib/grnRequest";
+import { countGrnItemLines, resolveGrnRequest, usesConfiguredGrnRequest, usesLineCountGrnRequest } from "@/lib/grnRequest";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 import { grnResultDetails } from "@/lib/grnPostResult";
 import { GRN_ACTIONS, canWriteGrn, isGrnDisplay } from "@/lib/grnActions";
@@ -202,6 +202,8 @@ export default function GRNCreate() {
       return;
     }
     const configured = usesConfiguredGrnRequest(postApi);
+    const automatic = usesLineCountGrnRequest(postApi);
+    const itemCount = countGrnItemLines(rows);
     if (!configured && !rows.length) { await alertError("Items required", "Add at least one item before posting."); return; }
     const missing = configured ? [] : missingGrnInputs(rows);
     setMissingInputs(missing);
@@ -222,7 +224,7 @@ export default function GRNCreate() {
       return;
     }
     if (!configured && !body.PostingDate) { setMissingPostDate(true); await alertError("Posting Date is required"); return; }
-    if (!(await confirmAction(`Post GRN for Gate ${id}?`, [{ label: "Gate ID", value: id }, { label: "Payload source", value: configured ? "Configured JSON — saved values override screen values" : "Screen values" }, { label: "Request JSON", value: JSON.stringify(body, null, 2) }]))) return;
+    if (!(await confirmAction(`Post GRN for Gate ${id}?`, [{ label: "Gate ID", value: id }, ...(automatic ? [{ label: "Item lines", value: String(itemCount) }, { label: "Selected payload", value: itemCount === 1 ? "Single line item" : "Multiple line items" }] : []), { label: "Payload source", value: configured ? "Configured JSON — saved values override screen values" : "Screen values" }, { label: "Request JSON", value: JSON.stringify(body, null, 2) }]))) return;
     const r = await grnPost.post(id, body);
     if (!r.ok) { await alertError("Post failed", r.error); return; }
     resetScreen();

@@ -43,7 +43,7 @@ import {
 import { toast } from "sonner";
 import { FieldsEditor } from "@/components/api-edit/FieldsEditor";
 import { GrnRequestEditor } from "@/components/api-edit/GrnRequestEditor";
-import { GRN_POST_API, parseGrnRequest } from "@/lib/grnRequest";
+import { GRN_POST_API, parseGrnRequest, validateGrnRequestConfig } from "@/lib/grnRequest";
 
 const TABS = [
   { id: "details", label: "API Details" },
@@ -866,8 +866,8 @@ export default function SAPApiEdit() {
           className="gap-2"
           onClick={() => {
             setAttempted(true);
-            if (api.name === GRN_POST_API && api.requestPayloadSource === "configured") {
-              try { parseGrnRequest(api.requestPayloadJson); } catch (e) {
+            if (api.name === GRN_POST_API) {
+              try { validateGrnRequestConfig(api); } catch (e) {
                 setTab("request");
                 toast.error(e instanceof Error ? e.message : String(e));
                 return;

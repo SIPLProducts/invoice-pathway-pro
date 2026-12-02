@@ -1,3 +1,8 @@
+# GRN payload selection by line count
+- [x] Add separate single/multiple JSON editors, import and validation with preserved settings.
+- [x] Automatically select unchanged saved JSON by actual line count; block empty items and show selected request.
+- [x] All 136 frontend tests and preview build passed; signed-in desktop/phone checks verified separate save/reload, invalid JSON blocking, exact one/two/three-line selection, empty placeholder blocking, 10/20 file import, preserved single JSON, Display guards and unchanged cancellation with intercepted settings/SAP writes. No live settings changes or SAP writes.
+
 # Exact configured GRN request
 - [x] Save/import configured request JSON and preserve it through settings refresh.
 - [x] Send configured JSON unchanged with payload confirmation; keep screen-mode and write guards.

@@ -209,7 +209,7 @@ export default function GRNCreate() {
         const el = document.querySelector<HTMLInputElement>(`[data-grn-row="${first.row}"][data-grn-field="${first.field}"]`);
         el?.scrollIntoView({ block: "center", inline: "center" }); el?.focus();
       }, 50);
-      const labels = { item: "Item No.", sloc: "Storage Location", serial: "Serial No." };
+      const labels = { item: "Item No.", sloc: "Storage Location" };
       await alertError("Required item fields missing", missing.map((issue) => `${labels[issue.field]} — line ${issue.row + 1}`).join("\n") + "\nEnter the highlighted values and post again.");
       return;
     }

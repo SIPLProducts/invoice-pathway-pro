@@ -1,3 +1,7 @@
+# Optional GRN serial numbers
+- [x] Remove serial mandatory validation and use the supplied quoted-space placeholder for blank item serials.
+- [x] All 19 focused tests and preview build passed; signed-in intercepted blank/mixed payloads matched exactly, confirmation remained available and errors preserved edits. No live SAP writes.
+
 # Admin Module and dynamic LLM Settings
 - [x] Group SAP Module, User Management, and LLM Settings under Admin Module without losing Sync Monitor or existing permissions.
 - [x] Add provider-specific OCR models, secure client-key management, extraction instructions, and confidence review settings.

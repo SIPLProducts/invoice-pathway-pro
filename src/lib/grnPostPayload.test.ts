@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildGrnPostPayload, missingSerialRows, missingGrnInputs } from "./grnPostPayload";
+import { buildGrnPostPayload, missingGrnInputs } from "./grnPostPayload";
 
 describe("buildGrnPostPayload", () => {
   it("matches the revised single-item example exactly", () => {
@@ -26,18 +26,27 @@ describe("buildGrnPostPayload", () => {
   });
 });
 
-describe("missingSerialRows", () => {
-  it("flags lines without a serial", () => {
-    expect(missingSerialRows([{ item: "10", serial: "SN1" }, { item: "20", serial: " " }])).toEqual([1]);
+describe("optional serial payloads", () => {
+  it("matches the supplied three-item blank-serial payload exactly", () => {
+    expect(buildGrnPostPayload("2026-12-01", [
+      { item: "10", sloc: "ST00" }, { item: "20", sloc: "ST00", serial: " " }, { item: "30", sloc: "ST00", serial: "" },
+    ])).toEqual({ PostingDate: "2026-12-01", StorageLocations: "10:ST00,20:ST00,30:ST00", Serials: "10:' ',20:' ',30:' ' " });
   });
-  it("treats separators without serial values as missing", () => {
-    expect(missingSerialRows([{ item: "10", serial: " , , " }])).toEqual([0]);
+  it("sends a single blank placeholder for an item without serial values", () => {
+    expect(buildGrnPostPayload("2026-12-01", [{ item: "10", sloc: "ST00", serial: " , , " }]).Serials).toBe("10:' ' ");
+  });
+  it("preserves blank items alongside multiple entered serials", () => {
+    expect(buildGrnPostPayload("2026-12-01", [{ item: "10", sloc: "ST00" }, { item: "20", sloc: "ST00", serial: "SN0000201,SN0000202" }]).Serials)
+      .toBe("10:' ',20:SN0000201,20:SN0000202");
   });
 });
 
 describe("missingGrnInputs", () => {
-  it("identifies missing item, location and serial inputs", () => {
-    expect(missingGrnInputs([{}])).toEqual([{ row: 0, field: "item" }, { row: 0, field: "sloc" }, { row: 0, field: "serial" }]);
+  it("still requires item and location but not serial", () => {
+    expect(missingGrnInputs([{}])).toEqual([{ row: 0, field: "item" }, { row: 0, field: "sloc" }]);
+  });
+  it("accepts every item with blank serials when item and storage exist", () => {
+    expect(missingGrnInputs([{ item: "10", sloc: "ST00" }, { item: "20", sloc: "ST00", serial: " " }])).toEqual([]);
   });
   it("validates storage for every line", () => {
     expect(missingGrnInputs([{ item: "10", sloc: "ST00", serial: "SN0000101" }, { item: "20", serial: "SN0000201" }])).toEqual([{ row: 1, field: "sloc" }]);

@@ -40,8 +40,8 @@ export default function OCRCapture() {
       <OcrCaptureCard
         headerFields={headerFields}
         itemFields={itemFields}
-        onExtracted={({ header, items, confidence }) =>
-          navigate("/dmr/new", { state: { ocr: { header, items, confidence } } })
+        onExtracted={({ header, items, confidence, confidenceThreshold, highlightLowConfidence }) =>
+          navigate("/dmr/new", { state: { ocr: { header, items, confidence, confidenceThreshold, highlightLowConfidence } } })
         }
       />
     </>

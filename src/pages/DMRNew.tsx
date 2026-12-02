@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { inr } from "@/lib/format";
 import { missingRequired } from "@/lib/fieldState";
+import { lowConfidenceKeys } from "@/lib/llmSettings";
 
 
 
@@ -254,8 +255,18 @@ export default function DMRNew() {
 
   // Pre-fill from OCR Capture screen (passed via navigation state).
   const location = useLocation();
-  const ocr = (location.state as { ocr?: { header: Row; items: Row[] } } | null)?.ocr;
+  const ocr = (location.state as {
+    ocr?: {
+      header: Row;
+      items: Row[];
+      confidence?: Record<string, number>;
+      confidenceThreshold?: number;
+      highlightLowConfidence?: boolean;
+    };
+  } | null)?.ocr;
   const [ocrApplied, setOcrApplied] = useState(false);
+  const [lowConfidence, setLowConfidence] = useState<string[]>([]);
+  const markReviewed = (key: string) => setLowConfidence((keys) => keys.filter((keyName) => keyName !== key));
   useEffect(() => {
     if (!ocr || ocrApplied || !api) return;
     setHeader((prev) => {
@@ -268,6 +279,11 @@ export default function DMRNew() {
     if (ocr.items?.length) {
       setItems(ocr.items.map((row) => ({ ...emptyRowFromFields(itemFields), ...row })));
     }
+    setLowConfidence(lowConfidenceKeys(
+      ocr.confidence ?? {},
+      ocr.confidenceThreshold ?? 0.7,
+      ocr.highlightLowConfidence ?? true,
+    ));
     setOcrApplied(true);
     // Drop OCR data from history so refresh/back never re-fills a later blank form.
     navigate(location.pathname, { replace: true, state: null });
@@ -399,8 +415,10 @@ export default function DMRNew() {
       />
 
       {ocrApplied && (
-        <div className="mb-5 rounded-xl border border-primary/30 bg-gradient-surface p-3 text-sm">
-          Fields were filled from the uploaded invoice. Please review before submitting.
+        <div className={`mb-5 rounded-xl border p-3 text-sm ${lowConfidence.length ? "border-warning/50 bg-warning/10" : "border-primary/30 bg-gradient-surface"}`}>
+          {lowConfidence.length
+            ? `${lowConfidence.length} OCR field${lowConfidence.length === 1 ? "" : "s"} need${lowConfidence.length === 1 ? "s" : ""} review. Highlighted values remain editable and do not block submission.`
+            : "Fields were filled from the uploaded invoice. Please review before submitting."}
         </div>
       )}
 
@@ -424,8 +442,9 @@ export default function DMRNew() {
                         <FieldInput
                           field={plantField}
                           attempted={attempted}
+                          lowConfidence={lowConfidence.includes(plantField.key)}
                           value={header["plant"] as string}
-                          onChange={(v) => setHeader((h) => ({ ...h, plant: v }))}
+                          onChange={(v) => { markReviewed(plantField.key); setHeader((h) => ({ ...h, plant: v })); }}
                         />
                     </div>
                   )}
@@ -436,8 +455,9 @@ export default function DMRNew() {
                       <FieldInput
                         field={f}
                         attempted={attempted}
+                        lowConfidence={lowConfidence.includes(f.key)}
                         value={header[f.key] as string | number | boolean}
-                        onChange={(v) => setHeader((h) => ({ ...h, [f.key]: v }))}
+                        onChange={(v) => { markReviewed(f.key); setHeader((h) => ({ ...h, [f.key]: v })); }}
                       />
                     </Field>
                   ))}
@@ -471,11 +491,13 @@ export default function DMRNew() {
                           <input
                             type="number"
                             step="any"
-                            className="h-9 w-full rounded-md border bg-background px-2.5 text-right font-mono text-sm outline-none focus:shadow-glow"
+                            className={`h-9 w-full rounded-md border-b bg-background px-2.5 text-right font-mono text-sm outline-none focus:shadow-glow ${lowConfidence.includes(f.key) ? "border-warning bg-warning/10" : ""}`}
+                            data-low-confidence={lowConfidence.includes(f.key) || undefined}
                             value={String(header[f.key] ?? 0)}
-                            onChange={(e) =>
-                              setHeader((h) => ({ ...h, [f.key]: coerce(e.target.value, "number") }))
-                            }
+                            onChange={(e) => {
+                              markReviewed(f.key);
+                              setHeader((h) => ({ ...h, [f.key]: coerce(e.target.value, "number") }));
+                            }}
                           />
                         }
                       />
@@ -655,13 +677,15 @@ export default function DMRNew() {
                               <FieldInput
                                 field={f}
                                 attempted={attempted}
+                                lowConfidence={lowConfidence.includes(f.key)}
                                 compact
                                 value={row[f.key] as string | number | boolean}
-                                onChange={(v) =>
+                                onChange={(v) => {
+                                  markReviewed(f.key);
                                   setItems((arr) =>
                                     arr.map((r, i) => (i === idx ? { ...r, [f.key]: v } : r)),
-                                  )
-                                }
+                                  );
+                                }}
                               />
                             </td>
                           ))}
@@ -714,33 +738,42 @@ function FieldInput({
   onChange,
   compact,
   attempted = false,
+  lowConfidence = false,
 }: {
   field: FieldDef;
   value: string | number | boolean | undefined;
   onChange: (v: string | number | boolean) => void;
   compact?: boolean;
   attempted?: boolean;
+  lowConfidence?: boolean;
 }) {
   const base = `${compact ? "h-8" : "h-9"} w-full rounded-md border-b bg-background px-2.5 text-sm outline-none`;
   const v = value ?? (field.type === "number" ? 0 : field.type === "boolean" ? false : "");
   const invalid = missingRequired(v, Boolean(field.required), attempted);
   const errorId = useId();
+  const confidenceId = useId();
+  const describedBy = [invalid ? errorId : "", lowConfidence ? confidenceId : ""].filter(Boolean).join(" ") || undefined;
   const error = invalid ? <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">{field.label || field.key} is required.</p> : null;
+  const confidenceWarning = lowConfidence
+    ? <p id={confidenceId} className="mt-1 whitespace-normal text-[11px] font-medium text-warning">Low OCR confidence — review this value.</p>
+    : null;
+  const confidenceClass = lowConfidence ? "border-warning bg-warning/10" : "";
 
   if (field.type === "boolean") {
     return (
       <><select
         data-dmr-field={field.key}
+        data-low-confidence={lowConfidence || undefined}
         aria-label={field.label || field.key}
         aria-invalid={invalid}
-        aria-describedby={invalid ? errorId : undefined}
-        className={base}
+        aria-describedby={describedBy}
+        className={`${base} ${confidenceClass}`}
         value={String(v)}
         onChange={(e) => onChange(e.target.value === "true")}
       >
         <option value="false">No</option>
         <option value="true">Yes</option>
-      </select>{error}</>
+      </select>{error}{confidenceWarning}</>
     );
   }
   const inputType =
@@ -748,15 +781,16 @@ function FieldInput({
   return (
     <><input
       data-dmr-field={field.key}
+      data-low-confidence={lowConfidence || undefined}
       aria-label={field.label || field.key}
       aria-invalid={invalid}
-      aria-describedby={invalid ? errorId : undefined}
+      aria-describedby={describedBy}
       type={inputType}
-      className={`${base} ${field.align === "right" ? "text-right font-mono" : ""}`}
+      className={`${base} ${confidenceClass} ${field.align === "right" ? "text-right font-mono" : ""}`}
       value={String(v)}
       step={field.type === "number" ? "any" : undefined}
       onChange={(e) => onChange(coerce(e.target.value, field.type))}
-    />{error}</>
+    />{error}{confidenceWarning}</>
   );
 }
 

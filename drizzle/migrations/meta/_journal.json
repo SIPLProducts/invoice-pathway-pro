@@ -8,6 +8,27 @@
       "when": 1795499875509,
       "tag": "0000_sap_api_call_logs",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796182040206,
+      "tag": "0001_add_llm_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796182270333,
+      "tag": "0002_update_managed_ocr_default",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796182683773,
+      "tag": "0003_restrict_llm_settings_writes",
+      "breakpoints": true
     }
   ]
 }

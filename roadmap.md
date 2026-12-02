@@ -1,3 +1,8 @@
+# Admin Module and dynamic LLM Settings
+- [x] Group SAP Module, User Management, and LLM Settings under Admin Module without losing Sync Monitor or existing permissions.
+- [x] Add provider-specific OCR models, secure client-key management, extraction instructions, and confidence review settings.
+- [x] Route OCR through managed Lovable AI or the selected client provider and verify security, responsive screens, and intercepted extraction flows. All 95 frontend and 11 backend tests passed; live settings/model checks and mocked key/OCR flows passed without real provider extraction or SAP writes.
+
 # Matching radiant save, submit, and export buttons
 ## Updated All Mat Doc URL
 - [x] Update the all-document default and safe saved-setting refresh independently of specific-document settings.

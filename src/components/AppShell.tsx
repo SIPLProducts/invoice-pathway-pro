@@ -20,6 +20,7 @@ import {
   Activity,
   Users,
   ClipboardList,
+  BrainCircuit,
 } from "lucide-react";
 import { useState } from "react";
 import logo from "@/assets/rithwik-logo.png";
@@ -38,7 +39,15 @@ import {
 import { initials, useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 
-type NavChild = { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean; screen?: string };
+type NavChild = {
+  to?: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  end?: boolean;
+  screen?: string;
+  prefixes?: string[];
+  children?: NavChild[];
+};
 type NavItem = {
   to?: string;
   label: string;
@@ -83,20 +92,29 @@ const nav: NavItem[] = [
     children: [{ to: "/ses/new", label: "Create SES", icon: ClipboardList, end: true, screen: "grn" }],
   },
   { to: "/tracker", label: "SAP Tracker", icon: Database, screen: "sap_tracker" },
-  {
-    label: "SAP Module",
-    icon: Plug,
-    screen: "sap_module",
-    prefixes: ["/sap"],
-    children: [
-      { to: "/sap/monitor", label: "Sync Monitor", icon: Activity },
-      { to: "/sap/settings", label: "API Settings", icon: Settings },
-    ],
-  },
   { to: "/approvals", label: "Approvals", icon: CheckSquare, badge: 8, screen: "approvals" },
   { to: "/documents", label: "Documents", icon: FolderOpen, screen: "documents" },
   { to: "/reports", label: "Reports", icon: BarChart3, screen: "reports" },
-  { to: "/admin/users", label: "User Management", icon: Users, screen: "user_management" },
+  {
+    label: "Admin Module",
+    icon: ShieldCheck,
+    screen: "sap_module",
+    prefixes: ["/sap", "/admin"],
+    children: [
+      {
+        label: "SAP Module",
+        icon: Plug,
+        screen: "sap_module",
+        prefixes: ["/sap"],
+        children: [
+          { to: "/sap/monitor", label: "Sync Monitor", icon: Activity },
+          { to: "/sap/settings", label: "API Settings", icon: Settings },
+        ],
+      },
+      { to: "/admin/users", label: "User Management", icon: Users, screen: "user_management", end: true },
+      { to: "/admin/llm-settings", label: "LLM Settings", icon: BrainCircuit, screen: "llm_settings", end: true },
+    ],
+  },
 ];
 
 export function AppShell() {
@@ -104,21 +122,30 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const { profile, roleNames, can, signOut } = useAuth();
-  const inGroup = (n: NavItem) => (n.prefixes ?? []).some((p) => location.pathname.startsWith(p));
+  const inGroup = (n: NavItem | NavChild) => (n.prefixes ?? []).some((p) => location.pathname.startsWith(p));
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(nav.filter((n) => n.children).map((n) => [n.label, inGroup(n)])),
   );
+  const filterChildren = (children: NavChild[], parentScreen: string): NavChild[] => children.flatMap((child) => {
+    const screen = child.screen ?? parentScreen;
+    if (child.children) {
+      const nested = filterChildren(child.children, screen);
+      return nested.length ? [{ ...child, children: nested }] : [];
+    }
+    return can(screen) || (screen === "user_management" && can("role_management")) ? [child] : [];
+  });
   const visibleNav = nav
-    .map((n) =>
-      n.children ? { ...n, children: n.children.filter((c) => (c.screen ? can(c.screen) : can(n.screen))) } : n,
-    )
+    .map((n) => n.children ? { ...n, children: filterChildren(n.children, n.screen) } : n)
     .filter((n) =>
       n.children
         ? n.children.length > 0
         : can(n.screen) || (n.screen === "user_management" && can("role_management")),
     );
+  const flattenChildren = (children: NavChild[]): NavChild[] => children.flatMap((child) =>
+    child.children ? flattenChildren(child.children) : [child],
+  );
   const flatNav: { to?: string; end?: boolean; label: string }[] = visibleNav.flatMap<{ to?: string; end?: boolean; label: string }>((n) =>
-    n.children ? n.children : [n],
+    n.children ? flattenChildren(n.children) : [n],
   );
   const current = flatNav.find((n) =>
     n.to ? (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)) : false,
@@ -129,6 +156,27 @@ export function AppShell() {
     toast.success("Signed out");
     navigate("/login", { replace: true });
   };
+
+  const renderNavLink = (child: NavChild, nested = false) => (
+    <NavLink
+      key={child.to}
+      to={child.to!}
+      end={child.end}
+      onClick={() => setOpen(false)}
+      className={({ isActive }) =>
+        cn(
+          "portal-nav flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+          nested && "py-1 text-[11px]",
+          isActive
+            ? "bg-sidebar-accent text-sidebar-accent-foreground"
+            : "text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
+        )
+      }
+    >
+      <child.icon className="h-3.5 w-3.5 shrink-0" />
+      {child.label}
+    </NavLink>
+  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -192,25 +240,32 @@ export function AppShell() {
                   </Button>
                   {isOpen && (
                     <div className="ml-3 mt-0.5 space-y-0.5 border-l border-sidebar-border pl-2">
-                      {item.children.map((c) => (
-                        <NavLink
-                          key={c.to}
-                          to={c.to}
-                          end={c.end}
-                          onClick={() => setOpen(false)}
-                          className={({ isActive }) =>
-                            cn(
-                              "portal-nav flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                              isActive
-                                ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                                : "text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
-                            )
-                          }
-                        >
-                          <c.icon className="h-3.5 w-3.5 shrink-0" />
-                          {c.label}
-                        </NavLink>
-                      ))}
+                      {item.children.map((child) => {
+                        if (child.children?.length) {
+                          const childActive = inGroup(child);
+                          const childOpen = openGroups[child.label] || childActive;
+                          return (
+                            <div key={child.label}>
+                              <Button
+                                variant="ghost"
+                                data-active={childActive}
+                                onClick={() => setOpenGroups((groups) => ({ ...groups, [child.label]: !childOpen }))}
+                                className="portal-nav flex h-auto w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
+                              >
+                                <child.icon className="h-3.5 w-3.5 shrink-0" />
+                                <span className="flex-1 text-left">{child.label}</span>
+                                <ChevronRight className={cn("h-3 w-3 transition-transform", childOpen && "rotate-90")} />
+                              </Button>
+                              {childOpen && (
+                                <div className="ml-4 mt-0.5 space-y-0.5 border-l border-sidebar-border pl-2">
+                                  {child.children.map((nested) => renderNavLink(nested, true))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        }
+                        return renderNavLink(child);
+                      })}
                     </div>
                   )}
                 </div>

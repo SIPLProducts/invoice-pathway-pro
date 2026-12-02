@@ -14,6 +14,82 @@ export type Database = {
   }
   public: {
     Tables: {
+      llm_credentials: {
+        Row: {
+          created_at: string
+          encrypted_key: string
+          id: string
+          provider: string
+          setting_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          encrypted_key: string
+          id?: string
+          provider: string
+          setting_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          encrypted_key?: string
+          id?: string
+          provider?: string
+          setting_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "llm_credentials_setting_id_fkey"
+            columns: ["setting_id"]
+            isOneToOne: false
+            referencedRelation: "llm_settings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      llm_settings: {
+        Row: {
+          confidence_threshold: number
+          created_at: string
+          extraction_instructions: string
+          highlight_low_confidence: boolean
+          id: string
+          model: string
+          provider: string
+          setting_key: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          confidence_threshold?: number
+          created_at?: string
+          extraction_instructions?: string
+          highlight_low_confidence?: boolean
+          id?: string
+          model?: string
+          provider?: string
+          setting_key?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          confidence_threshold?: number
+          created_at?: string
+          extraction_instructions?: string
+          highlight_low_confidence?: boolean
+          id?: string
+          model?: string
+          provider?: string
+          setting_key?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       plants: {
         Row: {
           code: string
@@ -26,6 +102,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -66,6 +143,7 @@ export type Database = {
           updated_by: string | null
           user_code: string
         }
+        ComputedFields: never
         Insert: {
           contact?: string | null
           created_at?: string
@@ -112,6 +190,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -157,6 +236,7 @@ export type Database = {
           url: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action?: string
           api_name: string
@@ -193,15 +273,16 @@ export type Database = {
       }
       sap_api_configs: {
         Row: {
-          config: Json
+          config: NonNullable<Json>
           created_at: string
           id: string
           name: string
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
-          config: Json
+          config: NonNullable<Json>
           created_at?: string
           id?: string
           name: string
@@ -209,7 +290,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
-          config?: Json
+          config?: NonNullable<Json>
           created_at?: string
           id?: string
           name?: string
@@ -232,6 +313,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           can_approve?: boolean
           can_create?: boolean
@@ -285,6 +367,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -314,6 +397,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -357,6 +441,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -410,7 +495,7 @@ export type Database = {
       }
       is_master_admin: { Args: { _user_id: string }; Returns: boolean }
       resolve_login_email: { Args: { _login: string }; Returns: string }
-      touch_last_login: { Args: never; Returns: undefined }
+      touch_last_login: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

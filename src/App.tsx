@@ -22,6 +22,7 @@ import Approvals from "./pages/Approvals";
 import Documents from "./pages/Documents";
 import Reports from "./pages/Reports";
 import Admin from "./pages/Admin";
+import LLMSettings from "./pages/LLMSettings";
 import SAPSettings from "./pages/SAPSettings";
 import SAPSyncMonitor from "./pages/SAPSyncMonitor";
 import SAPApiEdit from "./pages/SAPApiEdit";
@@ -62,6 +63,7 @@ const App = () => (
               <Route path="/sap/monitor" element={<RequirePermission screen="sap_module" label="SAP Module"><SAPSyncMonitor /></RequirePermission>} />
               <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
               <Route path="/admin/users" element={<Admin />} />
+              <Route path="/admin/llm-settings" element={<RequirePermission screen="llm_settings" label="LLM Settings"><LLMSettings /></RequirePermission>} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

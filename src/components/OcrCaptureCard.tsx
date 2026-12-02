@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { FieldDef } from "@/lib/sapApisStore";
+import { lowConfidenceKeys } from "@/lib/llmSettings";
 
 type Row = Record<string, string | number | boolean>;
 
@@ -11,12 +12,20 @@ interface ExtractedPayload {
   header: Record<string, unknown>;
   items: Record<string, unknown>[];
   confidence: Record<string, number>;
+  confidenceThreshold?: number;
+  highlightLowConfidence?: boolean;
 }
 
 interface Props {
   headerFields: FieldDef[];
   itemFields: FieldDef[];
-  onExtracted: (data: { header: Row; items: Row[]; confidence: Record<string, number> }) => void;
+  onExtracted: (data: {
+    header: Row;
+    items: Row[];
+    confidence: Record<string, number>;
+    confidenceThreshold: number;
+    highlightLowConfidence: boolean;
+  }) => void;
 }
 
 function fileToBase64(file: File): Promise<string> {
@@ -145,9 +154,18 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted }: Props)
         ? Math.round((confValues.reduce((a, b) => a + b, 0) / confValues.length) * 100)
         : null;
 
-      const summaryText = `${detected} header field${detected === 1 ? "" : "s"} · ${itemRows.length} line item${itemRows.length === 1 ? "" : "s"}${avg !== null ? ` · ${avg}% avg confidence` : ""}`;
+      const confidenceThreshold = data.confidenceThreshold ?? 0.7;
+      const highlightLowConfidence = data.highlightLowConfidence ?? true;
+      const reviewCount = lowConfidenceKeys(data.confidence ?? {}, confidenceThreshold, highlightLowConfidence).length;
+      const summaryText = `${detected} header field${detected === 1 ? "" : "s"} · ${itemRows.length} line item${itemRows.length === 1 ? "" : "s"}${avg !== null ? ` · ${avg}% avg confidence` : ""}${reviewCount ? ` · ${reviewCount} to review` : ""}`;
       setSummary(summaryText);
-      onExtracted({ header: headerRow, items: itemRows, confidence: data.confidence ?? {} });
+      onExtracted({
+        header: headerRow,
+        items: itemRows,
+        confidence: data.confidence ?? {},
+        confidenceThreshold,
+        highlightLowConfidence,
+      });
       toast.success("Form auto-filled from document", { description: summaryText });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "OCR failed");

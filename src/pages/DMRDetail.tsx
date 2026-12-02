@@ -75,7 +75,7 @@ export default function DMRDetail() {
         <div className="space-y-5 lg:col-span-2">
           {/* Header info */}
           <div className="rounded-xl border bg-card p-5 shadow-card">
-            <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="portal-header-title font-display text-sm font-semibold uppercase tracking-wider">
               Document Information
             </h3>
             <div className="mt-4 grid grid-cols-2 gap-4 text-sm md:grid-cols-3">
@@ -93,7 +93,7 @@ export default function DMRDetail() {
 
           {/* Line items */}
           <div className="rounded-xl border bg-card shadow-card">
-            <div className="border-b p-5">
+            <div className="portal-header-strip border-b p-5">
               <h3 className="font-display text-base font-semibold">Line Items</h3>
               <p className="text-xs text-muted-foreground">Material details from invoice</p>
             </div>
@@ -146,7 +146,7 @@ export default function DMRDetail() {
 
           {/* Validations */}
           <div className="rounded-xl border bg-card p-5 shadow-card">
-            <h3 className="font-display text-base font-semibold">SAP Validations</h3>
+            <h3 className="portal-header-title font-display text-base font-semibold">SAP Validations</h3>
             <div className="mt-3 space-y-2">
               {[
                 { level: "pass", label: "Vendor master matched", detail: `${dmr.vendor.name} · ${dmr.vendor.code}` },
@@ -177,7 +177,7 @@ export default function DMRDetail() {
         {/* Sidebar */}
         <div className="space-y-5">
           <div className="rounded-xl border bg-card p-5 shadow-card">
-            <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-muted-foreground">Activity Timeline</h3>
+            <h3 className="portal-header-title font-display text-sm font-semibold uppercase tracking-wider">Activity Timeline</h3>
             <div className="mt-4 space-y-4">
               {timeline.map((t, i) => (
                 <div key={i} className="flex gap-3">
@@ -198,7 +198,7 @@ export default function DMRDetail() {
           </div>
 
           <div className="rounded-xl border bg-card p-5 shadow-card">
-            <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-muted-foreground">Attachments</h3>
+            <h3 className="portal-header-title font-display text-sm font-semibold uppercase tracking-wider">Attachments</h3>
             <div className="mt-3 space-y-2">
               {Array.from({ length: dmr.attachments }).map((_, i) => (
                 <div key={i} className="flex items-center gap-3 rounded-lg border p-2.5 transition-colors hover:bg-muted/50">

@@ -63,7 +63,7 @@ export function FieldsEditor({
 
   return (
     <div className="rounded-xl border bg-card p-5 shadow-card">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+      <div className="portal-header-strip portal-header-inset flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-display text-base font-semibold">{title}</h3>
           {description && <p className="text-xs text-muted-foreground">{description}</p>}

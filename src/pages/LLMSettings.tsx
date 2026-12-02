@@ -211,7 +211,7 @@ export default function LLMSettings() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="portal-card rounded-xl border bg-card p-5 shadow-card">
-          <div className="mb-5 flex items-start gap-3">
+          <div className="portal-header-strip portal-header-inset flex items-start gap-3">
             <div className="rounded-lg bg-gradient-primary p-2.5 text-primary-foreground"><BrainCircuit className="h-5 w-5" /></div>
             <div>
               <h2 className="font-display text-base font-semibold">Provider & OCR model</h2>
@@ -298,7 +298,7 @@ export default function LLMSettings() {
         </section>
 
         <section className="portal-card rounded-xl border bg-card p-5 shadow-card">
-          <div className="mb-5 flex items-start gap-3">
+          <div className="portal-header-strip portal-header-inset flex items-start gap-3">
             <div className="rounded-lg bg-gradient-primary p-2.5 text-primary-foreground"><Sparkles className="h-5 w-5" /></div>
             <div>
               <h2 className="font-display text-base font-semibold">Extraction & confidence</h2>

@@ -98,7 +98,7 @@ export default function Dashboard() {
       {/* Charts row */}
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2 rounded-xl border bg-card p-5 shadow-card">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="portal-header-strip portal-header-inset flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-semibold">DMR vs GRN Trend</h3>
               <p className="text-xs text-muted-foreground">Last 14 days · Daily counts</p>
@@ -142,8 +142,8 @@ export default function Dashboard() {
         </div>
 
         <div className="rounded-xl border bg-card p-5 shadow-card">
-          <h3 className="font-display text-base font-semibold">Aging Analysis</h3>
-          <p className="text-xs text-muted-foreground">Pending DMRs by bucket</p>
+          <div className="portal-header-strip portal-header-inset"><h3 className="font-display text-base font-semibold">Aging Analysis</h3>
+          <p className="text-xs">Pending DMRs by bucket</p></div>
           <ResponsiveContainer width="100%" height={220}>
             <PieChart>
               <Pie data={agingBuckets} dataKey="count" nameKey="bucket" innerRadius={45} outerRadius={75} paddingAngle={2}>
@@ -178,7 +178,7 @@ export default function Dashboard() {
       {/* Project & exceptions */}
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2 rounded-xl border bg-card p-5 shadow-card">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="portal-header-strip portal-header-inset flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-semibold">Invoice Value by Project</h3>
               <p className="text-xs text-muted-foreground">Invoiced vs SAP-posted (₹ Crore)</p>
@@ -204,7 +204,7 @@ export default function Dashboard() {
         </div>
 
         <div className="rounded-xl border bg-card p-5 shadow-card">
-          <div className="mb-3 flex items-center gap-2">
+          <div className="portal-header-strip portal-header-inset flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-warning" />
             <h3 className="font-display text-base font-semibold">Exceptions</h3>
           </div>
@@ -224,7 +224,7 @@ export default function Dashboard() {
 
       {/* Recent DMRs */}
       <div className="mt-6 rounded-xl border bg-card shadow-card">
-        <div className="flex items-center justify-between border-b p-5">
+        <div className="portal-header-strip flex flex-wrap items-center justify-between gap-2 border-b p-5">
           <div>
             <h3 className="font-display text-base font-semibold">Recent DMR Activity</h3>
             <p className="text-xs text-muted-foreground">Latest entries from all sites</p>

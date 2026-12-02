@@ -186,7 +186,7 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted }: Props)
         dragOver ? "border-primary bg-primary/5" : "border-primary/30 bg-gradient-surface"
       }`}
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="portal-header-strip portal-header-inset flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-primary text-primary-foreground shadow-glow">
             <Sparkles className="h-5 w-5" />

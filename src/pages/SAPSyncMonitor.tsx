@@ -80,7 +80,7 @@ export default function SAPSyncMonitor() {
 
         <TabsContent value="connections" className="mt-5">
           <div className="rounded-xl border bg-card shadow-card">
-            <div className="border-b p-5">
+            <div className="portal-header-strip border-b p-5">
               <div className="flex items-center gap-2 font-display text-lg font-semibold">
                 <Plug className="h-5 w-5 text-primary" /> SAP API Connections
               </div>
@@ -189,7 +189,7 @@ export default function SAPSyncMonitor() {
 
         <TabsContent value="preview" className="mt-5">
           <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
-            <div className="flex items-center justify-between border-b p-4">
+            <div className="portal-header-strip flex flex-wrap items-center justify-between gap-2 border-b p-4">
               <div className="font-display font-semibold">Get DMR List · Latest Records</div>
               <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
                 247 rows

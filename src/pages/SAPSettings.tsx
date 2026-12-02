@@ -835,7 +835,7 @@ export default function SAPSettings() {
 
           <TabsContent value="guide" className="mt-5">
             <div className="rounded-xl border bg-card p-6 shadow-card">
-              <h3 className="mb-3 font-display text-lg font-semibold">SAP Connectivity Guide</h3>
+              <div className="portal-header-strip portal-header-inset-lg"><h3 className="font-display text-lg font-semibold">SAP Connectivity Guide</h3></div>
               <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
                 <li>Install the Node.js middleware on a server with network access to SAP S/4HANA.</li>
                 <li>Expose the middleware on port <code className="font-mono">3002</code> (self-hosted) or via ngrok (cloud).</li>

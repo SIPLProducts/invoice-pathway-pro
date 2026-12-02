@@ -1,3 +1,8 @@
+# Clear/status visibility and matching card headers
+- [x] Move readable Clear beside DMR Status and leave blank SAP statuses empty.
+- [x] Match titled card headers across screens to the Document Header gradient without recoloring bodies.
+- [x] All 161 tests and preview build passed; signed-in desktop/phone checks verified Clear rest/hover/focus, blank status, PO-search-only Clear/reset, and Dashboard, DMR, GRN, material documents, OCR, LLM, API settings, and monitor headers. Dark contrast checked; no SAP writes.
+
 # Selected DMR status in Create GRN
 - [x] Show the selected header's unchanged status in Selection using existing DMR colors, including cached/fallback reads and blank values.
 - [x] 40 focused tests and preview build passed. Signed-in desktop/phone checks verified cached/fallback status, GR POSTED/SES POSTED/CANCELLED/custom/blank values, switching, loading/failure, Clear/Reset, and PO changes without SAP writes. Live Gate 2007260011 returned no header status and displayed Not available.

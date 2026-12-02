@@ -27,7 +27,7 @@ export default function GRN() {
       </div>
 
       <div className="rounded-xl border bg-card shadow-card">
-        <div className="border-b p-5">
+        <div className="portal-header-strip border-b p-5">
           <h3 className="font-display text-base font-semibold">GRN Register</h3>
           <p className="text-xs text-muted-foreground">All goods receipt postings linked to SAP</p>
         </div>

@@ -29,7 +29,7 @@ export default function AllMatDoc() {
         </form>
       </section>}
       <section className="min-w-0 max-w-full border-y bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+        <div className="portal-header-strip flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
           <div><h2 className="text-sm font-semibold">Material Documents <span className="text-muted-foreground">({filtered.length}{search ? ` / ${rows.length}` : ""})</span></h2>{lastFetched && <p className="mt-1 text-xs text-muted-foreground">Updated {lastFetched.toLocaleTimeString()}</p>}</div>
           <div className="relative w-full min-w-0 sm:w-72"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Search material documents" placeholder="Search material doc or any field" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 pr-10" />{search && <Button size="icon" variant="ghost" aria-label="Clear search" title="Clear search" className="absolute right-1 top-1 h-8 w-8" onClick={() => setSearch("")}><X className="h-4 w-4" /></Button>}</div>
         </div>

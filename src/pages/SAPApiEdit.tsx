@@ -321,7 +321,7 @@ export default function SAPApiEdit() {
         {/* ============ API DETAILS ============ */}
         <TabsContent value="details" className="mt-5">
           <div className="rounded-xl border bg-card p-6 shadow-card">
-            <div className="mb-5 flex items-center gap-2">
+            <div className="portal-header-strip portal-header-inset-lg flex items-center gap-2">
               <Cog className="h-5 w-5 text-primary" />
               <div>
                 <h2 className="font-display text-lg font-semibold">API Configuration</h2>
@@ -588,7 +588,7 @@ export default function SAPApiEdit() {
         {/* ============ SCHEDULER ============ */}
         <TabsContent value="scheduler" className="mt-5">
           <div className="rounded-xl border bg-card p-6 shadow-card">
-            <div className="mb-5 flex items-center gap-2">
+            <div className="portal-header-strip portal-header-inset-lg flex items-center gap-2">
               <Timer className="h-5 w-5 text-primary" />
               <div>
                 <h2 className="font-display text-lg font-semibold">Scheduler Configuration</h2>
@@ -713,7 +713,7 @@ export default function SAPApiEdit() {
         {/* ============ SCRIPTS (Postman-style before-request) ============ */}
         <TabsContent value="scripts" className="mt-5">
           <div className="rounded-xl border bg-card p-6 shadow-card space-y-5">
-            <div className="flex items-center gap-2">
+            <div className="portal-header-strip portal-header-inset-lg flex items-center gap-2">
               <Cog className="h-5 w-5 text-primary" />
               <div>
                 <h2 className="font-display text-lg font-semibold">Scripts &amp; Authorization</h2>
@@ -767,7 +767,7 @@ export default function SAPApiEdit() {
         {/* ============ SETTINGS ============ */}
         <TabsContent value="settings" className="mt-5">
           <div className="rounded-xl border bg-card p-6 shadow-card">
-            <div className="mb-5 flex items-center gap-2">
+            <div className="portal-header-strip portal-header-inset-lg flex items-center gap-2">
               <Cog className="h-5 w-5 text-primary" />
               <div>
                 <h2 className="font-display text-lg font-semibold">Advanced Settings</h2>

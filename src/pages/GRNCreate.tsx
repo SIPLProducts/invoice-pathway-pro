@@ -398,14 +398,20 @@ export default function GRNCreate() {
             {poLookup.loading && <p role="status" className="text-xs">Searching Gate IDs…</p>}
             {poLookup.active && !poLookup.loading && !poLookup.error && <p role="status" className="text-xs">{poLookup.ids.length ? `${poLookup.ids.length} Gate ID${poLookup.ids.length === 1 ? "" : "s"} found` : "No eligible Gate IDs found for this PO Number."}</p>}
             {(poLookup.error || gateError) && <p role="alert" className="break-words text-xs">{poLookup.error || gateError}</p>}
-            {(poLookup.active || gateId) && <Button variant="ghost" size="sm" className="h-6 px-2 text-xs text-primary-foreground" onClick={resetScreen}>Clear</Button>}
             {gateId && <div className="truncate pt-1 text-xs">{gateId}{h.vendorName ? ` · ${h.vendorName}` : ""}</div>}
-            {gateId && selectedDmr && !gateLoading && (
-              <div className="space-y-1 pt-2" aria-label="Selected DMR status" aria-live="polite">
-                <p className="text-xs font-semibold">DMR Status</p>
-                <Badge variant="outline" className={`max-w-full whitespace-normal break-words rounded-md px-2.5 py-1 text-xs font-bold ${statusTone ? `dmr-status-${statusTone} dmr-status-badge` : "bg-background text-muted-foreground"}`}>
-                  {String(dmrStatus ?? "").trim() ? String(dmrStatus) : "Not available"}
-                </Badge>
+            {(poLookup.active || gateId) && (
+              <div className="flex flex-wrap items-end justify-between gap-2 pt-2">
+                <div className="min-w-0 flex-1 space-y-1" aria-label="Selected DMR status" aria-live="polite">
+                  <p className="text-xs font-semibold">DMR Status</p>
+                  <div className="min-h-7">
+                    {gateId && selectedDmr && !gateLoading && String(dmrStatus ?? "").trim() && (
+                      <Badge variant="outline" className={`max-w-full whitespace-normal break-words rounded-md px-2.5 py-1 text-xs font-bold ${statusTone ? `dmr-status-${statusTone} dmr-status-badge` : "bg-background text-muted-foreground"}`}>
+                        {String(dmrStatus)}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+                <Button variant="outline" size="sm" className="selection-clear h-8 shrink-0 px-3 text-xs" onClick={resetScreen}><RotateCcw aria-hidden="true" />Clear</Button>
               </div>
             )}
             {!poLookup.active && proxy.error && <p className="text-xs text-primary-foreground">Could not load DMRs from SAP</p>}

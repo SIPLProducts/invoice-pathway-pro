@@ -51,7 +51,7 @@ export function ApiCallHistory({ apiName }: { apiName: string }) {
 
   return (
     <div className="mt-5 rounded-xl border bg-card p-6 shadow-card">
-      <div className="mb-4 flex items-center justify-between gap-2">
+      <div className="portal-header-strip portal-header-inset-lg flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <History className="h-5 w-5 text-primary" />
           <div>

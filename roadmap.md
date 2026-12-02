@@ -1,3 +1,7 @@
+# Create GRN field visibility and Cancel display
+- [x] Keep Reference, PO Number, and Item visible after Gate ID selection.
+- [x] Show 102 for Cancel and restore 101 for Goods Receipt/reset; 29 focused tests and preview build passed. Signed-in temporary test-user checks with simulated SAP reads verified selection/switch/clear, Display guards, reset, and desktop/phone layouts without SAP writes. Temporary profile/access removed.
+
 # Simple GRN posting confirmation
 - [x] Show only Gate ID and line item count, with Yes/No buttons; retain existing payload and result handling.
 - [x] Verified signed-in single/multiple requests and No preserving edits at desktop/phone sizes with intercepted writes; 25 focused tests and preview build passed.

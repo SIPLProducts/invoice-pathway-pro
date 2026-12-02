@@ -8,7 +8,7 @@
 - Refresh recognized previous all- and specific-material-document targets through independent pure helpers; why: saved settings must adopt corrected addresses without overwriting custom targets or unrelated reads.
 - Alternate generic SAP read origins require a server-side HTTPS allowlist and cookie-free Basic Auth, with no redirects; why: per-API tenants must not expose credentials to arbitrary destinations or change write routing.
 
-- Keep GRN action choices and write eligibility in a shared pure helper; Display-mode controls and submit guards must use it so viewing cannot trigger SAP writes.
+- Keep GRN action choices, displayed header movement transitions, and write eligibility in a shared pure helper; Display-mode controls and submit guards must use it so viewing cannot trigger SAP writes, and display transitions must not alter configured requests.
 
 - Render structured SweetAlert details through the shared alerts helper using text nodes; why: consistent readable results without interpreting SAP text as HTML.
 

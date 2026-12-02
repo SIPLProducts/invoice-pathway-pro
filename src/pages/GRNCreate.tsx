@@ -16,7 +16,7 @@ import { missingGrnInputs, type GrnInputIssue } from "@/lib/grnPostPayload";
 import { countGrnItemLines, resolveGrnRequest, usesConfiguredGrnRequest } from "@/lib/grnRequest";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 import { grnResultDetails } from "@/lib/grnPostResult";
-import { GRN_ACTIONS, canWriteGrn, isGrnDisplay } from "@/lib/grnActions";
+import { GRN_ACTIONS, canWriteGrn, isGrnDisplay, grnMovementForAction } from "@/lib/grnActions";
 
 type Row = Record<string, string | boolean>;
 
@@ -189,7 +189,7 @@ export default function GRNCreate() {
       poItem: str(it, "po_item"), item: str(it, "item_no"), vendor, supplier: vendor,
     })) : [emptyRow()]);
   };
-  const resetScreen = () => { pickGate(""); setH((p) => ({ ...p, action: "", postDate: today })); };
+  const resetScreen = () => { pickGate(""); setH((p) => ({ ...p, action: "", movementType: grnMovementForAction(""), postDate: today })); };
   const onPost = async () => {
     if (!gateId || !canWriteGrn(h.action) || busy) return;
     const id = gateId;
@@ -232,7 +232,7 @@ export default function GRNCreate() {
   const set = (k: keyof typeof h, v: string | boolean) => {
     if (isDisplay && k !== "action") return;
     if (k === "postDate") setMissingPostDate(false);
-    setH((p) => ({ ...p, [k]: v }));
+    setH((p) => ({ ...p, [k]: v, ...(k === "action" && typeof v === "string" ? { movementType: grnMovementForAction(v, p.movementType) } : {}) }));
   };
   const setCell = (i: number, k: string, v: string | boolean) => {
     if (isDisplay) return;
@@ -263,7 +263,6 @@ export default function GRNCreate() {
               <option value="">Select Action</option>
               {GRN_ACTIONS.map((o) => <option key={o}>{o}</option>)}
             </select></div>
-          {!gateId && (<>
             <div className="space-y-1"><Label className="text-xs text-muted-foreground">Reference</Label>
               <select disabled={isDisplay} className={sel} value={h.ref} onChange={(e) => set("ref", e.target.value)}>
                 {["R01 Purchase Order", "R02 Material Document", "R05 Outbound Delivery"].map((o) => <option key={o}>{o}</option>)}
@@ -275,7 +274,6 @@ export default function GRNCreate() {
               </div></div>
             <div className="space-y-1"><Label className="text-xs text-muted-foreground">Item</Label>
               <Input readOnly={isDisplay} className="font-mono" placeholder="Item" value={h.poItem} onChange={(e) => set("poItem", e.target.value)} /></div>
-          </>)}
           <div className="space-y-1"><Label className="text-xs text-muted-foreground">Plant</Label>
             <Input readOnly={isDisplay} value={h.plant} onChange={(e) => set("plant", e.target.value)} /></div>
           <div className="space-y-1"><Label className="text-xs text-muted-foreground">GR goods receipt</Label>

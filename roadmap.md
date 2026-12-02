@@ -1,3 +1,7 @@
+# Selected DMR status in Create GRN
+- [x] Show the selected header's unchanged status in Selection using existing DMR colors, including cached/fallback reads and blank values.
+- [x] 40 focused tests and preview build passed. Signed-in desktop/phone checks verified cached/fallback status, GR POSTED/SES POSTED/CANCELLED/custom/blank values, switching, loading/failure, Clear/Reset, and PO changes without SAP writes. Live Gate 2007260011 returned no header status and displayed Not available.
+
 # PO Search → Gate ID Selection
 - [x] Register the configured GET and show only unique PO-related Gates without populating items on search.
 - [x] Restore complete defaults on Clear/Reset and implement read-only Check validation.

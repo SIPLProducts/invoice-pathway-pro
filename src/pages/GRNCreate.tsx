@@ -20,6 +20,8 @@ import { GRN_ACTIONS, canWriteGrn, isGrnDisplay, grnMovementForAction } from "@/
 import { useGrnPoSearch } from "@/hooks/useGrnPoSearch";
 import { GRN_PO_GATE_API, checkGrnSelection, uniqueGrnGateIds } from "@/lib/grnPoSearch";
 import { readSapConfigured } from "@/lib/sapConfiguredRead";
+import { Badge } from "@/components/ui/badge";
+import { dmrRowStatusTone } from "@/lib/dmrRowStatus";
 
 type Row = Record<string, string | boolean>;
 
@@ -151,6 +153,9 @@ export default function GRNCreate() {
   const gateRequest = useRef<AbortController | null>(null);
   const [gateLoading, setGateLoading] = useState(false);
   const [gateError, setGateError] = useState("");
+  const [selectedDmr, setSelectedDmr] = useState<Record<string, unknown> | null>(null);
+  const statusTone = selectedDmr ? dmrRowStatusTone(selectedDmr) : undefined;
+  const dmrStatus = selectedDmr ? getPath(selectedDmr, "gate_status") : undefined;
   useEffect(() => () => gateRequest.current?.abort(), []);
   const postApi = useMemo(() => apis.find((a) => a.status === "Active" && /postgoodsreceipt/i.test(a.endpoint ?? "")) ?? null, [apis]);
   const grnPost = useSapGrnPost(postApi);
@@ -172,6 +177,7 @@ export default function GRNCreate() {
     gateRequest.current?.abort();
     poLookup.reset();
     setGateLoading(false); setGateError(""); setGateId(""); setSelected(null);
+    setSelectedDmr(null);
     setMissingInputs([]); setMissingPostDate(false); setH(initialHeader()); setRows([emptyRow()]);
   };
   const pickGate = async (id: string) => {
@@ -181,6 +187,7 @@ export default function GRNCreate() {
     gateRequest.current = controller;
     setGateLoading(false);
     setGateError("");
+    setSelectedDmr(null);
     setMissingInputs([]);
     setMissingPostDate(false);
     setGateId(id);
@@ -203,6 +210,7 @@ export default function GRNCreate() {
       } finally { if (!controller.signal.aborted) setGateLoading(false); }
     }
     if (controller.signal.aborted || !d) return;
+    setSelectedDmr(d);
     const items = ((schema?.childKey ? getPath(d, schema.childKey) : undefined) as Record<string, unknown>[] | undefined) ?? [];
     const vendor = str(d, "vendor");
     const plant = str(d, "plant");
@@ -272,6 +280,7 @@ export default function GRNCreate() {
     if (k === "poNumber") {
       poLookup.reset();
       gateRequest.current?.abort(); setGateLoading(false); setGateError("");
+      setSelectedDmr(null);
       if (typeof v === "string" && !v.trim()) { resetScreen(); return; }
       setGateId(""); setRows([emptyRow()]); setSelected(null); setMissingInputs([]);
     }
@@ -391,6 +400,14 @@ export default function GRNCreate() {
             {(poLookup.error || gateError) && <p role="alert" className="break-words text-xs">{poLookup.error || gateError}</p>}
             {(poLookup.active || gateId) && <Button variant="ghost" size="sm" className="h-6 px-2 text-xs text-primary-foreground" onClick={resetScreen}>Clear</Button>}
             {gateId && <div className="truncate pt-1 text-xs">{gateId}{h.vendorName ? ` · ${h.vendorName}` : ""}</div>}
+            {gateId && selectedDmr && !gateLoading && (
+              <div className="space-y-1 pt-2" aria-label="Selected DMR status" aria-live="polite">
+                <p className="text-xs font-semibold">DMR Status</p>
+                <Badge variant="outline" className={`max-w-full whitespace-normal break-words rounded-md px-2.5 py-1 text-xs font-bold ${statusTone ? `dmr-status-${statusTone} dmr-status-badge` : "bg-background text-muted-foreground"}`}>
+                  {String(dmrStatus ?? "").trim() ? String(dmrStatus) : "Not available"}
+                </Badge>
+              </div>
+            )}
             {!poLookup.active && proxy.error && <p className="text-xs text-primary-foreground">Could not load DMRs from SAP</p>}
           </div>
           </div>

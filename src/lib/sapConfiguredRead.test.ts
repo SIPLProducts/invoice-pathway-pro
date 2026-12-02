@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readSapConfigured } from "./sapConfiguredRead";
 import { GRN_PO_GATE_CONFIG, grnPoSearchPath } from "./grnPoSearch";
+import { ALL_PO_LIST_CONFIG, groupPoItems } from "./allPoList";
 vi.mock("./sapConnection", () => ({ ensureSapConnectionLoaded: vi.fn(), getSapConnection: () => ({ sapHost: GRN_PO_GATE_CONFIG.baseUrl }) }));
 vi.mock("@/hooks/useSapProxy", () => ({ resolveProxySecret: () => "", resolveProxyUrl: () => "http://localhost:8080" }));
 vi.mock("./sapTarget", () => ({ getSapTargetHeaders: () => ({}), fillSapPath: (path: string, values: Record<string, string>) => path.replace("{po_number}", values.po_number).replace(/ /g, "%20") }));
@@ -10,6 +11,15 @@ const path = grnPoSearchPath(GRN_PO_GATE_CONFIG, "410000750");
 const response = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
 describe("configured SAP reads", () => {
   beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); });
+  it("counts distinct PO items across all pages of the All PO List API", async () => {
+    const first = { PoNumber: "470000176", GateId: "2005260011", ItemNo: "10" };
+    fetchMock.mockResolvedValueOnce(response({ value: [first], "@odata.nextLink": "GateItem?$skiptoken=next" })).mockResolvedValueOnce(response({ value: [first, { ...first, ItemNo: "20" }] }));
+    const groups = groupPoItems(await readSapConfigured(ALL_PO_LIST_CONFIG, ALL_PO_LIST_CONFIG.endpoint, new AbortController().signal));
+    expect(groups[0]?.rows).toHaveLength(2);
+    expect(groups[0]?.gateCount).toBe(1);
+    expect(fetchMock.mock.calls[0]?.[1].credentials).toBe("omit");
+    expect(fetchMock.mock.calls[0]?.[1].headers["x-sap-path"]).toBe(ALL_PO_LIST_CONFIG.endpoint.replace(/ /g, "%20"));
+  });
   it("reads every page within the configured service and uses cookie-free GETs", async () => {
     fetchMock.mockResolvedValueOnce(response({ value: [{ GateId: "2007260011" }], "@odata.nextLink": "GateItem?$skiptoken=next" })).mockResolvedValueOnce(response({ value: [{ GateId: "2007260012" }] }));
     expect(await readSapConfigured(GRN_PO_GATE_CONFIG, path, new AbortController().signal)).toEqual([{ GateId: "2007260011" }, { GateId: "2007260012" }]);

@@ -1,0 +1,26 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSapApis } from "@/lib/sapApisStore";
+import { ALL_PO_LIST_API } from "@/lib/allPoList";
+import { readSapConfigured } from "@/lib/sapConfiguredRead";
+
+export function useAllPoList() {
+  const apis = useSapApis();
+  const api = apis.find((entry) => entry.name === ALL_PO_LIST_API);
+  const request = useRef<AbortController | null>(null);
+  const [state, setState] = useState({ rows: [] as Record<string, unknown>[], loading: true, error: "", lastFetched: null as Date | null });
+  const refresh = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setState({ rows: [], loading: true, error: "", lastFetched: null });
+    try {
+      if (!api) throw new Error(`Configure ${ALL_PO_LIST_API} in SAP API Settings.`);
+      const rows = await readSapConfigured(api, api.endpoint, controller.signal);
+      if (!controller.signal.aborted) setState({ rows, loading: false, error: "", lastFetched: new Date() });
+    } catch (error) {
+      if (!controller.signal.aborted) setState({ rows: [], loading: false, error: error instanceof Error ? error.message : String(error), lastFetched: null });
+    }
+  }, [api]);
+  useEffect(() => { void refresh(); return () => request.current?.abort(); }, [refresh]);
+  return { ...state, api, refresh };
+}

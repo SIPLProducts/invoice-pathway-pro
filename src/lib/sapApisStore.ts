@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { refreshGrnPostConfig } from "./grnPostConfig";
 import { GRN_PO_GATE_CONFIG } from "./grnPoSearch";
+import { ALL_PO_LIST_CONFIG } from "./allPoList";
 import { MATERIAL_DOCUMENT_APIS, refreshAllMaterialDocumentConfig, refreshSpecificMaterialDocumentConfig } from "./materialDocuments";
 
 export type SapMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
@@ -496,6 +497,7 @@ const seed: SapApi[] = [
   },
   ...MATERIAL_DOCUMENT_APIS,
   GRN_PO_GATE_CONFIG,
+  ALL_PO_LIST_CONFIG,
 ];
 
 

@@ -15,6 +15,7 @@ import DMRNew from "./pages/DMRNew";
 import OCRCapture from "./pages/OCRCapture";
 import GRN from "./pages/GRN";
 import AllMatDoc from "./pages/AllMatDoc";
+import AllPoList from "./pages/AllPoList";
 import GRNCreate from "./pages/GRNCreate";
 import SESCreate from "./pages/SESCreate";
 import Tracker from "./pages/Tracker";
@@ -54,6 +55,7 @@ const App = () => (
               <Route path="/ses/new" element={<RequirePermission screen="grn" label="Service Entry Sheet"><SESCreate /></RequirePermission>} />
               <Route path="/grn" element={<RequirePermission screen="grn" label="GRN"><GRN /></RequirePermission>} />
               <Route path="/grn/material-documents" element={<RequirePermission screen="grn" label="GRN"><AllMatDoc /></RequirePermission>} />
+              <Route path="/grn/po-list" element={<RequirePermission screen="grn" label="GRN"><AllPoList /></RequirePermission>} />
               <Route path="/tracker" element={<RequirePermission screen="sap_tracker" label="SAP Tracker"><Tracker /></RequirePermission>} />
               <Route path="/approvals" element={<RequirePermission screen="approvals" label="Approvals"><Approvals /></RequirePermission>} />
               <Route path="/documents" element={<RequirePermission screen="documents" label="Documents"><Documents /></RequirePermission>} />

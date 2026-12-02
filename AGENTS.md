@@ -10,6 +10,7 @@
 
 - Keep GRN action choices, displayed header movement transitions, and write eligibility in a shared pure helper; Display-mode controls and submit guards must use it so viewing cannot trigger SAP writes, and display transitions must not alter configured requests.
 - Keep GRN PO lookup, unique Gate extraction, and Check validation separate from Gate hydration; use cookie-free configured GETs with service-scoped pagination and abort stale reads so searching never populates item values or reappears after reset.
+- Keep All Po List grouping and composite Gate/item counts in pure helpers and load its separate configured GET through the shared cancellable reader; why: complete PO counts must not alter GRN lookup or expose partial SAP reads.
 
 - Render structured SweetAlert details through the shared alerts helper using text nodes; why: consistent readable results without interpreting SAP text as HTML.
 

@@ -1,3 +1,7 @@
+# All Po List
+- [x] Add the configured eligible-item GET, PO grouping/count helpers, and read-only page below All Mat Doc.
+- [x] All 173 tests and preview build passed; signed-in desktop/phone checks with the uploaded sample verified pagination, PO/Gate counts, expandable details, search/Clear, empty/error/Retry and visible phone counts. No live SAP reads or writes were performed for verification.
+
 # Clear/status visibility and matching card headers
 - [x] Move readable Clear beside DMR Status and leave blank SAP statuses empty.
 - [x] Match titled card headers across screens to the Document Header gradient without recoloring bodies.

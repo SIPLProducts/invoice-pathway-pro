@@ -21,6 +21,7 @@ import {
   Users,
   ClipboardList,
   BrainCircuit,
+  ListTree,
 } from "lucide-react";
 import { useState } from "react";
 import logo from "@/assets/rithwik-logo.png";
@@ -82,6 +83,7 @@ const nav: NavItem[] = [
     children: [
       { to: "/grn/new", label: "Create GRN", icon: PackageCheck, end: true, screen: "grn" },
       { to: "/grn/material-documents", label: "All Mat Doc", icon: Database, end: true, screen: "grn" },
+      { to: "/grn/po-list", label: "All Po List", icon: ListTree, end: true, screen: "grn" },
       { to: "/grn", label: "GRN", icon: PackageCheck, end: true, screen: "grn" },
     ],
   },

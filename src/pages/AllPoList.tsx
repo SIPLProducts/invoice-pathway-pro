@@ -21,15 +21,17 @@ export default function AllPoList() {
     <PageHeader title="All Po List" actions={<Button variant="outline" size="sm" disabled={loading} onClick={() => void refresh()}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin motion-reduce:animate-none" : ""}`} />Refresh</Button>} />
     <section className="min-w-0 max-w-full border-y bg-card">
       <div className="portal-header-strip flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-sm font-semibold"><ListTree className="h-4 w-4" />Purchase Orders</h2>
-          {!loading && !error && <p className="mt-1 text-xs">{visible.length} POs · {recordCount} item records{search.trim() ? ` · ${groups.length} total POs` : ""}</p>}
-          {lastFetched && <p className="mt-1 text-xs">Updated {lastFetched.toLocaleTimeString()}</p>}
-        </div>
-        <div className="relative w-full min-w-0 sm:w-72">
-          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          <Input aria-label="Search PO Number" placeholder="Search PO Number" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9 pr-10" />
-          {search && <Button size="icon" variant="ghost" aria-label="Clear PO search" title="Clear PO search" className="absolute right-1 top-1 h-8 w-8" onClick={() => setSearch("")}><X className="h-4 w-4" /></Button>}
+        <h2 className="flex items-center gap-2 text-sm font-semibold"><ListTree className="h-4 w-4" />Purchase Orders</h2>
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-3 sm:w-auto sm:justify-end">
+          {(!loading && !error || lastFetched) && <div className="min-w-0 max-w-full text-xs sm:text-right">
+            {!loading && !error && <p>{visible.length} POs · {recordCount} item records{search.trim() ? ` · ${groups.length} total POs` : ""}</p>}
+            {lastFetched && <p className="mt-1">Updated {lastFetched.toLocaleTimeString()}</p>}
+          </div>}
+          <div className="relative w-full min-w-0 sm:w-72">
+            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Input aria-label="Search PO Number" placeholder="Search PO Number" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9 pr-10 text-foreground" />
+            {search && <Button size="icon" variant="ghost" aria-label="Clear PO search" title="Clear PO search" className="absolute right-1 top-1 h-8 w-8" onClick={() => setSearch("")}><X className="h-4 w-4" /></Button>}
+          </div>
         </div>
       </div>
       {loading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />Loading purchase orders…</div>

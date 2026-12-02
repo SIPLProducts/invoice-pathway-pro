@@ -1,3 +1,7 @@
+# PO count placement and readable search text
+- [x] Move counts/update time immediately left of search on desktop and make typed PO numbers use the readable foreground color.
+- [x] All 11 focused tests and preview build passed; signed-in live checks on desktop/phone verified counts beside search, dark readable numbers in light appearance, light text in dark appearance, focus/blur, matching/unmatched searches, and Clear restoring all 38 POs. No SAP writes.
+
 # All Po List
 - [x] Add the configured eligible-item GET, PO grouping/count helpers, and read-only page below All Mat Doc.
 - [x] All 173 tests and preview build passed; signed-in desktop/phone checks with the uploaded sample verified pagination, PO/Gate counts, expandable details, search/Clear, empty/error/Retry and visible phone counts. No live SAP reads or writes were performed for verification.

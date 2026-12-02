@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SapApi } from "@/lib/sapApisStore";
 import { GRN_REQUEST_EXAMPLES, parseGrnRequest, usesLineCountGrnRequest } from "@/lib/grnRequest";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,15 @@ export function GrnRequestEditor({ api, onChange, attempted }: { api: SapApi; on
   const [importError, setImportError] = useState("");
   const [kind, setKind] = useState<"single" | "multiple">("single");
   const automatic = usesLineCountGrnRequest(api);
+  useEffect(() => {
+    if (automatic) return;
+    onChange({
+      ...api,
+      requestPayloadSource: "by-line-count",
+      requestSinglePayloadJson: api.requestSinglePayloadJson ?? api.requestPayloadJson ?? GRN_REQUEST_EXAMPLES.single,
+      requestMultiplePayloadJson: api.requestMultiplePayloadJson ?? GRN_REQUEST_EXAMPLES.multiple,
+    });
+  }, [api, automatic, onChange]);
   const text = automatic ? (kind === "single" ? api.requestSinglePayloadJson : api.requestMultiplePayloadJson) : api.requestPayloadJson;
   const saveText = (value: string) => {
     onChange(automatic ? {
@@ -29,16 +38,16 @@ export function GrnRequestEditor({ api, onChange, attempted }: { api: SapApi; on
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="w-full sm:w-72">
         <Label htmlFor="grn-payload-source">Posting payload source</Label>
-        <Select value={api.requestPayloadSource ?? "screen"} onValueChange={(value) => {
+        <Select value="by-line-count" onValueChange={() => {
           setImportError("");
-          onChange(value === "by-line-count" ? {
+          onChange({
             ...api, requestPayloadSource: "by-line-count",
             requestSinglePayloadJson: api.requestSinglePayloadJson ?? GRN_REQUEST_EXAMPLES.single,
             requestMultiplePayloadJson: api.requestMultiplePayloadJson ?? GRN_REQUEST_EXAMPLES.multiple,
-          } : { ...api, requestPayloadSource: value === "configured" ? "configured" : "screen" });
+          });
         }}>
           <SelectTrigger id="grn-payload-source"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value="screen">Screen values</SelectItem><SelectItem value="configured">Configured JSON</SelectItem><SelectItem value="by-line-count">Configured JSON by line count</SelectItem></SelectContent>
+          <SelectContent><SelectItem value="by-line-count">Configured JSON by line count</SelectItem></SelectContent>
         </Select>
       </div>
       <Button variant="outline" className="gap-2" onClick={() => file.current?.click()}><Upload className="h-4 w-4" />Import request JSON</Button>

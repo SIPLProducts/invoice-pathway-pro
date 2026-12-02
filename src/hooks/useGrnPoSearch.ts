@@ -1,0 +1,28 @@
+import { useEffect, useRef, useState } from "react";
+import type { SapApi } from "@/lib/sapApisStore";
+import { GRN_PO_GATE_API, grnPoSearchPath, uniqueGrnGateIds } from "@/lib/grnPoSearch";
+import { readSapConfigured } from "@/lib/sapConfiguredRead";
+
+export function useGrnPoSearch(api: SapApi | undefined) {
+  const [state, setState] = useState({ active: false, loading: false, ids: [] as string[], error: "" });
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const reset = () => {
+    request.current?.abort();
+    setState({ active: false, loading: false, ids: [], error: "" });
+  };
+  const search = async (po: string) => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setState({ active: true, loading: true, ids: [], error: "" });
+    try {
+      if (!api) throw new Error(`Configure ${GRN_PO_GATE_API} in SAP API Settings.`);
+      const rows = await readSapConfigured(api, grnPoSearchPath(api, po), controller.signal);
+      if (!controller.signal.aborted) setState({ active: true, loading: false, ids: uniqueGrnGateIds(rows, api.rowKey || "GateId"), error: "" });
+    } catch (e) {
+      if (!controller.signal.aborted) setState({ active: true, loading: false, ids: [], error: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  return { ...state, search, reset };
+}

@@ -1,3 +1,8 @@
+# PO Search → Gate ID Selection
+- [x] Register the configured GET and show only unique PO-related Gates without populating items on search.
+- [x] Restore complete defaults on Clear/Reset and implement read-only Check validation.
+- [x] Signed-in live PO 410000750 returned Gate 2007260011 once; desktop/phone selection, Check, Clear, Reset, missing-cache Gate recovery, and simulated empty/error paths passed without SAP writes. Regression tests and preview status checked before saving.
+
 # Create GRN field visibility and Cancel display
 - [x] Keep Reference, PO Number, and Item visible after Gate ID selection.
 - [x] Show 102 for Cancel and restore 101 for Goods Receipt/reset; 29 focused tests and preview build passed. Signed-in temporary test-user checks with simulated SAP reads verified selection/switch/clear, Display guards, reset, and desktop/phone layouts without SAP writes. Temporary profile/access removed.

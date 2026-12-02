@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGateApis } from "@/hooks/useGateApis";
 import { useSapProxy } from "@/hooks/useSapProxy";
 import { buildSchemaFromApi, sortNewestFirst } from "@/lib/sapApiSchemas";
@@ -17,6 +17,9 @@ import { countGrnItemLines, resolveGrnRequest, usesConfiguredGrnRequest } from "
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 import { grnResultDetails } from "@/lib/grnPostResult";
 import { GRN_ACTIONS, canWriteGrn, isGrnDisplay, grnMovementForAction } from "@/lib/grnActions";
+import { useGrnPoSearch } from "@/hooks/useGrnPoSearch";
+import { GRN_PO_GATE_API, checkGrnSelection, uniqueGrnGateIds } from "@/lib/grnPoSearch";
+import { readSapConfigured } from "@/lib/sapConfiguredRead";
 
 type Row = Record<string, string | boolean>;
 
@@ -69,6 +72,12 @@ const COLUMNS: { key: string; label: string; type?: "check" | "select"; options?
 ];
 
 const today = new Date().toISOString().slice(0, 10);
+const initialHeader = () => ({
+  action: "", ref: "R01 Purchase Order", poNumber: "", poItem: "", plant: "", movementType: "101",
+  docDate: new Date().toISOString().slice(0, 10), postDate: new Date().toISOString().slice(0, 10), slip: "1 Individual Slip", printSlip: false, deliveryNote: "", billOfLading: "",
+  slipNo: "", headerText: "", supplier: "", vendor: "", vendorName: "", postalCode: "", city: "",
+  purchasingGroup: "", orderedBy: "",
+});
 const emptyRow = (): Row => ({ movementType: "101", direction: "+", stockType: "Unrestricted-Use", delComplInd: "1 Set automatically", currency: "INR" });
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -109,6 +118,7 @@ function GateSearch({ ids, value, loading, onPick }: { ids: string[]; value: str
       <Input
         className="h-9 bg-background pl-8 font-mono text-foreground"
         placeholder={loading ? "Loading Gate IDs…" : "Search or enter Gate ID"}
+        aria-label="Gate ID"
         value={q}
         disabled={loading}
         onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }}
@@ -120,8 +130,8 @@ function GateSearch({ ids, value, loading, onPick }: { ids: string[]; value: str
         <div className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg">
           {list.length === 0 ? <p className="px-2 py-1.5 text-xs text-muted-foreground">No matching Gate ID</p> :
             list.map((id, i) => (
-              <button key={id} type="button" onMouseDown={(e) => { e.preventDefault(); choose(id); }} onMouseEnter={() => setHi(i)}
-                className={`block w-full rounded px-2 py-1.5 text-left font-mono text-sm ${i === hi ? "bg-accent text-accent-foreground" : ""}`}>{id}</button>
+              <Button key={id} type="button" variant="ghost" onMouseDown={(e) => e.preventDefault()} onClick={() => choose(id)} onMouseEnter={() => setHi(i)}
+                className={`flex w-full justify-start rounded px-2 py-1.5 text-left font-mono text-sm ${i === hi ? "bg-accent text-accent-foreground" : ""}`}>{id}</Button>
             ))}
         </div>
       )}
@@ -130,45 +140,69 @@ function GateSearch({ ids, value, loading, onPick }: { ids: string[]; value: str
 }
 
 export default function GRNCreate() {
-  const [h, setH] = useState({
-    action: "", ref: "R01 Purchase Order", poNumber: "", poItem: "", plant: "", movementType: "101",
-    docDate: today, postDate: today, slip: "1 Individual Slip", printSlip: false, deliveryNote: "", billOfLading: "",
-    slipNo: "", headerText: "", supplier: "", vendor: "", vendorName: "", postalCode: "", city: "",
-    purchasingGroup: "", orderedBy: "",
-  });
+  const [h, setH] = useState(initialHeader);
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
   const [missingInputs, setMissingInputs] = useState<GrnInputIssue[]>([]);
   const [missingPostDate, setMissingPostDate] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const { selectedApi, apis } = useGateApis();
+  const poApi = useMemo(() => apis.find((a) => a.name === GRN_PO_GATE_API), [apis]);
+  const poLookup = useGrnPoSearch(poApi);
+  const gateRequest = useRef<AbortController | null>(null);
+  const [gateLoading, setGateLoading] = useState(false);
+  const [gateError, setGateError] = useState("");
+  useEffect(() => () => gateRequest.current?.abort(), []);
   const postApi = useMemo(() => apis.find((a) => a.status === "Active" && /postgoodsreceipt/i.test(a.endpoint ?? "")) ?? null, [apis]);
   const grnPost = useSapGrnPost(postApi);
   const cancelApi = useMemo(() => apis.find((a) => a.status === "Active" && /cancelgoodsreceipt/i.test(a.endpoint ?? "")) ?? null, [apis]);
   const grnCancel = useSapGrnPost(cancelApi);
   const isCancel = h.action.startsWith("A04");
   const isDisplay = isGrnDisplay(h.action);
-  const busy = grnPost.loading || grnCancel.loading;
+  const busy = grnPost.loading || grnCancel.loading || gateLoading;
   const schema = useMemo(() => (selectedApi ? buildSchemaFromApi(selectedApi) : null), [selectedApi]);
   const proxy = useSapProxy<Record<string, unknown>>(selectedApi, schema ?? ({ proxyPath: "", columns: [] } as never));
   const dmrs = useMemo(() => sortNewestFirst(proxy.rows as Record<string, unknown>[]), [proxy.rows]);
   const [gateId, setGateId] = useState("");
-  const gateIds = useMemo(() => dmrs.map((r) => { const v = getPath(r, "gate_id"); return v == null ? "" : String(v); }).filter(Boolean), [dmrs]);
+  const gateIds = poLookup.active ? poLookup.ids : uniqueGrnGateIds(dmrs, selectedApi?.rowKey || "gate_id");
   const str = (r: Record<string, unknown>, ...keys: string[]) => {
     for (const k of keys) { const v = getPath(r, k); if (v !== undefined && v !== null && v !== "") return String(v); }
     return "";
   };
-  const pickGate = (id: string) => {
+  const resetScreen = () => {
+    gateRequest.current?.abort();
+    poLookup.reset();
+    setGateLoading(false); setGateError(""); setGateId(""); setSelected(null);
+    setMissingInputs([]); setMissingPostDate(false); setH(initialHeader()); setRows([emptyRow()]);
+  };
+  const pickGate = async (id: string) => {
+    if (!id) { resetScreen(); return; }
+    gateRequest.current?.abort();
+    const controller = new AbortController();
+    gateRequest.current = controller;
+    setGateLoading(false);
+    setGateError("");
     setMissingInputs([]);
     setMissingPostDate(false);
     setGateId(id);
     setSelected(null);
-    if (!id) {
-      setH((p) => ({ ...p, poNumber: "", poItem: "", plant: "", supplier: "", vendor: "", vendorName: "", deliveryNote: "", headerText: "", docDate: today }));
+    let d = dmrs.find((r) => str(r, selectedApi?.rowKey || "gate_id") === id);
+    if (!d) {
+      setGateLoading(true);
       setRows([emptyRow()]);
-      return;
+      try {
+        if (!selectedApi) throw new Error("Configure the DMR read API in SAP API Settings.");
+        const readUrl = new URL(selectedApi.endpoint, selectedApi.baseUrl || window.location.origin);
+        if (schema?.childKey && !readUrl.searchParams.has("$expand")) readUrl.searchParams.set("$expand", schema.childKey);
+        const all = await readSapConfigured(selectedApi, readUrl.pathname + readUrl.search, controller.signal);
+        if (controller.signal.aborted) return;
+        d = all.find((r) => str(r, selectedApi.rowKey || "gate_id") === id);
+        if (!d) throw new Error(`Gate ${id} was not found in the configured DMR read.`);
+      } catch (e) {
+        if (!controller.signal.aborted) { setGateId(""); setGateError(e instanceof Error ? e.message : String(e)); }
+        return;
+      } finally { if (!controller.signal.aborted) setGateLoading(false); }
     }
-    const d = dmrs.find((r) => str(r, "gate_id") === id);
-    if (!d) return;
+    if (controller.signal.aborted || !d) return;
     const items = ((schema?.childKey ? getPath(d, schema.childKey) : undefined) as Record<string, unknown>[] | undefined) ?? [];
     const vendor = str(d, "vendor");
     const plant = str(d, "plant");
@@ -189,7 +223,11 @@ export default function GRNCreate() {
       poItem: str(it, "po_item"), item: str(it, "item_no"), vendor, supplier: vendor,
     })) : [emptyRow()]);
   };
-  const resetScreen = () => { pickGate(""); setH((p) => ({ ...p, action: "", movementType: grnMovementForAction(""), postDate: today })); };
+  const onCheck = async () => {
+    const issues = checkGrnSelection({ gateId, action: h.action, postApi, cancelApi, date: h.postDate, rows });
+    if (issues.length) { await alertError("Check found issues", issues.join("\n")); return; }
+    await alertSuccess("Check completed", isDisplay ? "Display is read-only. No SAP write was sent." : "No errors found. No SAP write was sent.");
+  };
   const onPost = async () => {
     if (!gateId || !canWriteGrn(h.action) || busy) return;
     const id = gateId;
@@ -231,6 +269,12 @@ export default function GRNCreate() {
   };
   const set = (k: keyof typeof h, v: string | boolean) => {
     if (isDisplay && k !== "action") return;
+    if (k === "poNumber") {
+      poLookup.reset();
+      gateRequest.current?.abort(); setGateLoading(false); setGateError("");
+      if (typeof v === "string" && !v.trim()) { resetScreen(); return; }
+      setGateId(""); setRows([emptyRow()]); setSelected(null); setMissingInputs([]);
+    }
     if (k === "postDate") setMissingPostDate(false);
     setH((p) => ({ ...p, [k]: v, ...(k === "action" && typeof v === "string" ? { movementType: grnMovementForAction(v, p.movementType) } : {}) }));
   };
@@ -247,7 +291,7 @@ export default function GRNCreate() {
         description="Post goods receipt against a DMR."
         actions={
           <>
-            <Button variant="info" size="sm" onClick={() => toast.info("Check completed — no errors found")}>Check</Button>
+            <Button variant="info" size="sm" disabled={busy || poLookup.loading} onClick={onCheck}>Check</Button>
             <Button variant="warning" size="sm" disabled={busy} onClick={async () => { if (await confirmAction("Reset the screen?", "All entered data will be cleared.", "Yes, reset", "warning")) resetScreen(); }}><RotateCcw className="h-4 w-4" />Reset</Button>
             <Button variant={isCancel ? "destructive" : "success"} size="sm" disabled={!gateId || !canWriteGrn(h.action) || busy} onClick={onPost}><Save className="h-4 w-4" />{busy ? "Working…" : isCancel ? "Cancel GRN" : "Post"}</Button>
           </>
@@ -269,8 +313,8 @@ export default function GRNCreate() {
               </select></div>
             <div className="space-y-1"><Label className="text-xs text-muted-foreground">PO Number</Label>
               <div className="flex gap-1">
-                <Input readOnly={isDisplay} className="min-w-0 font-mono" placeholder="PO Number" value={h.poNumber} onChange={(e) => set("poNumber", e.target.value)} />
-                <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" disabled={isDisplay} aria-label="Search PO" onClick={() => toast.info("PO lookup is not connected yet")}><Search className="h-4 w-4" /></Button>
+                <Input readOnly={isDisplay || busy} aria-label="PO Number" className="min-w-0 font-mono" placeholder="PO Number" value={h.poNumber} onChange={(e) => set("poNumber", e.target.value)} />
+                <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" disabled={isDisplay || busy || poLookup.loading} aria-label="Search PO" title="Search PO" onClick={() => void poLookup.search(h.poNumber)}><Search className="h-4 w-4" /></Button>
               </div></div>
             <div className="space-y-1"><Label className="text-xs text-muted-foreground">Item</Label>
               <Input readOnly={isDisplay} className="font-mono" placeholder="Item" value={h.poItem} onChange={(e) => set("poItem", e.target.value)} /></div>
@@ -340,11 +384,14 @@ export default function GRNCreate() {
         <div className="order-first min-w-0 md:order-last md:col-span-4 lg:col-span-3">
           <div className="rounded-xl bg-gradient-primary p-4 text-primary-foreground shadow-card md:sticky md:top-4">
             <h3 className="mb-2 font-display text-base font-semibold">Selection</h3>
-            <p className="mb-3 text-xs text-primary-foreground/80">Pick a Gate ID from All DMR to fill this GRN.</p>
           <div className="space-y-1.5 "><Label className="text-xs font-semibold text-primary-foreground/90">Gate ID</Label>
-            <GateSearch ids={gateIds} value={gateId} loading={proxy.loading} onPick={pickGate} />
-            {gateId && (<div className="flex items-center justify-between gap-2 pt-1"><span className="truncate rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs text-primary-foreground">{gateId}{h.vendorName ? ` · ${h.vendorName}` : ""}</span><Button variant="ghost" size="sm" className="h-6 px-2 text-xs text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground" onClick={() => pickGate("")}>Clear</Button></div>)}
-            {proxy.error && <p className="text-xs text-primary-foreground">Could not load DMRs from SAP</p>}
+            <GateSearch key={poLookup.active ? `po-${h.poNumber}` : "all"} ids={gateIds} value={gateId} loading={gateLoading || poLookup.loading || (!poLookup.active && proxy.loading)} onPick={(id) => void pickGate(id)} />
+            {poLookup.loading && <p role="status" className="text-xs">Searching Gate IDs…</p>}
+            {poLookup.active && !poLookup.loading && !poLookup.error && <p role="status" className="text-xs">{poLookup.ids.length ? `${poLookup.ids.length} Gate ID${poLookup.ids.length === 1 ? "" : "s"} found` : "No eligible Gate IDs found for this PO Number."}</p>}
+            {(poLookup.error || gateError) && <p role="alert" className="break-words text-xs">{poLookup.error || gateError}</p>}
+            {(poLookup.active || gateId) && <Button variant="ghost" size="sm" className="h-6 px-2 text-xs text-primary-foreground" onClick={resetScreen}>Clear</Button>}
+            {gateId && <div className="truncate pt-1 text-xs">{gateId}{h.vendorName ? ` · ${h.vendorName}` : ""}</div>}
+            {!poLookup.active && proxy.error && <p className="text-xs text-primary-foreground">Could not load DMRs from SAP</p>}
           </div>
           </div>
         </div>

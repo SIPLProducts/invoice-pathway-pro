@@ -1,0 +1,43 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readSapConfigured } from "./sapConfiguredRead";
+import { GRN_PO_GATE_CONFIG, grnPoSearchPath } from "./grnPoSearch";
+vi.mock("./sapConnection", () => ({ ensureSapConnectionLoaded: vi.fn(), getSapConnection: () => ({ sapHost: GRN_PO_GATE_CONFIG.baseUrl }) }));
+vi.mock("@/hooks/useSapProxy", () => ({ resolveProxySecret: () => "", resolveProxyUrl: () => "http://localhost:8080" }));
+vi.mock("./sapTarget", () => ({ getSapTargetHeaders: () => ({}), fillSapPath: (path: string, values: Record<string, string>) => path.replace("{po_number}", values.po_number).replace(/ /g, "%20") }));
+vi.mock("./sapCallLog", () => ({ logTag: () => ({}) }));
+const fetchMock = vi.fn();
+const path = grnPoSearchPath(GRN_PO_GATE_CONFIG, "410000750");
+const response = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+describe("configured SAP reads", () => {
+  beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); });
+  it("reads every page within the configured service and uses cookie-free GETs", async () => {
+    fetchMock.mockResolvedValueOnce(response({ value: [{ GateId: "2007260011" }], "@odata.nextLink": "GateItem?$skiptoken=next" })).mockResolvedValueOnce(response({ value: [{ GateId: "2007260012" }] }));
+    expect(await readSapConfigured(GRN_PO_GATE_CONFIG, path, new AbortController().signal)).toEqual([{ GateId: "2007260011" }, { GateId: "2007260012" }]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init.credentials).toBe("omit");
+    expect(init.method).toBeUndefined();
+    expect(init.headers.Cookie).toBeUndefined();
+    expect(init.headers["x-sap-path"]).toBe(path);
+    expect(fetchMock.mock.calls[1]?.[1].headers["x-sap-path"]).toBe(path.split("?")[0] + "?$skiptoken=next");
+  });
+  it("blocks off-origin pagination before making another request", async () => {
+    fetchMock.mockResolvedValue(response({ value: [], "@odata.nextLink": "https://example.com/sap/Items" }));
+    await expect(readSapConfigured(GRN_PO_GATE_CONFIG, path, new AbortController().signal)).rejects.toThrow("outside the configured service");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it("rejects repeated pagination rather than returning partial Gates", async () => {
+    fetchMock.mockImplementation(async () => response({ value: [], "@odata.nextLink": path }));
+    await expect(readSapConfigured(GRN_PO_GATE_CONFIG, path, new AbortController().signal)).rejects.toThrow("repeated pagination");
+  });
+  it("surfaces actual SAP failures and invalid response paths", async () => {
+    fetchMock.mockResolvedValueOnce(response({ error: { message: "SAP unavailable" } }, 503)).mockResolvedValueOnce(response({ other: [] }));
+    await expect(readSapConfigured(GRN_PO_GATE_CONFIG, path, new AbortController().signal)).rejects.toThrow("SAP unavailable");
+    await expect(readSapConfigured(GRN_PO_GATE_CONFIG, path, new AbortController().signal)).rejects.toThrow("configured response path");
+  });
+  it("does not send a read aborted before connection loading completes", async () => {
+    const ctrl = new AbortController(); ctrl.abort();
+    await expect(readSapConfigured(GRN_PO_GATE_CONFIG, path, ctrl.signal)).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

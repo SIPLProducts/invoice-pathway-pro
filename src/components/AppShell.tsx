@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InstallPwaButton } from "@/components/InstallPwaButton";
+import { FullscreenButton } from "@/components/FullscreenButton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -337,6 +338,8 @@ export function AppShell() {
             </div>
 
             <InstallPwaButton />
+
+            <FullscreenButton />
 
             <Button variant="ghost" size="icon" className="relative" aria-label="Notifications" title="Notifications">
               <Bell className="h-4 w-4" />

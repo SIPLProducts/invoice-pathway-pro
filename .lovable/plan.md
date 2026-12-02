@@ -9,7 +9,16 @@
 - Keep the status and Clear side by side where space allows, with wrapping on smaller screens rather than overlapping or cutting off either.
 
 ## Scope
-Only change the Selection card's presentation. Preserve Gate selection, PO Search, Clear/Reset behavior, quantities, configured JSON, and SAP posting/cancellation rules.
+Preserve Gate selection, PO Search, Clear/Reset behavior, quantities, configured JSON, and SAP posting/cancellation rules. Changes are visual only.
+
+## Match card headers across screens
+- Apply the same teal gradient background as GRN's **Document Header** to titled card headers on other screens.
+- Use the existing semantic gradient and readable contrasting title text, including descriptions, icons, and controls within those headers.
+- Reuse shared card-header styling where available and apply the same treatment to equivalent custom header strips. Preserve card bodies, page headings, table column headers, navigation, and action-button meanings.
+- Keep existing GRN and service-entry header strips consistent; do not recolor entire cards.
+
+## Technical details
+Use the project's semantic CSS tokens and shared design components, with light/dark contrast checked. No hardcoded component colors or SAP/API changes.
 
 ## Verification
-Check Clear readability at rest, on hover, and with keyboard focus; verify populated and empty statuses, PO-search-only state, and desktop/phone layouts. Confirm Clear still restores the default screen without SAP writes.
+Check Clear readability at rest, on hover, and with keyboard focus; verify populated and empty statuses, PO-search-only state, and desktop/phone layouts. Confirm Clear still restores the default screen without SAP writes. Check matching titled card headers across screens, including readable header controls and light/dark appearances.

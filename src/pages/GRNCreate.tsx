@@ -106,6 +106,17 @@ export default function GRNCreate() {
   const [missingInputs, setMissingInputs] = useState<GrnInputIssue[]>([]);
   const [missingPostDate, setMissingPostDate] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
+  const [headerTab, setHeaderTab] = useState("general");
+  const [itemTab, setItemTab] = useState("material");
+  const [freshVersion, setFreshVersion] = useState(0);
+  const screenRef = useRef<HTMLDivElement | null>(null);
+  const itemScrollRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!freshVersion) return;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    if (itemScrollRef.current) itemScrollRef.current.scrollLeft = 0;
+    screenRef.current?.querySelectorAll<HTMLElement>('[role="tablist"]').forEach((list) => { list.scrollLeft = 0; });
+  }, [freshVersion]);
   const { selectedApi, apis } = useGateApis();
   const poApi = useMemo(() => apis.find((a) => a.name === GRN_PO_GATE_API), [apis]);
   const poLookup = useGrnPoSearch(poApi);
@@ -237,6 +248,10 @@ export default function GRNCreate() {
         itemPrefixes: usesLineCountGrnRequest(postApi) ? String(body.StorageLocations).split(",").map((entry) => entry.split(":")[0] ?? "") : undefined,
       }) : null;
     resetScreen();
+    setHeaderTab("general");
+    setItemTab("material");
+    setFreshVersion((version) => version + 1);
+    proxy.refresh();
     await alertSuccess("GRN posted", grnResultDetails(documents, id));
     if (printed) setReceipt(printed);
   };
@@ -259,7 +274,7 @@ export default function GRNCreate() {
   };
 
   return (
-    <div className="min-w-0 max-w-full">
+    <div ref={screenRef} className="min-w-0 max-w-full">
       {receipt && <GrnReceiptPreview receipt={receipt} onClose={() => setReceipt(null)} />}
       <PageHeader
         title="Create GRN — Post Mat Doc Against DMR"
@@ -302,7 +317,7 @@ export default function GRNCreate() {
           <div className={cardCls}>
             <div className={stripCls}>Document Header</div>
             <div className="p-3">
-        <Tabs defaultValue="general" >
+        <Tabs value={headerTab} onValueChange={setHeaderTab} >
           <TabsList className={`max-w-full overflow-x-auto ${tabCls}`}>
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="vendor">Vendor</TabsTrigger>
@@ -360,7 +375,7 @@ export default function GRNCreate() {
           <div className="rounded-xl bg-gradient-primary p-4 text-primary-foreground shadow-card md:sticky md:top-4">
             <h3 className="mb-2 font-display text-base font-semibold">Selection</h3>
           <div className="space-y-1.5 "><Label className="text-xs font-semibold text-primary-foreground/90">Gate ID</Label>
-            <GateSearch key={poLookup.active ? `po-${h.poNumber}` : "all"} ids={gateIds} value={gateId} loading={gateLoading || poLookup.loading || (!poLookup.active && proxy.loading)} onPick={(id) => void pickGate(id)} />
+            <GateSearch key={`${freshVersion}-${poLookup.active ? `po-${h.poNumber}` : "all"}`} ids={gateIds} value={gateId} loading={gateLoading || poLookup.loading || (!poLookup.active && proxy.loading)} onPick={(id) => void pickGate(id)} />
             {poLookup.loading && <p role="status" className="text-xs">Searching Gate IDs…</p>}
             {poLookup.active && !poLookup.loading && !poLookup.error && <p role="status" className="text-xs">{poLookup.ids.length ? `${poLookup.ids.length} Gate ID${poLookup.ids.length === 1 ? "" : "s"} found` : "No eligible Gate IDs found for this PO Number."}</p>}
             {(poLookup.error || gateError) && <p role="alert" className="break-words text-xs">{poLookup.error || gateError}</p>}
@@ -397,7 +412,7 @@ export default function GRNCreate() {
             </Button>
           </div>}
         </div>
-        <div className="overflow-x-auto scrollbar-thin">
+        <div ref={itemScrollRef} className="overflow-x-auto scrollbar-thin">
           <table className="w-max min-w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
@@ -446,7 +461,7 @@ export default function GRNCreate() {
         return (
           <div className={`mt-4 ${cardCls}`}>
             <div className={stripCls}>Item Detail — Line {di + 1}</div>
-            <Tabs defaultValue="material" className="p-3">
+            <Tabs value={itemTab} onValueChange={setItemTab} className="p-3">
               <TabsList className={`h-auto max-w-full justify-start overflow-x-auto ${tabCls}`}>
                 {[["material","Material"],["quantity","Quantity"],["where","Where"],["po","Purchase Order Data"],["partner","Partner"],["acct","Account Assignment"],["custom","Custom Fields"]].map(([k,l]) => <TabsTrigger key={k} value={k}>{l}</TabsTrigger>)}
               </TabsList>

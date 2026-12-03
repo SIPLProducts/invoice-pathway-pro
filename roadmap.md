@@ -1,3 +1,7 @@
+# Fresh GRN screen after successful posting
+- [x] Clear immediately, restore default tabs/scroll, remount Gate search and reload Gate IDs while preserving the receipt and saved settings.
+- [x] All 59 focused tests passed; signed-in 1092px/390px intercepted posting checks verified immediate clearing, default tabs/scroll, receipt Print/Cancel and refreshed GR POSTED status. Rejection/No retention and stale lookup protection passed; preview build OK; no live SAP writes or settings changes.
+
 # Respect saved GRN request fields
 - [x] Omit Serials when absent from the selected template; retain all-item location mapping and opt-in entered/blank serial behavior with screenshot-specific tests.
 - [x] Confirmed actual saved Cloud templates match both screenshots; signed-in save/reload and one-/four-item intercepted posting checks passed, preserving edits on rejection. All 64 focused tests passed; preview build OK; no live SAP or Cloud writes in browser verification.

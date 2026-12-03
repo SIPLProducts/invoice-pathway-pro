@@ -22,6 +22,8 @@ import { GRN_PO_GATE_API, checkGrnSelection, uniqueGrnGateIds } from "@/lib/grnP
 import { readSapConfigured } from "@/lib/sapConfiguredRead";
 import { Badge } from "@/components/ui/badge";
 import { dmrRowStatusTone } from "@/lib/dmrRowStatus";
+import { buildGrnReceipt, canPreviewGrnReceipt, type GrnReceipt } from "@/lib/grnReceipt";
+import { GrnReceiptPreview } from "@/components/GrnReceiptPreview";
 
 type Row = Record<string, string | boolean>;
 
@@ -142,6 +144,7 @@ function GateSearch({ ids, value, loading, onPick }: { ids: string[]; value: str
 }
 
 export default function GRNCreate() {
+  const [receipt, setReceipt] = useState<GrnReceipt | null>(null);
   const [h, setH] = useState(initialHeader);
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
   const [missingInputs, setMissingInputs] = useState<GrnInputIssue[]>([]);
@@ -272,8 +275,12 @@ export default function GRNCreate() {
     if (!(await confirmAction("Post GRN?", [{ label: "Gate ID", value: id }, { label: "Line item count", value: String(itemCount) }], "Yes", "success", "No"))) return;
     const r = await grnPost.post(id, body);
     if (!r.ok) { await alertError("Post failed", r.error); return; }
+    const documents = r.documents ?? (r.data ? [r.data] : []);
+    const printed = canPreviewGrnReceipt(r.ok, h.action, documents)
+      ? buildGrnReceipt({ gateId: id, dmr: selectedDmr, childKey: schema?.childKey, header: h, rows, request: body, documents }) : null;
     resetScreen();
-    await alertSuccess("GRN posted", grnResultDetails(r.documents ?? (r.data ? [r.data] : []), id));
+    await alertSuccess("GRN posted", grnResultDetails(documents, id));
+    if (printed) setReceipt(printed);
   };
   const set = (k: keyof typeof h, v: string | boolean) => {
     if (isDisplay && k !== "action") return;
@@ -295,6 +302,7 @@ export default function GRNCreate() {
 
   return (
     <div className="min-w-0 max-w-full">
+      {receipt && <GrnReceiptPreview receipt={receipt} onClose={() => setReceipt(null)} />}
       <PageHeader
         title="Create GRN — Post Mat Doc Against DMR"
         description="Post goods receipt against a DMR."

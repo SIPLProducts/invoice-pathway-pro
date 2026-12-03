@@ -1,3 +1,7 @@
+# GRN receipt after posting
+- [x] Add a reference-matched receipt with handwritten field/signature changes and Print/Cancel controls; preserve actual request/results before success reset.
+- [x] All 50 focused tests passed; signed-in intercepted success/failure/Display/reversal checks verified preview after reset, one Print invocation, Cancel without another write, failure retention and phone controls. Inspected single-page and all six long-form A4 pages; corrected clipped right borders, confirmed repeated headings, intact signatures and no app controls. Preview build OK; no live SAP writes.
+
 # Single-line vehicle date and time
 - [x] Display left-side icon, dd-mm-yyyy date and minute-only time on one line; use an interactive Shadcn calendar with time selection and preserve separate SAP values.
 - [x] All 24 focused tests passed; signed-in checks at 1092px, 1600px and 390px confirmed single-line icon/date/time, dd-mm-yyyy dates, interactive calendar and minute-time selection, independent clearing, unchanged values on reopening, right-side desktop totals and no overflow/runtime errors. Preview build OK; no live SAP writes.

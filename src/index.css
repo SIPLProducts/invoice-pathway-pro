@@ -8,6 +8,47 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* A receipt is a paper surface in either theme; only its surrounding controls are themed. */
+:root {
+  --receipt-paper: 0 0% 100%;
+  --receipt-ink: 0 0% 12%;
+  --receipt-line: 0 0% 35%;
+  --receipt-heading: 0 0% 94%;
+}
+.grn-print-scroll { overflow: auto; max-height: calc(90dvh - 76px); padding: 24px; background: hsl(var(--muted)); }
+.grn-receipt { width: 190mm; min-height: 265mm; margin: 0 auto; padding: 10mm; background: hsl(var(--receipt-paper)); color: hsl(var(--receipt-ink)); font-family: Arial, sans-serif; font-size: 10px; line-height: 1.45; box-shadow: var(--shadow-md); }
+.grn-receipt-brand { display: grid; grid-template-columns: 45mm 1fr; gap: 8mm; align-items: center; padding: 2mm 0 8mm; text-align: center; }
+.grn-receipt-brand img { width: 43mm; height: auto; }
+.grn-receipt-brand h1 { font-size: 13px; font-weight: 700; margin-bottom: 2mm; }
+.grn-receipt-brand p { font-size: 10px; font-weight: 600; }
+.grn-receipt-title { text-align: center; font-size: 12px; font-weight: 700; padding: 2mm; border: 1px solid hsl(var(--receipt-line)); background: hsl(var(--receipt-heading)); }
+.grn-receipt table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.grn-receipt td, .grn-receipt th { border: 1px solid hsl(var(--receipt-line)); padding: 1.5mm; vertical-align: top; overflow-wrap: anywhere; }
+.grn-receipt-header td { width: 50%; }
+.grn-receipt strong { font-weight: 700; }
+.grn-receipt-items th { background: hsl(var(--receipt-heading)); font-size: 9px; text-align: center; vertical-align: middle; }
+.grn-receipt-items td { min-height: 6mm; }
+.grn-col-5 { width: 5%; } .grn-col-7 { width: 7%; } .grn-col-11 { width: 10%; } .grn-col-12 { width: 11%; } .grn-col-30 { width: 25%; }
+.grn-weight-gap { margin-left: 4mm; }
+.grn-receipt-footer { break-inside: avoid; border: 1px solid hsl(var(--receipt-line)); border-top: 0; }
+.grn-certification { padding: 3mm 2mm; font-weight: 600; border-bottom: 1px solid hsl(var(--receipt-line)); }
+.grn-signatures { display: grid; grid-template-columns: repeat(4, 1fr); }
+.grn-signatures > div { min-height: 30mm; padding: 13mm 2mm 2mm; border-right: 1px solid hsl(var(--receipt-line)); display: flex; flex-direction: column; gap: 1mm; }
+.grn-signatures > div:last-child { border-right: 0; }
+.grn-system-note { padding: 1mm 2mm; font-size: 9px; }
+@media (max-width: 640px) { .grn-print-scroll { padding: 12px; } }
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  body:has(.grn-print-dialog) { overflow: visible !important; margin: 0 !important; padding: 0 !important; background: hsl(var(--receipt-paper)); }
+  body:has(.grn-print-dialog) > :not(.grn-print-dialog) { display: none !important; }
+  .grn-print-dialog { position: static !important; display: block !important; transform: none !important; width: 190mm !important; max-width: 190mm !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important; padding: 0 !important; animation: none !important; }
+  .grn-print-toolbar, .grn-print-dialog > button { display: none !important; }
+  .grn-print-scroll { overflow: visible !important; max-height: none !important; padding: 0 !important; background: none; }
+  .grn-receipt { width: 100%; min-height: 0; margin: 0; padding: 0; box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .grn-receipt thead { display: table-header-group; }
+  .grn-receipt tr { break-inside: avoid; }
+}
+
 /* DMR & GRN Portal - Enterprise Design System
    Inspired by modern SAP Fiori, Linear, and enterprise control rooms.
    All colors MUST be HSL.

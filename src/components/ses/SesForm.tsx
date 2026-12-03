@@ -12,9 +12,11 @@ import { missingRequired } from "@/lib/fieldState";
 import { AddPoItemsDialog } from "./AddPoItemsDialog";
 import { SesItemDetail } from "./SesItemDetail";
 import { amount, inr, SesItem, SesSheet, stripCls, tabCls } from "./sesTypes";
+import { SesAction, SesActions } from "./SesActions";
 
-export function SesForm({ initial, mode, onBack, onSaved, onDeleted }: {
+export function SesForm({ initial, mode, onBack, onSaved, onDeleted, action = "post", onReset }: {
   initial: SesSheet; mode?: "edit" | "display"; onBack: () => void; onSaved: (s: SesSheet) => void; onDeleted: (id: string) => void;
+  action?: SesAction; onReset?: () => void;
 }) {
   const [s, setS] = useState(initial);
   const [editing, setEditing] = useState(mode ? mode === "edit" : initial.editingStatus === "Draft");
@@ -33,6 +35,7 @@ export function SesForm({ initial, mode, onBack, onSaved, onDeleted }: {
   const total = amount(s);
 
   const create = async () => {
+    if (s.gateId) return;
     setAttempted(true);
     if (!s.name.trim() || !s.poNumber.trim()) {
       setActiveTab("general");
@@ -70,15 +73,16 @@ export function SesForm({ initial, mode, onBack, onSaved, onDeleted }: {
           {editing && <Badge variant="outline">Draft</Badge>}
           {s.gateId && <Badge variant="secondary">Gate {s.gateId}</Badge>}
         </div>
-        <div className="flex gap-2">
-          {editing ? (<>
+        <div className="flex flex-wrap gap-2">
+          {onReset && <SesActions action={action} onReset={onReset} />}
+          {!s.gateId && (editing ? (<>
             <Button size="sm" variant="warning" onClick={discard}><X className="h-4 w-4" />Discard Draft</Button>
             <Button size="sm" variant="success" className="ses-create-button font-semibold" onClick={create}><Save className="h-4 w-4" />{isNew ? "Create" : "Save"}</Button>
           </>) : (<>
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />Edit</Button>
             {!isNew && <><Button size="sm" variant="destructiveOutline" onClick={del}><Trash2 className="h-4 w-4" />Delete</Button>
             <Button size="sm" variant="success" onClick={approve}><Send className="h-4 w-4" />Send for Approval</Button></>}
-          </>)}
+          </>))}
         </div>
       </div>
 

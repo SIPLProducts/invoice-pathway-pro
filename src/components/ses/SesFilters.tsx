@@ -4,16 +4,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { stripCls } from "./sesTypes";
+import { SesAction } from "./SesActions";
 
 export interface SesFilterValues {
-  editing: string; supplier: string; sheet: string; name: string; docStatus: string;
+  supplier: string; sheet: string; name: string; docStatus: string;
   approval: string; from: string; to: string; origin: string; poNumber: string;
 }
-export const emptyFilters: SesFilterValues = { editing: "All", supplier: "", sheet: "", name: "", docStatus: "", approval: "", from: "", to: "", origin: "", poNumber: "" };
+export const emptyFilters: SesFilterValues = { supplier: "", sheet: "", name: "", docStatus: "", approval: "", from: "", to: "", origin: "", poNumber: "" };
 
-export function SesFilters({ value, onChange, onGo, onClear, onSearchPo, poLoading }: {
+export function SesFilters({ value, onChange, onGo, onClear, onSearchPo, poLoading, action, onActionChange }: {
   value: SesFilterValues; onChange: (v: SesFilterValues) => void; onGo: () => void; onClear: () => void;
   onSearchPo: () => void; poLoading: boolean;
+  action: SesAction; onActionChange: (action: SesAction) => void;
 }) {
   const set = (k: keyof SesFilterValues) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [k]: e.target.value });
   const field = (label: string, k: keyof SesFilterValues, ph = "") => (
@@ -29,10 +31,10 @@ export function SesFilters({ value, onChange, onGo, onClear, onSearchPo, poLoadi
             <Input id="ses-filter-po" aria-label="PO Number" className="h-8 min-w-0 font-mono" value={value.poNumber} onChange={set("poNumber")} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onSearchPo(); } }} />
             <Button type="button" variant="outline" size="icon" className="h-8 w-8 shrink-0" disabled={poLoading} aria-label="Search PO" title="Search PO" onClick={onSearchPo}><Search className="h-4 w-4" /></Button>
           </div></div>
-        <div className="space-y-1"><Label className="text-xs">Editing Status</Label>
-          <Select value={value.editing} onValueChange={(v) => onChange({ ...value, editing: v })}>
-            <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
-            <SelectContent>{["All", "Draft", "Saved"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+        <div className="space-y-1"><Label className="text-xs" htmlFor="ses-action">Action</Label>
+          <Select value={action} onValueChange={(v) => { if (v === "post" || v === "cancel") onActionChange(v); }}>
+            <SelectTrigger id="ses-action" aria-label="Action" className="h-8"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="post">Post SES</SelectItem><SelectItem value="cancel">Cancel</SelectItem></SelectContent>
           </Select></div>
         {field("Supplier", "supplier", "Name or number")}
         {field("Service Entry Sheet", "sheet")}

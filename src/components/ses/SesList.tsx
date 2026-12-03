@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { amount, inr, SesSheet, stripCls } from "./sesTypes";
 
-export function SesList({ sheets, onOpen, onCreate }: { sheets: SesSheet[]; onOpen: (s: SesSheet, mode?: "edit" | "display") => void; onCreate: () => void }) {
+export function SesList({ sheets, onOpen, onCreate, showCreate = true }: { sheets: SesSheet[]; onOpen: (s: SesSheet, mode?: "edit" | "display") => void; onCreate: () => void; showCreate?: boolean }) {
   const [q, setQ] = useState("");
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -18,7 +18,7 @@ export function SesList({ sheets, onOpen, onCreate }: { sheets: SesSheet[]; onOp
         <div className="flex items-center gap-2">
           <div className="relative"><Search className="absolute left-2 top-1.5 h-4 w-4 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="h-7 w-44 bg-card pl-7 text-foreground" /></div>
-          <Button size="sm" variant="success" className="ses-create-button h-8 font-semibold" onClick={onCreate}><Plus className="h-4 w-4" />Create</Button>
+          {showCreate && <Button size="sm" variant="success" className="ses-create-button h-8 font-semibold" onClick={onCreate}><Plus className="h-4 w-4" />Create</Button>}
         </div>
       </div>
       <div className="overflow-x-auto">

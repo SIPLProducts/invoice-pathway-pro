@@ -1,3 +1,7 @@
+# Service Entry action controls
+- [x] Rename Editing Status to Action; add disabled Post SES/Cancel SES and confirmed Reset, hiding Create for selected DMRs without SAP writes.
+- [x] Verified signed-in desktop/phone PO search, selected-DMR table, Edit/Display data, action retention, declined/confirmed Reset and Create visibility using intercepted reads; no SAP writes or browser errors. Focused SES/GRN tests passed.
+
 # Rename Gate ID to DMR No on GRN and Service Entry
 - [x] Rename only the requested visible labels and messages; preserve saved API names, SAP identifiers and all other screens.
 - [x] All 42 focused tests passed; signed-in desktop/phone checks verified one/multiple/empty counts, automatic GRN selection with loaded data, Service Entry list wording and confirmation details. Preview build OK; no runtime errors or SAP writes.

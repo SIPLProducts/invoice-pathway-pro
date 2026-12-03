@@ -5,12 +5,14 @@ import { useSesGateSelection } from "@/hooks/useSesGateSelection";
 import { sesSheetFromGate } from "@/lib/sesGateData";
 import { sampleSheets } from "@/components/ses/sesTypes";
 
-const { read, dmrApi } = vi.hoisted(() => ({
+const { read, dmrApi, confirm, success } = vi.hoisted(() => ({
   read: vi.fn(),
+  confirm: vi.fn(), success: vi.fn(),
   dmrApi: { name: "Get DMR List", method: "GET", status: "Active", endpoint: "/sap/configured/GateHeader", rowKey: "GateId" },
 }));
 vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ apis: [dmrApi], selectedApi: dmrApi }) }));
 vi.mock("@/lib/sapConfiguredRead", () => ({ readSapConfigured: read }));
+vi.mock("@/lib/alerts", () => ({ confirmAction: confirm, alertSuccess: success, alertError: vi.fn() }));
 vi.mock("@/lib/sapApisStore", () => ({ getSapApis: () => [] }));
 vi.mock("@/lib/sapApiSchemas", () => ({ buildSchemaFromApi: () => ({ childKey: "_Item" }) }));
 const rows = [
@@ -18,10 +20,74 @@ const rows = [
   { GateId: "2008260016", GateStatus: "GR POSTED", _Item: [{ PoNumber: "00410000750" }] },
   { GateId: "2008260017", GateStatus: "OPEN", _Item: [{ PoNumber: "470000181" }] },
 ];
-beforeEach(() => { read.mockResolvedValue(rows); });
+beforeEach(() => {
+  read.mockResolvedValue(rows); confirm.mockResolvedValue(true);
+  // JSDOM does not implement scrolling used by the real Select menu.
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+});
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("Service Entry all Gates and selected data", () => {
+  const selectGate = async () => {
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "DMR No" })).not.toBeDisabled());
+    fireEvent.focus(screen.getByRole("textbox", { name: "DMR No" }));
+    fireEvent.click(await screen.findByRole("button", { name: "2008260015" }));
+    await screen.findByRole("cell", { name: "2008260015" });
+  };
+  const cancelAction = async () => {
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Action" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "Cancel" }));
+  };
+  it("keeps Post/Cancel unavailable and retains selected data when switching actions and applying filters", async () => {
+    render(<SESCreate />);
+    await selectGate();
+    expect(screen.getByRole("button", { name: "Post SES" })).toBeDisabled();
+    await cancelAction();
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    expect(screen.getByRole("cell", { name: "2008260015" })).toBeInTheDocument();
+    const cancel = screen.getByRole("button", { name: "Cancel SES" });
+    expect(cancel).toBeDisabled(); fireEvent.click(cancel);
+    expect(success).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(read.mock.calls.every(([api]) => api.method === "GET")).toBe(true);
+  });
+  it("offers manual Create only without a selected DMR, including inside its editable form", async () => {
+    render(<SESCreate />);
+    expect(screen.getByRole("button", { name: "Create" })).toBeEnabled();
+    await selectGate();
+    expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Gate 2008260015" }));
+    expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Post SES" })).toBeDisabled();
+  });
+  it("confirmed Reset clears a selected DMR and unsaved form edits, restores Post and manual Create", async () => {
+    render(<SESCreate />);
+    await selectGate(); await cancelAction();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Gate 2008260015" }));
+    expect(screen.getByRole("button", { name: "Cancel SES" })).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Reference" }), { target: { value: "UNSAVED" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue(""));
+    expect(screen.queryByRole("cell", { name: "2008260015" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Post SES" })).toBeDisabled();
+    await selectGate();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Gate 2008260015" }));
+    expect(screen.getByRole("textbox", { name: "Reference" })).toHaveValue("INV-45");
+    expect(success).not.toHaveBeenCalled();
+  });
+  it("declining Reset preserves the selected DMR, action and unsaved form values", async () => {
+    confirm.mockResolvedValue(false);
+    render(<SESCreate />); await selectGate(); await cancelAction();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Gate 2008260015" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Reference" }), { target: { value: "KEEP-ME" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("textbox", { name: "Reference" })).toHaveValue("KEEP-ME");
+    expect(screen.getByRole("button", { name: "Cancel SES" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("cell", { name: "2008260015" })).toBeInTheDocument();
+  });
   it("shows all Gates including posted ones, then filters the exact PO without losing zeros", async () => {
     const { result } = renderHook(() => useSesGateSelection("00410000750", true));
     await waitFor(() => expect(result.current.lookup.ids).toEqual(["2008260015", "2008260016", "2008260017"]));
@@ -105,6 +171,8 @@ describe("Service Entry all Gates and selected data", () => {
     const { result } = renderHook(() => useSesGateSelection("1", true));
     await waitFor(() => expect(result.current.lookup.error).toBe("SAP unavailable"));
     expect(result.current.lookup.ids).toEqual([]);
+    act(() => result.current.reset());
+    expect(result.current.lookup.error).toBe("");
   });
   it("maps the selected Gate quantities and reference without changing an existing sheet", () => {
     const previous = structuredClone(sampleSheets[0]);

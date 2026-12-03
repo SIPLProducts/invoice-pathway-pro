@@ -16,7 +16,7 @@ export function useSesGateSelection(poNumber: string, editing: boolean) {
   const [searchedPo, setSearchedPo] = useState("");
   const [gate, setGate] = useState({ id: "", loading: false, error: "", row: null as Record<string, unknown> | null });
   const clearGate = () => setGate({ id: "", loading: false, error: "", row: null });
-  const reset = () => { setSearchedPo(""); clearGate(); };
+  const reset = () => { setSearchedPo(""); setError(""); clearGate(); };
   useEffect(() => {
     const controller = new AbortController();
     request.current = controller;

@@ -40,4 +40,8 @@ describe("posted GRN receipt", () => {
     expect(canPreviewGrnReceipt(true, "A03 Display", input.documents)).toBe(false);
     expect(canPreviewGrnReceipt(true, "A01 Goods Receipt", [{ ServiceEntrySheet: "12" }])).toBe(false);
   });
+  it("maps submitted sequential prefixes to original SAP items in the receipt", () => {
+    const receipt = buildGrnReceipt({ ...input, rows: [{ item: "90" }, { item: "10" }], request: { StorageLocations: "1:ST01,2:ST02" }, itemPrefixes: ["1", "2"] });
+    expect(receipt.items.map((item) => item.storage)).toEqual(["ST01", "ST02"]);
+  });
 });

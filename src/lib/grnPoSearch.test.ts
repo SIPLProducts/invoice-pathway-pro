@@ -64,4 +64,9 @@ describe("read-only GRN Check", () => {
   it("Display never requires a write API", () => {
     expect(checkGrnSelection({ ...valid, action: "A03 Display", postApi: null, cancelApi: null, rows: [] })).toEqual([]);
   });
+  it("Check accepts four items with blank serials and rejects unresolved locations", () => {
+    const rows = ["10", "20", "30", "40"].map((item) => ({ item, serial: "" }));
+    expect(checkGrnSelection({ ...valid, rows })).toEqual([]);
+    expect(checkGrnSelection({ ...valid, rows, postApi: { ...postApi, requestMultiplePayloadJson: '{"StorageLocations":"10:ST00,20:ST01"}' } }).join()).toContain("Storage Location is required — line 3");
+  });
 });

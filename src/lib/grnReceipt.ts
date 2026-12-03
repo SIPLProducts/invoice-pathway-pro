@@ -10,6 +10,8 @@ export interface GrnReceiptInput {
   rows: RecordRow[];
   request: RecordRow;
   documents: RecordRow[];
+  /** Submitted prefixes in actual-row order for automatic requests. */
+  itemPrefixes?: string[];
 }
 export interface GrnReceipt {
   references: string[];
@@ -65,7 +67,7 @@ export function buildGrnReceipt(input: GrnReceiptInput): GrnReceipt {
       headerText: read(authoritative, "header_text") || read(header, "headerText") || read(dmr, "remarks"),
       gross: read(dmr, "gross_weight"), tare: read(dmr, "tare_weight"), net: read(dmr, "net_weight"),
     },
-    items: rows.filter((row) => read(row, "item")).map((row) => {
+    items: rows.filter((row) => read(row, "item")).map((row, index) => {
       const item = read(row, "item");
       const matched = sources.filter((source) => read(source, "item_no") === item);
       const source = matched.length === 1 ? matched[0] : {};
@@ -75,7 +77,7 @@ export function buildGrnReceipt(input: GrnReceiptInput): GrnReceipt {
         unit: read(source, "unit", "uom") || read(row, "eun"),
         invoiceQty: read(source, "invoice_quantity"),
         acceptedQty: read(source, "accepted_quantity", "goods_receipt_quantity"),
-        storage: requestedStorage(request, item) || read(source, "storage_location") || read(row, "sloc"),
+        storage: requestedStorage(request, input.itemPrefixes?.[index] ?? item) || read(source, "storage_location") || read(row, "sloc"),
         remarks: read(source, "remarks") || read(row, "itemText"),
       };
     }),

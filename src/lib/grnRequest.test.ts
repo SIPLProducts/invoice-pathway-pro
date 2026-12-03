@@ -43,19 +43,22 @@ describe("exact configured GRN request", () => {
 
 describe("configured GRN JSON by actual line count", () => {
   const automatic: SapApi = { ...api, requestPayloadSource: "by-line-count", requestSinglePayloadJson: GRN_REQUEST_EXAMPLES.single, requestMultiplePayloadJson: GRN_REQUEST_EXAMPLES.multiple };
-  it("sends the supplied single-item JSON exactly for one line", () => {
-    expect(resolveGrnRequest(automatic, "2026-12-02", [{ item: "10", sloc: "OTHER", serial: "OTHER" }])).toEqual({ PostingDate: "2026-12-01", StorageLocations: "1:ST00", Serials: "1:SN0000101" });
+  it("uses entered single serial and location while preserving posting date", () => {
+    expect(resolveGrnRequest(automatic, "2026-12-02", [{ item: "10", sloc: "OTHER", serial: "ENTERED" }])).toEqual({ PostingDate: "2026-12-01", StorageLocations: "1:OTHER", Serials: "1:ENTERED" });
   });
-  it("sends the supplied three-item JSON exactly for three lines", () => {
-    expect(resolveGrnRequest(automatic, "", [{ item: "10" }, { item: "20" }, { item: "30" }])).toEqual({ PostingDate: "2026-12-01", StorageLocations: "1:ST00,2:ST00,3:ST00", Serials: "1:SN0000101,2:SN0000201,3:SN0000301" });
+  it("sends four items from a three-entry template using entered or blank serials", () => {
+    const rows = [{ item: "10", serial: "SN-A" }, { item: "20" }, { item: "30", serial: "SN-C" }, { item: "40", serial: " " }];
+    const original = structuredClone(rows);
+    expect(resolveGrnRequest(automatic, "", rows)).toEqual({ PostingDate: "2026-12-01", StorageLocations: "1:ST00,2:ST00,3:ST00,4:ST00", Serials: "1:SN-A,2:' ',3:SN-C,4:' ' " });
+    expect(rows).toEqual(original);
   });
-  it("selects multiple JSON for two lines without rewriting saved entries", () => {
-    expect(resolveGrnRequest(automatic, "", [{ item: "10" }, { item: "20" }])).toEqual(JSON.parse(GRN_REQUEST_EXAMPLES.multiple));
+  it("sends only two mappings for two actual items", () => {
+    expect(resolveGrnRequest(automatic, "", [{ item: "10" }, { item: "20" }])).toEqual({ PostingDate: "2026-12-01", StorageLocations: "1:ST00,2:ST00", Serials: "1:' ',2:' ' " });
   });
   it("ignores placeholder rows when selecting the single payload", () => {
     const rows = [{}, { item: "  " }, { item: "20" }, { item: null }];
     expect(countGrnItemLines(rows)).toBe(1);
-    expect(resolveGrnRequest(automatic, "", rows)).toEqual(JSON.parse(GRN_REQUEST_EXAMPLES.single));
+    expect(resolveGrnRequest(automatic, "", rows)).toEqual({ PostingDate: "2026-12-01", StorageLocations: "1:ST00", Serials: "1:' ' " });
   });
   it("blocks posting when only placeholders exist", () => {
     expect(() => resolveGrnRequest(automatic, "", [{ item: "" }, {}])).toThrow("No item lines found");
@@ -70,10 +73,10 @@ describe("configured GRN JSON by actual line count", () => {
     expect(() => validateGrnRequestConfig(automatic)).not.toThrow();
     expect(() => validateGrnRequestConfig({ ...automatic, requestMultiplePayloadJson: '{' })).toThrow("Multiple line items");
   });
-  it("preserves saved 10/20 prefixes and original identifiers", () => {
+  it("uses original identifiers for SAP-item templates", () => {
     const rows = [{ item: "90" }, { item: "80" }];
     const body = { PostingDate: "2026-12-01", StorageLocations: "10:ST00,20:ST00", Serials: "10:SN1,20:SN2" };
-    expect(resolveGrnRequest({ ...automatic, requestMultiplePayloadJson: JSON.stringify(body) }, "", rows)).toEqual(body);
+    expect(resolveGrnRequest({ ...automatic, requestMultiplePayloadJson: JSON.stringify(body) }, "", rows)).toEqual({ ...body, StorageLocations: "90:ST00,80:ST00", Serials: "90:' ',80:' ' " });
     expect(rows.map((row) => row.item)).toEqual(["90", "80"]);
   });
   it("preserves both JSON objects and mode through refresh/export/import", () => {
@@ -81,5 +84,14 @@ describe("configured GRN JSON by actual line count", () => {
     expect(refreshed.requestPayloadSource).toBe("by-line-count");
     expect(refreshed.requestSinglePayloadJson).toBe(GRN_REQUEST_EXAMPLES.single);
     expect(refreshed.requestMultiplePayloadJson).toBe(GRN_REQUEST_EXAMPLES.multiple);
+  });
+  it("requires a missing location when no common default exists", () => {
+    const api = { ...automatic, requestMultiplePayloadJson: '{"StorageLocations":"1:ST00,2:ST01"}' };
+    expect(() => resolveGrnRequest(api, "", [{ item: "10" }, { item: "20" }, { item: "30" }])).toThrow("Storage Location is required — line 3");
+    expect(resolveGrnRequest(api, "", [{ item: "10" }, { item: "20" }, { item: "30", sloc: "ST02" }]).StorageLocations).toBe("1:ST00,2:ST01,3:ST02");
+  });
+  it("preserves additional properties and their types", () => {
+    const body = { StorageLocations: "1:ST00", PostingDate: "2026-12-01", Flag: false, Count: 0, Nested: { value: null } };
+    expect(resolveGrnRequest({ ...automatic, requestSinglePayloadJson: JSON.stringify(body) }, "", [{ item: "10" }])).toEqual({ ...body, Serials: "1:' ' " });
   });
 });

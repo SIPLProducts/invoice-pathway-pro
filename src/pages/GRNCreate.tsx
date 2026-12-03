@@ -13,7 +13,7 @@ import { ChevronLeft, ChevronRight, Plus, Printer, RotateCcw, Save, Search, Tras
 import { toast } from "sonner";
 import { useSapGrnPost } from "@/hooks/useSapGrnPost";
 import { missingGrnInputs, type GrnInputIssue } from "@/lib/grnPostPayload";
-import { countGrnItemLines, resolveGrnRequest, usesConfiguredGrnRequest } from "@/lib/grnRequest";
+import { countGrnItemLines, resolveGrnRequest, usesConfiguredGrnRequest, usesLineCountGrnRequest } from "@/lib/grnRequest";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 import { grnResultDetails } from "@/lib/grnPostResult";
 import { GRN_ACTIONS, canWriteGrn, isGrnDisplay, grnMovementForAction } from "@/lib/grnActions";
@@ -277,7 +277,9 @@ export default function GRNCreate() {
     if (!r.ok) { await alertError("Post failed", r.error); return; }
     const documents = r.documents ?? (r.data ? [r.data] : []);
     const printed = canPreviewGrnReceipt(r.ok, h.action, documents)
-      ? buildGrnReceipt({ gateId: id, dmr: selectedDmr, childKey: schema?.childKey, header: h, rows, request: body, documents }) : null;
+      ? buildGrnReceipt({ gateId: id, dmr: selectedDmr, childKey: schema?.childKey, header: h, rows, request: body, documents,
+        itemPrefixes: usesLineCountGrnRequest(postApi) ? String(body.StorageLocations).split(",").map((entry) => entry.split(":")[0] ?? "") : undefined,
+      }) : null;
     resetScreen();
     await alertSuccess("GRN posted", grnResultDetails(documents, id));
     if (printed) setReceipt(printed);

@@ -41,12 +41,37 @@ export function validateGrnRequestConfig(api: SapApi): void {
   } else if (usesConfiguredGrnRequest(api)) parseGrnRequest(api.requestPayloadJson);
 }
 
-/** Preserve configured values; only screen mode derives values from GRN rows. */
+type GrnRows = Parameters<typeof buildGrnPostPayload>[1];
+const textValue = (value: unknown) => value == null ? "" : String(value).trim();
+
+/** Automatic templates set numbering/default locations, never fixed item counts or serials. */
+export function buildAutomaticGrnRequest(template: Record<string, unknown>, rows: GrnRows): Record<string, unknown> {
+  const items = rows.filter((row) => textValue(row.item));
+  const locations = textValue(template.StorageLocations).split(",").filter(Boolean).map((entry) => {
+    const colon = entry.indexOf(":");
+    if (colon < 1) throw new Error("StorageLocations must contain item:location entries.");
+    return [entry.slice(0, colon).trim(), entry.slice(colon + 1).trim()] as const;
+  });
+  const sequential = locations.length > 0 && locations.every(([key], index) => key === String(index + 1));
+  const defaults = [...new Set(locations.map(([, location]) => location).filter(Boolean))];
+  const mapped = items.map((row, index) => {
+    const item = sequential ? String(index + 1) : textValue(row.item);
+    const matches = locations.filter(([key]) => key === item);
+    const fallback = matches.length === 1 ? matches[0]?.[1] : "";
+    const sloc = textValue(row.sloc) || textValue(row.storageLocation) || fallback || (defaults.length === 1 ? defaults[0] : "");
+    if (!sloc) throw new Error(`Storage Location is required — line ${index + 1}.`);
+    return { ...row, item, sloc };
+  });
+  const body = buildGrnPostPayload(textValue(template.PostingDate), mapped);
+  return { ...template, StorageLocations: body.StorageLocations, Serials: body.Serials };
+}
+
+/** Explicit JSON remains exact; automatic posting maps every real row. */
 export function resolveGrnRequest(api: SapApi | null | undefined, date: string, rows: Parameters<typeof buildGrnPostPayload>[1]): Record<string, unknown> {
   if (api && usesLineCountGrnRequest(api)) {
     const count = countGrnItemLines(rows);
     if (!count) throw new Error("No item lines found. Select a Gate ID with items before posting.");
-    return parseGrnLineRequest(api, count === 1 ? "single" : "multiple");
+    return buildAutomaticGrnRequest(parseGrnLineRequest(api, count === 1 ? "single" : "multiple"), rows);
   }
   return usesConfiguredGrnRequest(api) ? parseGrnRequest(api?.requestPayloadJson) : buildGrnPostPayload(date, rows);
 }

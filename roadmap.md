@@ -1,3 +1,8 @@
+# Complete GRN item requests
+- [x] Map every actual item in automatic requests, use entered serials or quoted-space blanks, preserve templates and map submitted receipt storage correctly.
+- [x] All 69 focused tests passed; signed-in desktop/phone intercepted requests contained four locations and entered/blank serials; Check/No sent no writes, rejected posts retained edits, and receipt Print/Cancel sent no extra writes. Preview build OK; no live SAP writes or settings/settled-record changes.
+- [x] Checked rule across Create GRN Post and Check, automatic/legacy/screen payload helpers, receipt snapshot/Print/Cancel, settings editor/import/refresh, post hook and generic middleware forwarding. Automatic mapping and receipt prefix resolution corrected; other paths preserve their contracts. Repository search found no separate background or database GRN item-list writer.
+
 # GRN receipt after posting
 - [x] Add a reference-matched receipt with handwritten field/signature changes and Print/Cancel controls; preserve actual request/results before success reset.
 - [x] All 50 focused tests passed; signed-in intercepted success/failure/Display/reversal checks verified preview after reset, one Print invocation, Cancel without another write, failure retention and phone controls. Inspected single-page and all six long-form A4 pages; corrected clipped right borders, confirmed repeated headings, intact signatures and no app controls. Preview build OK; no live SAP writes.

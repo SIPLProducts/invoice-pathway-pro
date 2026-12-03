@@ -421,7 +421,7 @@ export default function DMRNew() {
               disabled={loading || !api}
             >
               <Send className="h-4 w-4" />
-              {loading ? "Submitting…" : "Submit to SAP"}
+              {loading ? "Submitting…" : "Save DMR"}
             </Button>
           </div>
         }

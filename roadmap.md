@@ -1,3 +1,7 @@
+# Service Entry PO search and Selection
+- [x] Add PO search and matching Gate Selection/status with configured reads; preserve Service Entry items and save actions.
+- [x] All 50 focused tests passed; signed-in desktop/phone checks verified search, unique Gates, status, Clear, empty/error states, read-only/edit modes and preserved quantity 100 with no Service Entry writes or overflow. Shared GRN success/failure/receipt flows also passed with intercepted writes only; preview build OK, no live SAP writes.
+
 # Create DMR equal-column alignment
 - [x] Use equal four-column header rows, align LR/vehicle fields with adjacent rows, and split PO input/Enter into three/one parts inside its column; preserve the existing right-side totals widths.
 - [x] All 24 focused tests passed; signed-in checks at 1092px, 1600px and 390px verified equal column edges across PO/invoice/LR rows, PO three/one tracks, click/keyboard lookup with leading zeros, independent single-line date/time selections and unchanged 200px/300px totals. Bounded vehicle popovers so mouse confirmation remains reachable on short screens. Preview build OK; no live SAP writes.

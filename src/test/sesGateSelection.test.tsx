@@ -1,7 +1,6 @@
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SesForm } from "@/components/ses/SesForm";
-import { sampleSheets } from "@/components/ses/sesTypes";
+import SESCreate from "@/pages/SESCreate";
 import { useSesGateSelection } from "@/hooks/useSesGateSelection";
 
 const { read, poApi, dmrApi } = vi.hoisted(() => ({
@@ -21,23 +20,55 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("Service Entry read-only PO/Gate context", () => {
-  it("searches the exact PO, selects status and clears context without changing items or saving", async () => {
-    const saved = vi.fn();
-    const initial = { ...sampleSheets[0], editingStatus: "Draft" as const };
-    render(<SesForm initial={initial} onBack={vi.fn()} onSaved={saved} onDeleted={vi.fn()} />);
+  it("searches the exact PO and clears only PO/Gate context while preserving other filters and sheet items", async () => {
+    render(<SESCreate />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Supplier" }), { target: { value: "ABC" } });
     fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "00410000750" } });
     fireEvent.click(screen.getByRole("button", { name: "Search PO" }));
     await waitFor(() => expect(read).toHaveBeenCalledWith(poApi, "/sap/configured/GateItem?$filter=PoNumber%20eq%20'00410000750'", expect.any(AbortSignal)));
     fireEvent.focus(screen.getByRole("textbox", { name: "Gate ID" }));
     fireEvent.click(await screen.findByRole("button", { name: "2008260015" }));
     await screen.findByText("SES POSTED");
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(within(screen.getByRole("complementary", { name: "Selection" })).getByRole("button", { name: "Clear" }));
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
-    expect(screen.getByRole("textbox", { name: "Name of Service Entry Sheet *" })).toHaveValue(initial.name);
+    expect(screen.getByRole("textbox", { name: "Supplier" })).toHaveValue("ABC");
+    fireEvent.click(screen.getByRole("cell", { name: /^172$/ }));
+    expect(screen.getByRole("textbox", { name: "Reference Purchase Order *" })).toHaveValue("470000181");
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Items (1)" }), { button: 0, ctrlKey: false });
     expect((screen.getByLabelText("Quantity for line 1") as HTMLInputElement).value).toBe("100");
-    expect(saved).not.toHaveBeenCalled();
     expect(read.mock.calls.every(([api]) => api.method === "GET")).toBe(true);
+  });
+
+  it("applies PO Number on Go and Filters Clear restores all filter values and list rows", () => {
+    render(<SESCreate />);
+    fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "470000181" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    expect(screen.getByRole("cell", { name: /^172$/ })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "999999" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Supplier" }), { target: { value: "OTHER" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    expect(screen.queryByRole("cell", { name: /^172$/ })).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("region", { name: "Filters" })).getByRole("button", { name: "Clear" }));
+    expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Supplier" })).toHaveValue("");
+    expect(screen.getByRole("cell", { name: /^172$/ })).toBeInTheDocument();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("cancels a pending lookup when opening New and preserves filter PO when returning", async () => {
+    let release: (rows: Record<string, unknown>[]) => void = () => {};
+    read.mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    render(<SESCreate />);
+    fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "00410000750" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search PO" }));
+    const signal = read.mock.calls[0][2] as AbortSignal;
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(signal.aborted).toBe(true);
+    await act(async () => release([{ GateId: "OLD" }]));
+    expect(screen.getByRole("textbox", { name: "Reference Purchase Order *" })).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("00410000750");
+    expect(screen.getByRole("textbox", { name: "Gate ID" })).toHaveValue("");
   });
 
   it("returns unique Gates and never hydrates item values", async () => {

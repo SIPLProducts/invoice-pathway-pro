@@ -1,3 +1,7 @@
+# Service Entry main-screen PO search placement
+- [x] Move PO Search into main Filters, place Selection beside Filters and restore the full-width New/Edit form.
+- [x] All 27 focused tests passed; signed-in desktop/phone checks verified side-by-side/stacked Filters and Selection, search/status, empty/error results, both Clear scopes, Go PO filtering, New/Back and unchanged saved PO/quantity 100. Date-range fields remain fully visible. Preview build OK; no live SAP writes.
+
 # Service Entry PO search and Selection
 - [x] Add PO search and matching Gate Selection/status with configured reads; preserve Service Entry items and save actions.
 - [x] All 50 focused tests passed; signed-in desktop/phone checks verified search, unique Gates, status, Clear, empty/error states, read-only/edit modes and preserved quantity 100 with no Service Entry writes or overflow. Shared GRN success/failure/receipt flows also passed with intercepted writes only; preview build OK, no live SAP writes.

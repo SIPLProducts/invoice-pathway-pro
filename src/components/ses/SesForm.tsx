@@ -1,4 +1,4 @@
-import { ArrowLeft, Pencil, Plus, Save, Search, Send, Trash2, X } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, Save, Send, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,15 +12,12 @@ import { missingRequired } from "@/lib/fieldState";
 import { AddPoItemsDialog } from "./AddPoItemsDialog";
 import { SesItemDetail } from "./SesItemDetail";
 import { amount, inr, SesItem, SesSheet, stripCls, tabCls } from "./sesTypes";
-import { useSesGateSelection } from "@/hooks/useSesGateSelection";
-import { SesGateSelection } from "./SesGateSelection";
 
 export function SesForm({ initial, onBack, onSaved, onDeleted }: {
   initial: SesSheet; onBack: () => void; onSaved: (s: SesSheet) => void; onDeleted: (id: string) => void;
 }) {
   const [s, setS] = useState(initial);
   const [editing, setEditing] = useState(initial.editingStatus === "Draft");
-  const selection = useSesGateSelection(s.poNumber, editing);
   const [sel, setSel] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
   const [missing, setMissing] = useState<Set<string>>(new Set());
@@ -88,8 +85,6 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
         {kpis.map(([l, v]) => <div key={l}><div className="text-xs opacity-80">{l}</div><div className="truncate text-sm font-semibold">{v}</div></div>)}
       </div>
 
-      <div className="grid min-w-0 items-start gap-4 md:grid-cols-12">
-      <div className="min-w-0 md:col-span-8 lg:col-span-9">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className={tabCls}>
           <TabsTrigger value="general">General Information</TabsTrigger><TabsTrigger value="items">Items ({s.items.length})</TabsTrigger>
@@ -99,12 +94,9 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
           <div className="overflow-hidden rounded-xl border bg-card shadow-card">
             <div className={stripCls}>Basic Data</div>
             <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-              {([["Name of Service Entry Sheet *", "name", "text"], ["PO Number *", "poNumber", "text"], ["Posting Date for Goods Receipt", "postingDate", "date"], ["Reference", "reference", "text"]] as const).map(([l, k, t]) => (
+              {([["Name of Service Entry Sheet *", "name", "text"], ["Reference Purchase Order *", "poNumber", "text"], ["Posting Date for Goods Receipt", "postingDate", "date"], ["Reference", "reference", "text"]] as const).map(([l, k, t]) => (
                 <div key={k} className="space-y-1"><Label className="text-xs">{l}</Label>
-                  <div className="flex min-w-0 gap-1">
-                  <Input data-ses-header={k} aria-label={k === "poNumber" ? "PO Number" : l} aria-invalid={missingRequired(s[k], k === "name" || k === "poNumber", attempted)} aria-describedby={missingRequired(s[k], k === "name" || k === "poNumber", attempted) ? `ses-error-${k}` : undefined} type={t} className={cn("h-8 min-w-0", k === "poNumber" && "font-mono", !editing && "bg-muted")} readOnly={!editing} value={s[k]} onChange={(e) => set({ [k]: e.target.value })} />
-                  {k === "poNumber" && <Button type="button" variant="outline" size="icon" className="h-8 w-8 shrink-0" disabled={!editing || selection.lookup.loading || selection.gate.loading} aria-label="Search PO" title="Search PO" onClick={() => void selection.search()}><Search className="h-4 w-4" /></Button>}
-                  </div>
+                  <Input data-ses-header={k} aria-label={l} aria-invalid={missingRequired(s[k], k === "name" || k === "poNumber", attempted)} aria-describedby={missingRequired(s[k], k === "name" || k === "poNumber", attempted) ? `ses-error-${k}` : undefined} type={t} className={cn("h-8", !editing && "bg-muted")} readOnly={!editing} value={s[k]} onChange={(e) => set({ [k]: e.target.value })} />
                   {missingRequired(s[k], k === "name" || k === "poNumber", attempted) && <p id={`ses-error-${k}`} className="text-xs text-destructive">{l.replace(" *", "")} is required.</p>}</div>))}
               {!isNew && <><div className="space-y-1"><Label className="text-xs">Created By</Label><Input className="h-8 bg-muted" readOnly value={s.createdBy} /></div>
                 <div className="space-y-1"><Label className="text-xs">Created On</Label><Input className="h-8 bg-muted" readOnly value={new Date(s.createdOn).toLocaleString("en-IN")} /></div></>}
@@ -147,11 +139,6 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
         <TabsContent value="notes"><Textarea rows={4} readOnly={!editing} placeholder="No notes available" value={notes} onChange={(e) => setNotes(e.target.value)} /></TabsContent>
         <TabsContent value="att"><div className="rounded-xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">No files found. Uploads will be enabled once SAP is connected.</div></TabsContent>
       </Tabs>
-      </div>
-      <div className="order-first min-w-0 md:order-last md:col-span-4 lg:col-span-3">
-        <SesGateSelection selection={selection} editing={editing} onClear={() => { selection.reset(); set({ poNumber: "" }); }} />
-      </div>
-      </div>
       <AddPoItemsDialog open={addOpen} onOpenChange={setAddOpen} existing={s.items.map((i) => i.poItem)}
         onAdd={(items) => set({ items: [...s.items, ...items], supplier: s.supplier || items[0]?.supplier || "" })} />
     </div>

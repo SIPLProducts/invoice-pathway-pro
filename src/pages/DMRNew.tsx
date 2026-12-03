@@ -1,4 +1,6 @@
 import { dmrEntryFields, dmrEntryItems, dmrOcrHeader, isDmrHeaderWeight } from "@/lib/dmrEntryForm";
+import { vehicleDateTimePair, updateVehicleDateTime } from "@/lib/dmrVehicleDateTime";
+import { DmrVehicleDateTimeField } from "@/components/DmrVehicleDateTimeField";
 import { useSapConnection } from "@/lib/sapConnection";
 import { buildGateCreatePayload, isGateCreate } from "@/lib/gateCreatePayload";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -426,8 +428,20 @@ export default function DMRNew() {
                   <div key={rowIndex} data-dmr-row={rowIndex + 1} className={rowIndex === 1
                     ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]"
                     : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
-                    {row.map((field) => (
-                      <div key={field.key} className="min-w-0">
+                    {row.map((field) => {
+                      const pair = vehicleDateTimePair(field, row);
+                      if (row.some((candidate) => vehicleDateTimePair(candidate, row)?.time.key === field.key)) return null;
+                      return (
+                      <div key={field.key} className={pair ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+                        {pair ? (
+                          <DmrVehicleDateTimeField pair={pair} date={header[pair.date.key]} time={header[pair.time.key]}
+                            attempted={attempted} lowConfidence={lowConfidence.includes(pair.date.key) || lowConfidence.includes(pair.time.key)}
+                            onChange={(value) => {
+                              markReviewed(pair.date.key);
+                              markReviewed(pair.time.key);
+                              setHeader((current) => updateVehicleDateTime(current, pair.date.key, pair.time.key, value) as Row);
+                            }} />
+                        ) : <>
                         {field.key === "po_number" ? (
                           <>
                             <label htmlFor="dmr-po-obd" className="mb-1 block text-xs font-medium text-muted-foreground">PO / OBD Number</label>
@@ -468,8 +482,9 @@ export default function DMRNew() {
                               }} />
                           </Field>
                         )}
+                        </>}
                       </div>
-                    ))}
+                    ); })}
                   </div>
                 ))}
                 {formFields.extras.length > 0 && <Grid>

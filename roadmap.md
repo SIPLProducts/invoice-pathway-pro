@@ -1,3 +1,7 @@
+# Combined vehicle date-and-time pickers
+- [x] Combine Vehicle Report and Vehicle Release inputs while retaining separate configured values and existing layout.
+- [x] All 22 focused tests passed; signed-in desktop/phone checks confirmed two combined pickers, seconds retained, independent editing/clearing, right-side desktop totals, no overflow or runtime errors, and preview build OK. No live SAP writes.
+
 # PO input and adjacent Enter
 - [x] Remove the dropdown and New DMR-only OBD popup wiring; Enter uses PO only beside the input.
 - [x] All 13 focused tests passed; signed-in desktop/phone checks confirmed Enter beside the input, preserved leading-zero PO numbers, click/keyboard line loading, not-found/error retention and no OBD requests or popup. Preview build OK; no live SAP writes.

@@ -24,7 +24,6 @@ import { Badge } from "@/components/ui/badge";
 import { dmrRowStatusTone } from "@/lib/dmrRowStatus";
 import { buildGrnReceipt, canPreviewGrnReceipt, type GrnReceipt } from "@/lib/grnReceipt";
 import { GrnReceiptPreview } from "@/components/GrnReceiptPreview";
-import { findGrnGate, grnDataFromGate, grnGateReadPath } from "@/lib/grnGateData";
 
 type Row = Record<string, string | boolean>;
 
@@ -76,6 +75,7 @@ const COLUMNS: { key: string; label: string; type?: "check" | "select"; options?
   { key: "currency", label: "Currency" },
 ];
 
+const today = new Date().toISOString().slice(0, 10);
 const initialHeader = () => ({
   action: "", ref: "R01 Purchase Order", poNumber: "", poItem: "", plant: "", movementType: "101",
   docDate: new Date().toISOString().slice(0, 10), postDate: new Date().toISOString().slice(0, 10), slip: "1 Individual Slip", printSlip: false, deliveryNote: "", billOfLading: "",
@@ -139,17 +139,9 @@ export default function GRNCreate() {
   const dmrs = useMemo(() => sortNewestFirst(proxy.rows as Record<string, unknown>[]), [proxy.rows]);
   const [gateId, setGateId] = useState("");
   const gateIds = poLookup.active ? poLookup.ids : uniqueGrnGateIds(dmrs, selectedApi?.rowKey || "gate_id");
-  const clearSelectedGate = (po: string) => {
-    gateRequest.current?.abort();
-    setGateLoading(false); setGateError(""); setGateId(""); setSelectedDmr(null);
-    setSelected(null); setMissingInputs([]); setMissingPostDate(false); setRows([emptyRow()]);
-    setH((previous) => ({ ...initialHeader(), action: previous.action, ref: previous.ref,
-      movementType: previous.movementType, postDate: previous.postDate, poNumber: po }));
-  };
-  const searchPo = () => {
-    if (isDisplay || busy || poLookup.loading) return;
-    clearSelectedGate(h.poNumber);
-    void poLookup.search(h.poNumber);
+  const str = (r: Record<string, unknown>, ...keys: string[]) => {
+    for (const k of keys) { const v = getPath(r, k); if (v !== undefined && v !== null && v !== "") return String(v); }
+    return "";
   };
   const resetScreen = () => {
     gateRequest.current?.abort();
@@ -167,25 +159,54 @@ export default function GRNCreate() {
   };
   const pickGate = async (id: string) => {
     if (!id) { resetScreen(); return; }
-    if (!gateIds.includes(id) || poLookup.loading) return;
-    clearSelectedGate(h.poNumber);
+    gateRequest.current?.abort();
     const controller = new AbortController();
     gateRequest.current = controller;
-    setGateLoading(true);
+    setGateLoading(false);
+    setGateError("");
+    setSelectedDmr(null);
+    setMissingInputs([]);
+    setMissingPostDate(false);
     setGateId(id);
-    try {
-      if (!selectedApi) throw new Error("Configure the DMR read API in SAP API Settings.");
-      const all = await readSapConfigured(selectedApi, grnGateReadPath(selectedApi, schema?.childKey), controller.signal);
-      if (controller.signal.aborted) return;
-      const dmr = findGrnGate(all, id, selectedApi.rowKey || "gate_id");
-      if (!dmr) throw new Error(`Gate ${id} was not found in the configured DMR read.`);
-      const data = grnDataFromGate(dmr, schema?.childKey, emptyRow);
-      setSelectedDmr(dmr);
-      setH((previous) => ({ ...previous, ...data.header }));
-      setRows(data.rows);
-    } catch (error) {
-      if (!controller.signal.aborted) { setGateId(""); setGateError(error instanceof Error ? error.message : String(error)); }
-    } finally { if (!controller.signal.aborted) setGateLoading(false); }
+    setSelected(null);
+    let d = dmrs.find((r) => str(r, selectedApi?.rowKey || "gate_id") === id);
+    if (!d) {
+      setGateLoading(true);
+      setRows([emptyRow()]);
+      try {
+        if (!selectedApi) throw new Error("Configure the DMR read API in SAP API Settings.");
+        const readUrl = new URL(selectedApi.endpoint, selectedApi.baseUrl || window.location.origin);
+        if (schema?.childKey && !readUrl.searchParams.has("$expand")) readUrl.searchParams.set("$expand", schema.childKey);
+        const all = await readSapConfigured(selectedApi, readUrl.pathname + readUrl.search, controller.signal);
+        if (controller.signal.aborted) return;
+        d = all.find((r) => str(r, selectedApi.rowKey || "gate_id") === id);
+        if (!d) throw new Error(`Gate ${id} was not found in the configured DMR read.`);
+      } catch (e) {
+        if (!controller.signal.aborted) { setGateId(""); setGateError(e instanceof Error ? e.message : String(e)); }
+        return;
+      } finally { if (!controller.signal.aborted) setGateLoading(false); }
+    }
+    if (controller.signal.aborted || !d) return;
+    setSelectedDmr(d);
+    const items = ((schema?.childKey ? getPath(d, schema.childKey) : undefined) as Record<string, unknown>[] | undefined) ?? [];
+    const vendor = str(d, "vendor");
+    const plant = str(d, "plant");
+    setH((p) => ({
+      ...p,
+      plant, vendor, supplier: vendor,
+      poNumber: str(d, "po_number", "reference_doc") || (items[0] ? str(items[0], "po_number") : ""),
+      vendorName: str(d, "vendor_name"),
+      deliveryNote: str(d, "invoice_no", "reference_doc"),
+      headerText: str(d, "remarks"),
+      docDate: str(d, "gate_date").slice(0, 10) || today,
+    }));
+    setRows(items.length ? items.map((it) => ({
+      ...emptyRow(),
+      material: str(it, "material"), matText: str(it, "material_desc"), qty: str(it, "quantity"),
+      eun: str(it, "unit"), sloc: str(it, "storage_location"), storageLocation: str(it, "storage_location"),
+      batch: str(it, "batch"), plant: str(it, "plant") || plant, purchaseOrder: str(it, "po_number"),
+      poItem: str(it, "po_item"), item: str(it, "item_no"), vendor, supplier: vendor,
+    })) : [emptyRow()]);
   };
   const onCheck = async () => {
     const issues = checkGrnSelection({ gateId, action: h.action, postApi, cancelApi, date: h.postDate, rows });
@@ -241,9 +262,10 @@ export default function GRNCreate() {
     if (isDisplay && k !== "action") return;
     if (k === "poNumber") {
       poLookup.reset();
+      gateRequest.current?.abort(); setGateLoading(false); setGateError("");
+      setSelectedDmr(null);
       if (typeof v === "string" && !v.trim()) { resetScreen(); return; }
-      clearSelectedGate(String(v));
-      return;
+      setGateId(""); setRows([emptyRow()]); setSelected(null); setMissingInputs([]);
     }
     if (k === "postDate") setMissingPostDate(false);
     setH((p) => ({ ...p, [k]: v, ...(k === "action" && typeof v === "string" ? { movementType: grnMovementForAction(v, p.movementType) } : {}) }));
@@ -284,8 +306,8 @@ export default function GRNCreate() {
               </select></div>
             <div className="space-y-1"><Label className="text-xs text-muted-foreground">PO Number</Label>
               <div className="flex gap-1">
-                <Input readOnly={isDisplay || grnPost.loading || grnCancel.loading} aria-label="PO Number" className="min-w-0 font-mono" placeholder="PO Number" value={h.poNumber} onChange={(e) => set("poNumber", e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchPo(); } }} />
-                <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" disabled={isDisplay || busy || poLookup.loading} aria-label="Search PO" title="Search PO" onClick={searchPo}><Search className="h-4 w-4" /></Button>
+                <Input readOnly={isDisplay || busy} aria-label="PO Number" className="min-w-0 font-mono" placeholder="PO Number" value={h.poNumber} onChange={(e) => set("poNumber", e.target.value)} />
+                <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" disabled={isDisplay || busy || poLookup.loading} aria-label="Search PO" title="Search PO" onClick={() => void poLookup.search(h.poNumber)}><Search className="h-4 w-4" /></Button>
               </div></div>
             <div className="space-y-1"><Label className="text-xs text-muted-foreground">Item</Label>
               <Input readOnly={isDisplay} className="font-mono" placeholder="Item" value={h.poItem} onChange={(e) => set("poItem", e.target.value)} /></div>

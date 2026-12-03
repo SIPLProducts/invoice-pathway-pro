@@ -32,4 +32,3 @@
 - Share the local success reset for GRN posting and cancellation with controlled tabs and scoped scroll/search state, then refresh the existing Gate reader; why: preserve receipt snapshots and saved settings without browser reloads or additional writes.
 - Share GateSearch between GRN and Service Entry; load all expanded Gates through cancellable configured reads, filter Service Entry by exact PO independently of GRN eligibility, and map selected header/items through pure helpers into display and new drafts only; never alter existing sheets or trigger SAP writes.
 - Show selected Service Entry Gates as unsaved list drafts with distinct Gate IDs and explicit Edit/Display modes; why: open mapped data without inventing saved SAP sheets.
-- Map selected GRN Gates in pure helpers after fresh expanded reads; why: cached headers may omit items.

@@ -1,10 +1,3 @@
-# GRN PO search and selected Gate data
-- [x] Verified saved lookup and real 67-row expanded DMR read: PO 460000025 has Gate 2003260001 with SES POSTED status; the saved lookup excludes SES POSTED and GR POSTED. No SAP writes or setting changes.
-- [x] Added Enter/Search, fresh expanded selected-Gate hydration, pure mappings and stale-data clearing while preserving workflow/posting defaults.
-- [x] Signed-in 1270px/390px live checks verified PO 4500000000 → Gate 1000260001 → header/item loading → Clear, and PO 460000025's excluded result; no normal-flow runtime errors or SAP writes. Preview build OK.
-- [x] All 70 focused search, mapping, action, request, receipt and reset tests passed, including incomplete cached-Gate refresh and aborted selections.
-- [ ] Including Gate 2003260001 in PO search awaits explicit approval to broaden posted-status selection; the question was skipped, so saved filters remain unchanged.
-
 # Service Entry selected DMR opens entry form
 - [x] Replace the standalone selected Gate details with a list draft and Edit/Display actions opening mapped header/items; preserve existing sheets and SAP write behavior.
 - [x] All 20 focused tests passed; signed-in 1270px/390px checks with intercepted reads verified PO search, selected list draft, read-only Display, editable opening, Create prefill, three items and Clear. Preview build OK; no live SAP or settings writes.

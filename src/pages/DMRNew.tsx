@@ -11,14 +11,6 @@ import { toast } from "sonner";
 import { useSapApis, GATE_AMOUNT_KEYS, type FieldDef, type SapApi } from "@/lib/sapApisStore";
 import { useSapCreate } from "@/hooks/useSapCreate";
 import { useSapPoLookup } from "@/hooks/useSapPoLookup";
-import { useSapObdLookup } from "@/hooks/useSapObdLookup";
-import { OBD_LINE_FIELDS } from "@/lib/sapApisStore";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { inr } from "@/lib/format";
 import { missingRequired } from "@/lib/fieldState";
 import { lowConfidenceKeys } from "@/lib/llmSettings";
@@ -44,13 +36,6 @@ function emptyRowFromFields(fields: FieldDef[]): Row {
 const PO_NUMBER_FIELD: FieldDef = {
   key: "po_number",
   label: "PO Number",
-  type: "string",
-  showInForm: true,
-};
-
-const OBD_FIELD: FieldDef = {
-  key: "obd_number",
-  label: "OBD",
   type: "string",
   showInForm: true,
 };
@@ -134,7 +119,6 @@ export function findMissingRequired(
 
 const PO_DEFAULTS: Row = {
   [PO_NUMBER_FIELD.key]: "",
-  [OBD_FIELD.key]: "",
 };
 
 function coerce(v: string, type: FieldDef["type"]): string | number | boolean {
@@ -182,7 +166,6 @@ export default function DMRNew() {
   const formFields = dmrEntryFields(headerFieldsRaw, GATE_AMOUNT_KEYS);
   const headerFields = formFields.headerFields;
   const itemFields = itemFieldsRaw.filter((field) => !isDmrHeaderWeight(field.key));
-  const [lookupMode, setLookupMode] = useState<"PO" | "OBD">("PO");
 
   const [header, setHeader] = useState<Row>(() => ({
     ...emptyRowFromFields(headerFields),
@@ -287,7 +270,6 @@ export default function DMRNew() {
       ocr.confidenceThreshold ?? 0.7,
       ocr.highlightLowConfidence ?? true,
     ));
-    setLookupMode("PO");
     setOcrApplied(true);
     // Drop OCR data from history so refresh/back never re-fills a later blank form.
     navigate(location.pathname, { replace: true, state: null });
@@ -296,11 +278,10 @@ export default function DMRNew() {
 
   const { submit, loading, proxyConfigured } = useSapCreate(api ?? null);
   const poLookup = useSapPoLookup();
-  const obdLookup = useSapObdLookup();
 
   // Fill Line Items (and Vendor/Plant in header) from the PO lines SAP returns.
   useEffect(() => {
-    if (!poLookup.lines.length || lookupMode !== "PO") return;
+    if (!poLookup.lines.length) return;
     const lines = poLookup.lines.map((l) => mapPoLine(l as Row, itemFields));
     setItems(lines.map((r) => ({ ...emptyRowFromFields(itemFields), ...r })));
     const first = poLookup.lines[0] as Row;
@@ -317,14 +298,7 @@ export default function DMRNew() {
     toast.success(`${lines.length} line item(s) filled from PO`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poLookup.lines]);
-  const [obdOpen, setObdOpen] = useState(false);
   const [attempted, setAttempted] = useState(false);
-
-  const runObdLookup = async () => {
-    setObdOpen(true);
-    await obdLookup.lookup(String(header[OBD_FIELD.key] ?? ""));
-  };
-
 
   const onSubmit = async () => {
     if (!api) return;
@@ -450,48 +424,40 @@ export default function DMRNew() {
                 <div className="min-w-0 space-y-4">
                 {formFields.rows.map((row, rowIndex) => (
                   <div key={rowIndex} data-dmr-row={rowIndex + 1} className={rowIndex === 1
-                    ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]"
+                    ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]"
                     : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
                     {row.map((field) => (
                       <div key={field.key} className="min-w-0">
                         {field.key === "po_number" ? (
                           <>
                             <label htmlFor="dmr-po-obd" className="mb-1 block text-xs font-medium text-muted-foreground">PO / OBD Number</label>
-                            <div className="flex min-w-0 flex-wrap items-center gap-1.5 lg:grid lg:grid-cols-[56px_minmax(0,1fr)]">
-                              <select aria-label="PO or OBD" className="h-9 w-14 shrink-0 border-b bg-background text-xs text-foreground outline-none lg:order-2"
-                                value={lookupMode} onChange={(event) => {
-                                  poLookup.reset();
-                                  obdLookup.reset();
-                                  setLookupMode(event.target.value === "OBD" ? "OBD" : "PO");
-                                }}>
-                                <option value="PO">PO</option><option value="OBD">OBD</option>
-                              </select>
-                              <input id="dmr-po-obd" aria-label={lookupMode === "PO" ? "PO Number" : "OBD Number"}
-                                type="text" className={`h-9 min-w-16 flex-1 border-b bg-background px-2 text-sm text-foreground outline-none lg:order-1 lg:col-span-2 lg:w-full ${lookupMode === "PO" && lowConfidence.includes("po_number") ? "border-warning bg-warning/10" : ""}`}
-                                data-low-confidence={lookupMode === "PO" && lowConfidence.includes("po_number") || undefined}
-                                value={String(header[lookupMode === "PO" ? PO_NUMBER_FIELD.key : OBD_FIELD.key] ?? "")}
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <input id="dmr-po-obd" aria-label="PO Number"
+                                type="text" className={`h-9 min-w-16 flex-1 border-b bg-background px-2 text-sm text-foreground outline-none ${lowConfidence.includes("po_number") ? "border-warning bg-warning/10" : ""}`}
+                                data-low-confidence={lowConfidence.includes("po_number") || undefined}
+                                value={String(header[PO_NUMBER_FIELD.key] ?? "")}
                                 onChange={(event) => {
-                                  if (lookupMode === "PO") poLookup.reset(); else obdLookup.reset();
-                                  markReviewed(lookupMode === "PO" ? PO_NUMBER_FIELD.key : OBD_FIELD.key);
-                                  setHeader((current) => ({ ...current, [lookupMode === "PO" ? PO_NUMBER_FIELD.key : OBD_FIELD.key]: event.target.value }));
+                                  poLookup.reset();
+                                  markReviewed(PO_NUMBER_FIELD.key);
+                                  setHeader((current) => ({ ...current, [PO_NUMBER_FIELD.key]: event.target.value }));
                                 }}
                                 onKeyDown={(event) => {
                                   if (event.key !== "Enter") return;
                                   event.preventDefault();
-                                  if (lookupMode === "PO" && !poLookup.loading) void poLookup.lookup(String(header.po_number ?? ""));
-                                  else if (lookupMode === "OBD" && !obdLookup.loading) void runObdLookup();
+                                  if (!poLookup.loading) void poLookup.lookup(String(header.po_number ?? ""));
+
                                 }} />
-                              <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 px-2 lg:order-3"
-                                disabled={lookupMode === "PO" ? poLookup.loading : obdLookup.loading}
-                                onClick={() => lookupMode === "PO" ? void poLookup.lookup(String(header.po_number ?? "")) : void runObdLookup()}>
-                                {(lookupMode === "PO" ? poLookup.loading : obdLookup.loading)
+                              <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 px-2"
+                                disabled={poLookup.loading}
+                                onClick={() => void poLookup.lookup(String(header.po_number ?? ""))}>
+                                {poLookup.loading
                                   ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Enter"}
                               </Button>
                             </div>
-                            {lookupMode === "PO" && lowConfidence.includes("po_number") && <p className="mt-1 text-[11px] font-medium text-warning">Low OCR confidence — review this value.</p>}
-                            {lookupMode === "PO" && poLookup.loading && <p role="status" className="mt-1 text-xs text-muted-foreground">Fetching PO details…</p>}
-                            {lookupMode === "PO" && !poLookup.loading && poLookup.notFound && <p role="alert" className="mt-1 text-xs text-destructive">PO Number not found</p>}
-                            {lookupMode === "PO" && !poLookup.loading && poLookup.error && <p role="alert" className="mt-1 text-xs text-destructive">{poLookup.error}</p>}
+                            {lowConfidence.includes("po_number") && <p className="mt-1 text-[11px] font-medium text-warning">Low OCR confidence — review this value.</p>}
+                            {poLookup.loading && <p role="status" className="mt-1 text-xs text-muted-foreground">Fetching PO details…</p>}
+                            {!poLookup.loading && poLookup.notFound && <p role="alert" className="mt-1 text-xs text-destructive">PO Number not found</p>}
+                            {!poLookup.loading && poLookup.error && <p role="alert" className="mt-1 text-xs text-destructive">{poLookup.error}</p>}
                           </>
                         ) : (
                           <Field label={`${field.label}${field.required ? " *" : ""}`}>
@@ -545,59 +511,6 @@ export default function DMRNew() {
                 )}
               </div>
             </Section>
-
-            <Dialog open={obdOpen} onOpenChange={setObdOpen}>
-              <DialogContent className="max-w-4xl">
-                <DialogHeader>
-                  <DialogTitle>OBD Details</DialogTitle>
-                </DialogHeader>
-                {obdLookup.loading && (
-                  <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" /> Fetching OBD details…
-                  </div>
-                )}
-                {!obdLookup.loading && obdLookup.notFound && (
-                  <div className="py-6 text-sm font-medium text-destructive">OBD not found</div>
-                )}
-                {!obdLookup.loading && obdLookup.error && (
-                  <div className="py-6 text-sm font-medium text-destructive">{obdLookup.error}</div>
-                )}
-                {!obdLookup.loading && obdLookup.lines.length > 0 && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b text-left text-xs uppercase tracking-wider text-muted-foreground">
-                          {OBD_LINE_FIELDS.map((f) => (
-                            <th
-                              key={f.key}
-                              className={`whitespace-nowrap py-2 pr-3 font-medium ${f.align === "right" ? "text-right" : ""}`}
-                            >
-                              {f.label || f.key}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {obdLookup.lines.map((row, idx) => (
-                          <tr key={idx} className="border-b last:border-0">
-                            {OBD_LINE_FIELDS.map((f) => (
-                              <td
-                                key={f.key}
-                                className={`whitespace-nowrap py-1.5 pr-3 ${f.align === "right" ? "text-right font-mono" : ""}`}
-                              >
-                                {row[f.key] === null || row[f.key] === undefined
-                                  ? "—"
-                                  : String(row[f.key])}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </DialogContent>
-            </Dialog>
 
             {itemFields.length > 0 && (
               <Section title="Line Items (_Item)">

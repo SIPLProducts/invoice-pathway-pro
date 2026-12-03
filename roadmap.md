@@ -1,3 +1,7 @@
+# PO input and adjacent Enter
+- [x] Remove the dropdown and New DMR-only OBD popup wiring; Enter uses PO only beside the input.
+- [x] All 13 focused tests passed; signed-in desktop/phone checks confirmed Enter beside the input, preserved leading-zero PO numbers, click/keyboard line loading, not-found/error retention and no OBD requests or popup. Preview build OK; no live SAP writes.
+
 # New DMR four-column rows and right-side totals
 - [x] Move Vehicle Release Date and Time to the next row and restore vertically stacked invoice/tax totals on the right.
 - [x] All 10 existing form/payload tests passed; signed-in desktop/phone checks confirmed row order, right-side desktop totals, stacked phone totals, and retained release date/time, weights and PO identifiers with no page overflow or runtime errors. No live SAP writes.

@@ -446,19 +446,19 @@ export default function DMRNew() {
         <div className="space-y-5">
           <div className="space-y-5">
             <Section title={`${api.name} — Header`}>
-              <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_200px] xl:grid-cols-[minmax(0,1fr)_300px]">
+                <div className="min-w-0 space-y-4">
                 {formFields.rows.map((row, rowIndex) => (
-                  <div key={rowIndex} data-dmr-row={rowIndex + 1} className={rowIndex === 4
-                    ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6"
-                    : rowIndex === 1 ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(250px,1.4fr)_repeat(3,minmax(0,1fr))]"
+                  <div key={rowIndex} data-dmr-row={rowIndex + 1} className={rowIndex === 1
+                    ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]"
                     : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
                     {row.map((field) => (
                       <div key={field.key} className="min-w-0">
                         {field.key === "po_number" ? (
                           <>
                             <label htmlFor="dmr-po-obd" className="mb-1 block text-xs font-medium text-muted-foreground">PO / OBD Number</label>
-                            <div className="flex min-w-0 items-center gap-1.5">
-                              <select aria-label="PO or OBD" className="h-9 w-14 shrink-0 border-b bg-background text-xs text-foreground outline-none"
+                            <div className="flex min-w-0 flex-wrap items-center gap-1.5 lg:grid lg:grid-cols-[56px_minmax(0,1fr)]">
+                              <select aria-label="PO or OBD" className="h-9 w-14 shrink-0 border-b bg-background text-xs text-foreground outline-none lg:order-2"
                                 value={lookupMode} onChange={(event) => {
                                   poLookup.reset();
                                   obdLookup.reset();
@@ -467,7 +467,7 @@ export default function DMRNew() {
                                 <option value="PO">PO</option><option value="OBD">OBD</option>
                               </select>
                               <input id="dmr-po-obd" aria-label={lookupMode === "PO" ? "PO Number" : "OBD Number"}
-                                type="text" className={`h-9 min-w-0 w-full border-b bg-background px-2 text-sm text-foreground outline-none ${lookupMode === "PO" && lowConfidence.includes("po_number") ? "border-warning bg-warning/10" : ""}`}
+                                type="text" className={`h-9 min-w-16 flex-1 border-b bg-background px-2 text-sm text-foreground outline-none lg:order-1 lg:col-span-2 lg:w-full ${lookupMode === "PO" && lowConfidence.includes("po_number") ? "border-warning bg-warning/10" : ""}`}
                                 data-low-confidence={lookupMode === "PO" && lowConfidence.includes("po_number") || undefined}
                                 value={String(header[lookupMode === "PO" ? PO_NUMBER_FIELD.key : OBD_FIELD.key] ?? "")}
                                 onChange={(event) => {
@@ -481,7 +481,7 @@ export default function DMRNew() {
                                   if (lookupMode === "PO" && !poLookup.loading) void poLookup.lookup(String(header.po_number ?? ""));
                                   else if (lookupMode === "OBD" && !obdLookup.loading) void runObdLookup();
                                 }} />
-                              <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 px-2"
+                              <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 px-2 lg:order-3"
                                 disabled={lookupMode === "PO" ? poLookup.loading : obdLookup.loading}
                                 onClick={() => lookupMode === "PO" ? void poLookup.lookup(String(header.po_number ?? "")) : void runObdLookup()}>
                                 {(lookupMode === "PO" ? poLookup.loading : obdLookup.loading)
@@ -517,8 +517,9 @@ export default function DMRNew() {
                     </Field>
                   ))}
                 </Grid>}
+                </div>
                 {amountFields.length > 0 && (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div data-dmr-totals className="min-w-0 space-y-3">
                     <AmountBox label="Total Invoice Value" value={inr(totalInvoiceValue)} readOnly />
                     {amountFields.map((f) => (
                       <AmountBox
@@ -695,7 +696,7 @@ function FieldInput({
   attempted?: boolean;
   lowConfidence?: boolean;
 }) {
-  const base = `${compact ? "h-8" : "h-9"} w-full rounded-md border-b bg-background px-2.5 text-sm outline-none`;
+  const base = `${compact ? "h-8" : "h-9"} min-w-0 w-full rounded-md border-b bg-background px-2.5 text-sm outline-none`;
   const v = value ?? (field.type === "number" ? 0 : field.type === "boolean" ? false : "");
   const quantity = isQuantityField(field.key);
   const quantityInvalid = quantity && attempted && String(v).trim() !== "" && !isValidQuantity(v);

@@ -1,3 +1,7 @@
+# New DMR four-column rows and right-side totals
+- [x] Move Vehicle Release Date and Time to the next row and restore vertically stacked invoice/tax totals on the right.
+- [x] All 10 existing form/payload tests passed; signed-in desktop/phone checks confirmed row order, right-side desktop totals, stacked phone totals, and retained release date/time, weights and PO identifiers with no page overflow or runtime errors. No live SAP writes.
+
 # New DMR Entry arrangement and invoice PO lookup
 - [x] Arrange the eight requested rows, remove the separate PO card, and keep whole-DMR weights out of duplicate item inputs.
 - [x] Transfer scanned PO identifiers into the row-2 lookup, preserve PO/OBD actions, and retain configured SAP write mappings.

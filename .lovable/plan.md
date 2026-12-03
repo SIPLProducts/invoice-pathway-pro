@@ -12,7 +12,8 @@ The PO row currently gives the first field double width, and the LR/vehicle row 
   - Vehicle Report Date & Time under Mode of Transport.
   - Vehicle Release Date & Time under Transporter Name.
 - Align the input tops and bottoms even when long vehicle labels wrap. Keep the left calendar icon, dd-mm-yyyy date and minute-only time together on one line.
-- Preserve the totals on the right, existing field values, PO-only Enter lookup, calendar behavior and all SAP requests.
+- Preserve the current left/right split: the GST/totals area is 200px wide at desktop widths from 1024px to 1279px, and 300px from 1280px upward; the left form gets the remaining space after a 20px gap. Keep totals stacked below the form on smaller screens.
+- Preserve existing field values, PO-only Enter lookup, calendar behavior and all SAP requests.
 - Retain two columns on intermediate widths and stacked fields on phones, with no overlapping labels or controls.
 
 ## Technical scope

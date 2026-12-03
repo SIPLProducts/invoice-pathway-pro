@@ -92,6 +92,23 @@ describe("configured GRN JSON by actual line count", () => {
   });
   it("preserves additional properties and their types", () => {
     const body = { StorageLocations: "1:ST00", PostingDate: "2026-12-01", Flag: false, Count: 0, Nested: { value: null } };
-    expect(resolveGrnRequest({ ...automatic, requestSinglePayloadJson: JSON.stringify(body) }, "", [{ item: "10" }])).toEqual({ ...body, Serials: "1:' ' " });
+    expect(resolveGrnRequest({ ...automatic, requestSinglePayloadJson: JSON.stringify(body) }, "", [{ item: "10" }])).toEqual(body);
+  });
+  it("sends only the single-line screenshot properties even when a serial was entered", () => {
+    const body = { PostingDate: "2026-12-30", StorageLocations: "10:ST00" };
+    expect(resolveGrnRequest({ ...automatic, requestSinglePayloadJson: JSON.stringify(body) }, "2026-12-03", [{ item: "10", serial: "ENTERED" }])).toEqual(body);
+  });
+  it("expands the multiple-line screenshot to all four items without adding Serials", () => {
+    const body = { PostingDate: "2026-12-01", StorageLocations: "10:ST00,20:ST00,30:ST00" };
+    const saved = { ...automatic, requestMultiplePayloadJson: JSON.stringify(body) };
+    const refreshed = JSON.parse(JSON.stringify(refreshGrnPostConfig(saved, api))) as SapApi;
+    expect(refreshed.requestMultiplePayloadJson).toBe(saved.requestMultiplePayloadJson);
+    expect(resolveGrnRequest(refreshed, "2026-12-03", [{ item: "10" }, { item: "20", serial: "ENTERED" }, { item: "30" }, { item: "40" }])).toEqual({
+      PostingDate: "2026-12-01", StorageLocations: "10:ST00,20:ST00,30:ST00,40:ST00",
+    });
+  });
+  it("keeps serial mapping enabled when the selected template explicitly includes an empty Serials field", () => {
+    const body = { PostingDate: "2026-12-30", StorageLocations: "10:ST00", Serials: "" };
+    expect(resolveGrnRequest({ ...automatic, requestSinglePayloadJson: JSON.stringify(body) }, "", [{ item: "10" }])).toEqual({ ...body, Serials: "10:' ' " });
   });
 });

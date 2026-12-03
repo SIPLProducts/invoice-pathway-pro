@@ -44,7 +44,7 @@ export function validateGrnRequestConfig(api: SapApi): void {
 type GrnRows = Parameters<typeof buildGrnPostPayload>[1];
 const textValue = (value: unknown) => value == null ? "" : String(value).trim();
 
-/** Automatic templates set numbering/default locations, never fixed item counts or serials. */
+/** Automatic templates set numbering/default locations and opt into serial mapping by including Serials. */
 export function buildAutomaticGrnRequest(template: Record<string, unknown>, rows: GrnRows): Record<string, unknown> {
   const items = rows.filter((row) => textValue(row.item));
   const locations = textValue(template.StorageLocations).split(",").filter(Boolean).map((entry) => {
@@ -63,7 +63,9 @@ export function buildAutomaticGrnRequest(template: Record<string, unknown>, rows
     return { ...row, item, sloc };
   });
   const body = buildGrnPostPayload(textValue(template.PostingDate), mapped);
-  return { ...template, StorageLocations: body.StorageLocations, Serials: body.Serials };
+  return { ...template, StorageLocations: body.StorageLocations,
+    ...(Object.prototype.hasOwnProperty.call(template, "Serials") ? { Serials: body.Serials } : {}),
+  };
 }
 
 /** Explicit JSON remains exact; automatic posting maps every real row. */

@@ -1,3 +1,8 @@
+# Respect saved GRN request fields
+- [x] Omit Serials when absent from the selected template; retain all-item location mapping and opt-in entered/blank serial behavior with screenshot-specific tests.
+- [x] Confirmed actual saved Cloud templates match both screenshots; signed-in save/reload and one-/four-item intercepted posting checks passed, preserving edits on rejection. All 64 focused tests passed; preview build OK; no live SAP or Cloud writes in browser verification.
+- [x] Investigated rejection read-only: local middleware health responds but supplies no version; SAP metadata response is not XML, so the action contract and exact SAP rejection cause remain unverified. No middleware or deployment changes made.
+
 # Service Entry all Gates and selected data
 - [x] Load all configured Gates including posted ones, filter by exact PO, display selected header/items and prefill new sheets without changing existing sheets.
 - [x] All 23 focused tests passed; signed-in desktop/phone checks using intercepted SAP reads verified all Gates, keyboard PO filtering, selected fields/items, new-sheet prefilling and Clear. Preview build OK; no live SAP writes.

@@ -35,7 +35,7 @@ describe("Service Entry all Gates and selected data", () => {
     expect(result.current.gate.row).toBeNull();
     expect(read).toHaveBeenCalledTimes(1);
   });
-  it("searches by keyboard and fills selected fields and new items, preserving existing sheets", async () => {
+  it("searches by keyboard and fills selected fields and new items without seeding sample sheet 172", async () => {
     render(<SESCreate />);
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Gate ID" })).not.toBeDisabled());
     fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "00410000750" } });
@@ -51,10 +51,7 @@ describe("Service Entry all Gates and selected data", () => {
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Items (1)" }), { button: 0, ctrlKey: false });
     expect(screen.getByLabelText("Quantity for line 1")).toHaveValue(999);
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    fireEvent.click(screen.getByRole("cell", { name: /^172$/ }));
-    expect(screen.getByRole("textbox", { name: "Reference Purchase Order *" })).toHaveValue("470000181");
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Items (1)" }), { button: 0, ctrlKey: false });
-    expect(screen.getByLabelText("Quantity for line 1")).toHaveValue(100);
+    expect(screen.queryByRole("cell", { name: /^172$/ })).not.toBeInTheDocument();
     expect(read.mock.calls.every(([api]) => api.method === "GET")).toBe(true);
   });
   it("Clear restores all Gates and clears selected header data", async () => {

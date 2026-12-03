@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { emptyFilters, SesFilters, SesFilterValues } from "@/components/ses/SesFilters";
 import { SesForm } from "@/components/ses/SesForm";
 import { SesList } from "@/components/ses/SesList";
-import { sampleSheets, SesSheet } from "@/components/ses/sesTypes";
+import { SesSheet } from "@/components/ses/sesTypes";
 import { useSesGateSelection } from "@/hooks/useSesGateSelection";
 import { SesGateSelection } from "@/components/ses/SesGateSelection";
 
@@ -13,7 +13,7 @@ const blank = (): SesSheet => ({ id: "", name: "", supplier: "", poNumber: "", p
   approvalStatus: "Workflow not yet started (10)", createdBy: "", createdOn: "", origin: "Manual", editingStatus: "Draft", items: [] });
 
 export default function SESCreate() {
-  const [sheets, setSheets] = useState<SesSheet[]>(sampleSheets);
+  const [sheets, setSheets] = useState<SesSheet[]>([]);
   const [draft, setDraft] = useState<SesFilterValues>(emptyFilters);
   const [applied, setApplied] = useState<SesFilterValues>(emptyFilters);
   const [open, setOpen] = useState<SesSheet | null>(null);

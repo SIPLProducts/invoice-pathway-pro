@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dmrEntryFields } from "./dmrEntryForm";
-import { updateVehicleDateTime, vehicleDateTimePair, vehicleDateTimeValue } from "./dmrVehicleDateTime";
+import { updateVehicleDateTime, vehicleDateTimePair, vehicleDateTimeValue, vehicleDateTimeMinuteValue, vehicleTimeLabel } from "./dmrVehicleDateTime";
 
 describe.each(["report", "release"])("vehicle %s date and time", (kind) => {
   const dateKey = `vehicle_${kind}_date`;
@@ -27,6 +27,18 @@ describe.each(["report", "release"])("vehicle %s date and time", (kind) => {
 });
 
 describe("local date/time presentation", () => {
+  it("projects existing seconds to minutes without changing stored values", () => {
+    const source = { date: "2026-12-03", time: "11:48:27" };
+    expect(vehicleDateTimeMinuteValue(source.date, source.time)).toBe("2026-12-03T11:48");
+    expect(vehicleTimeLabel(source.time)).toBe("11:48");
+    expect(vehicleTimeLabel("12:49:31.123")).toBe("12:49");
+    expect(source.time).toBe("11:48:27");
+  });
+  it("splits a minute selection without adding seconds or changing the other vehicle pair", () => {
+    expect(updateVehicleDateTime({ VehicleReleaseTime: "12:49:31" }, "VehicleReportDate", "VehicleReportTime", "2026-12-03T11:48"))
+      .toEqual({ VehicleReleaseTime: "12:49:31", VehicleReportDate: "2026-12-03", VehicleReportTime: "11:48" });
+    expect(vehicleDateTimeMinuteValue("2026-12-03", "")).toBe("");
+  });
   it("preserves seconds without timezone conversion", () => {
     expect(vehicleDateTimeValue("2026-12-03", "11:48:27")).toBe("2026-12-03T11:48:27");
     expect(vehicleDateTimeValue("2026-12-03", "11:48")).toBe("2026-12-03T11:48");

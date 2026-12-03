@@ -1,3 +1,7 @@
+# Adjacent vehicle pickers with minute-only times
+- [x] Put LR Number, LR Date, Vehicle Report and Vehicle Release together; use compact controls with left-side icons and minute-only display/selection while retaining unedited source seconds.
+- [x] All 22 focused tests passed; signed-in checks at 1092px, 1600px and 390px confirmed aligned adjacent controls, left-side icons, minute-only popups, independent clearing, right-side desktop totals and no overflow/runtime errors. Preview build OK; no live SAP writes.
+
 # Vehicle pickers in column 4
 - [x] Align both vehicle pickers in column 4 on separate desktop rows with compact readable selections.
 - [x] All 22 focused tests passed; signed-in checks at 1092px, 1600px and phone widths confirmed fourth-column alignment on separate rows, readable compact values, independent editing/clearing, retained seconds, bounded popups and no overflow/runtime errors. Preview build OK; no live SAP writes.

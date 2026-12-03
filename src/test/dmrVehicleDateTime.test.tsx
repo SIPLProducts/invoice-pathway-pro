@@ -27,10 +27,18 @@ function selectDateTime(label: string, value: string) {
 describe("Create DMR combined vehicle values", () => {
   it("saves separate configured report/release properties from the two combined selections", () => {
     render(<MemoryRouter><DMRNew /></MemoryRouter>);
-    selectDateTime("Vehicle Report Date & Time", "2026-12-03T11:48:27");
-    selectDateTime("Vehicle Release Date & Time", "2026-12-03T12:49:31");
+    selectDateTime("Vehicle Report Date & Time", "2026-12-03T11:48");
+    selectDateTime("Vehicle Release Date & Time", "2026-12-03T12:49");
     fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
-    expect(submit.mock.calls[0]?.[0]).toEqual({ VehicleReportDate: "2026-12-03", VehicleReportTime: "11:48:27", VehicleReleaseDate: "2026-12-03", VehicleReleaseTime: "12:49:31" });
+    expect(submit.mock.calls[0]?.[0]).toEqual({ VehicleReportDate: "2026-12-03", VehicleReportTime: "11:48", VehicleReleaseDate: "2026-12-03", VehicleReleaseTime: "12:49" });
+  });
+  it("opening an existing OCR selection preserves its seconds when saved unchanged", () => {
+    const header = { VehicleReportDate: "2026-12-03", VehicleReportTime: "11:48:27" };
+    render(<MemoryRouter initialEntries={[{ pathname: "/dmr/new", state: { ocr: { header, items: [] } } }]}><DMRNew /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Choose Vehicle Report Date & Time" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
+    expect(submit.mock.calls[0]?.[0]).toEqual({ ...header, VehicleReleaseDate: "", VehicleReleaseTime: "" });
   });
   it("clearing report values retains existing required validation and blocks submission", () => {
     render(<MemoryRouter><DMRNew /></MemoryRouter>);

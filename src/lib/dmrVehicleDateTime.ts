@@ -20,6 +20,16 @@ export function vehicleDateTimeValue(date: unknown, time: unknown): string {
   return `${d}T${t}`;
 }
 
+/** Minute-only picker projection; existing seconds remain in the source values until edited. */
+export function vehicleDateTimeMinuteValue(date: unknown, time: unknown): string {
+  return vehicleDateTimeValue(date, time).slice(0, 16);
+}
+
+export function vehicleTimeLabel(time: unknown): string {
+  const value = String(time ?? "").trim();
+  return /^\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value) ? value.slice(0, 5) : value;
+}
+
 export function updateVehicleDateTime(values: Values, dateKey: string, timeKey: string, combined: string): Values {
   if (!combined) return { ...values, [dateKey]: "", [timeKey]: "" };
   const [date, time] = combined.split("T");

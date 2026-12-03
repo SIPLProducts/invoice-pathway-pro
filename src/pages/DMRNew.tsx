@@ -427,12 +427,12 @@ export default function DMRNew() {
                 {formFields.rows.map((row, rowIndex) => (
                   <div key={rowIndex} data-dmr-row={rowIndex + 1} className={rowIndex === 1
                     ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]"
-                    : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
+                    : `grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 ${rowIndex === 4 ? "sm:[&_label]:min-h-8" : ""}`}>
                     {row.map((field) => {
                       const pair = vehicleDateTimePair(field, row);
                       if (row.some((candidate) => vehicleDateTimePair(candidate, row)?.time.key === field.key)) return null;
                       return (
-                      <div key={field.key} className={pair ? "min-w-0 sm:col-span-2 lg:col-span-1 lg:col-start-4" : "min-w-0"}>
+                      <div key={field.key} className="min-w-0">
                         {pair ? (
                           <DmrVehicleDateTimeField pair={pair} date={header[pair.date.key]} time={header[pair.time.key]}
                             attempted={attempted} lowConfidence={lowConfidence.includes(pair.date.key) || lowConfidence.includes(pair.time.key)}

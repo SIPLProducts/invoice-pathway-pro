@@ -1,48 +1,60 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGateApis } from "./useGateApis";
-import { useGrnPoSearch } from "./useGrnPoSearch";
-import { GRN_PO_GATE_API } from "@/lib/grnPoSearch";
 import { readSapConfigured } from "@/lib/sapConfiguredRead";
-import { getPath } from "@/lib/getPath";
+import { buildSchemaFromApi } from "@/lib/sapApiSchemas";
+import { uniqueGrnGateIds } from "@/lib/grnPoSearch";
+import { sesGateItems, sesGatePo, sesGateText } from "@/lib/sesGateData";
 
-/** Read-only PO/Gate context; never changes Service Entry items or write data. */
+/** Service Entry reads all Gates independently of GRN write eligibility. */
 export function useSesGateSelection(poNumber: string, editing: boolean) {
-  const { apis, selectedApi } = useGateApis();
-  const lookup = useGrnPoSearch(apis.find((api) => api.name === GRN_PO_GATE_API));
+  const { selectedApi } = useGateApis();
+  const schema = useMemo(() => selectedApi ? buildSchemaFromApi(selectedApi) : null, [selectedApi]);
   const request = useRef<AbortController | null>(null);
+  const [rows, setRows] = useState<Record<string, unknown>[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [searchedPo, setSearchedPo] = useState("");
   const [gate, setGate] = useState({ id: "", loading: false, error: "", row: null as Record<string, unknown> | null });
-  const clearGate = () => {
-    request.current?.abort();
-    setGate({ id: "", loading: false, error: "", row: null });
-  };
-  const reset = () => { lookup.reset(); clearGate(); };
+  const clearGate = () => setGate({ id: "", loading: false, error: "", row: null });
+  const reset = () => { setSearchedPo(""); clearGate(); };
   useEffect(() => {
-    reset();
-    return () => request.current?.abort();
-    // The changing PO/read-only state invalidates both independent reads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poNumber, editing, selectedApi?.endpoint]);
-  const search = async () => {
-    if (!editing) return;
-    clearGate();
-    await lookup.search(poNumber);
-  };
-  const pick = async (id: string) => {
-    if (!editing || !lookup.ids.includes(id)) return;
-    request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
-    setGate({ id, loading: true, error: "", row: null });
-    try {
-      if (!selectedApi) throw new Error("Configure the DMR read API in SAP API Settings.");
-      const rows = await readSapConfigured(selectedApi, selectedApi.endpoint, controller.signal);
-      if (controller.signal.aborted) return;
-      const row = rows.find((row) => String(getPath(row, selectedApi.rowKey || "gate_id") ?? "").trim() === id);
-      if (!row) throw new Error(`Gate ${id} was not found in the configured DMR read.`);
-      setGate({ id, loading: false, error: "", row });
-    } catch (error) {
-      if (!controller.signal.aborted) setGate({ id, loading: false, error: error instanceof Error ? error.message : String(error), row: null });
-    }
+    setRows([]); setError(""); setLoading(true); reset();
+    void (async () => {
+      try {
+        if (!selectedApi) throw new Error("Configure the DMR read API in SAP API Settings.");
+        const url = new URL(selectedApi.endpoint, selectedApi.baseUrl || window.location.origin);
+        if (schema?.childKey && !url.searchParams.has("$expand")) url.searchParams.set("$expand", schema.childKey);
+        const result = await readSapConfigured(selectedApi, url.pathname + url.search, controller.signal);
+        if (!controller.signal.aborted) setRows(result);
+      } catch (e) {
+        if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+      } finally { if (!controller.signal.aborted) setLoading(false); }
+    })();
+    return () => controller.abort();
+    // The configured read alone owns the full, expanded Gate collection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedApi, schema]);
+  useEffect(() => {
+    setSearchedPo("");
+    // Filling the selected Gate's own PO must not clear that selection.
+    if (!gate.row || sesGatePo(gate.row, schema?.childKey) !== poNumber) clearGate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poNumber]);
+  const visible = searchedPo ? rows.filter((row) => sesGatePo(row, schema?.childKey) === searchedPo ||
+    sesGateItems(row, schema?.childKey).some((item) => sesGateText(item, "po_number") === searchedPo)) : rows;
+  const ids = uniqueGrnGateIds(visible, selectedApi?.rowKey || "gate_id");
+  const search = async () => {
+    if (!editing || loading) return;
+    clearGate();
+    if (!poNumber.trim()) { setError("Enter a PO Number first."); return; }
+    setError(""); setSearchedPo(poNumber.trim());
   };
-  return { lookup, gate, search, pick, reset };
+  const pick = async (id: string) => {
+    if (!editing || !ids.includes(id)) return;
+    const row = visible.find((row) => sesGateText(row, selectedApi?.rowKey || "gate_id") === id);
+    if (row) setGate({ id, loading: false, error: "", row });
+  };
+  return { lookup: { ids, active: !!searchedPo, loading, error }, gate, search, pick, reset, childKey: schema?.childKey };
 }

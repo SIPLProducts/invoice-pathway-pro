@@ -1,3 +1,7 @@
+# Service Entry all Gates and selected data
+- [x] Load all configured Gates including posted ones, filter by exact PO, display selected header/items and prefill new sheets without changing existing sheets.
+- [x] All 23 focused tests passed; signed-in desktop/phone checks using intercepted SAP reads verified all Gates, keyboard PO filtering, selected fields/items, new-sheet prefilling and Clear. Preview build OK; no live SAP writes.
+
 # Service Entry main-screen PO search placement
 - [x] Move PO Search into main Filters, place Selection beside Filters and restore the full-width New/Edit form.
 - [x] All 27 focused tests passed; signed-in desktop/phone checks verified side-by-side/stacked Filters and Selection, search/status, empty/error results, both Clear scopes, Go PO filtering, New/Back and unchanged saved PO/quantity 100. Date-range fields remain fully visible. Preview build OK; no live SAP writes.

@@ -26,7 +26,7 @@ export function SesFilters({ value, onChange, onGo, onClear, onSearchPo, poLoadi
       <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="min-w-0 space-y-1"><Label htmlFor="ses-filter-po" className="text-xs">PO Number</Label>
           <div className="flex min-w-0 gap-1">
-            <Input id="ses-filter-po" aria-label="PO Number" className="h-8 min-w-0 font-mono" value={value.poNumber} onChange={set("poNumber")} />
+            <Input id="ses-filter-po" aria-label="PO Number" className="h-8 min-w-0 font-mono" value={value.poNumber} onChange={set("poNumber")} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onSearchPo(); } }} />
             <Button type="button" variant="outline" size="icon" className="h-8 w-8 shrink-0" disabled={poLoading} aria-label="Search PO" title="Search PO" onClick={onSearchPo}><Search className="h-4 w-4" /></Button>
           </div></div>
         <div className="space-y-1"><Label className="text-xs">Editing Status</Label>

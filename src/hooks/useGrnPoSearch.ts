@@ -19,7 +19,10 @@ export function useGrnPoSearch(api: SapApi | undefined) {
     try {
       if (!api) throw new Error(`Configure ${GRN_PO_GATE_API} in SAP API Settings.`);
       const rows = await readSapConfigured(api, grnPoSearchPath(api, po), controller.signal);
-      if (!controller.signal.aborted) setState({ active: true, loading: false, ids: uniqueGrnGateIds(rows, api.rowKey || "GateId"), error: "" });
+      if (controller.signal.aborted) return;
+      const ids = uniqueGrnGateIds(rows, api.rowKey || "GateId");
+      setState({ active: true, loading: false, ids, error: "" });
+      return ids;
     } catch (e) {
       if (!controller.signal.aborted) setState({ active: true, loading: false, ids: [], error: e instanceof Error ? e.message : String(e) });
     }

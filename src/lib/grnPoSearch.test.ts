@@ -1,10 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { GRN_PO_GATE_CONFIG, grnPoSearchPath, uniqueGrnGateIds, checkGrnSelection } from "./grnPoSearch";
+import { GRN_PO_GATE_CONFIG, grnPoSearchPath, uniqueGrnGateIds, singleGrnGate, checkGrnSelection } from "./grnPoSearch";
 import type { SapApi } from "./sapApisStore";
 
 const postApi = { ...GRN_PO_GATE_CONFIG, name: "Post Mat Doc Against DMR", method: "POST", endpoint: "/sap/service/0001/GateHeader('{gate_id}')/postGoodsReceipt", requestPayloadSource: "by-line-count", requestSinglePayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"10:ST00","Serials":"10:SN0000101"}', requestMultiplePayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"10:ST00,20:ST00,30:ST00","Serials":"10:SN0000101,20:SN0000201,30:SN0000301"}' } as SapApi;
 const valid = { gateId: "2007260011", action: "A01 Goods Receipt", postApi, cancelApi: { ...postApi, name: "Cancel" }, date: "2026-12-02", rows: [{ item: "10", qty: "1" }] };
 describe("GRN PO Search", () => {
+  it("selects exactly one distinct Gate even when several item rows match PO 410000810", () => {
+    const rows = ["10", "20"].map((ItemNo) => ({ GateId: "TEST_GATE", PoNumber: "410000810", ItemNo }));
+    expect(singleGrnGate(uniqueGrnGateIds(rows))).toBe("TEST_GATE");
+  });
+  it("does not automatically select from multiple Gates", () => {
+    expect(singleGrnGate(["TEST_GATE", "OTHER_GATE"])).toBeUndefined();
+  });
+  it("does not automatically select when no Gates match", () => {
+    expect(singleGrnGate([])).toBeUndefined();
+  });
   it("uses PO 410000750 with both posted-status exclusions and the supplied selection/order", () => {
     expect(decodeURIComponent(grnPoSearchPath(GRN_PO_GATE_CONFIG, "410000750"))).toBe(GRN_PO_GATE_CONFIG.endpoint.replace("{po_number}", "410000750"));
     const query = new URL(grnPoSearchPath(GRN_PO_GATE_CONFIG, "410000750"), GRN_PO_GATE_CONFIG.baseUrl).searchParams;

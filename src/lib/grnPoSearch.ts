@@ -29,6 +29,10 @@ export function uniqueGrnGateIds(rows: Record<string, unknown>[], key = "GateId"
   return [...new Set(rows.map((row) => String(getPath(row, key) ?? "").trim()).filter(Boolean))];
 }
 
+export function singleGrnGate(ids: string[]): string | undefined {
+  return ids.length === 1 ? ids[0] : undefined;
+}
+
 export function checkGrnSelection(input: { gateId: string; action: string; postApi: SapApi | null; cancelApi: SapApi | null; date: string; rows: Record<string, string | boolean>[] }): string[] {
   const issues: string[] = [];
   if (!input.gateId.trim()) issues.push("Select a Gate ID first.");

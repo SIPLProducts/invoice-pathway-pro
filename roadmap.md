@@ -1,3 +1,7 @@
+# GRN single-Gate automatic selection
+- [x] Filter PO search results and automatically load the only distinct Gate; preserve multiple-Gate selection and existing SAP contracts.
+- [x] All 76 focused tests passed. Signed-in live desktop/phone checks verified PO 410000810 automatically selects Gate 2008260014, loads its quantity/header/status and clears correctly; no runtime errors or SAP writes. Preview build OK.
+
 # Service Entry selected DMR opens entry form
 - [x] Replace the standalone selected Gate details with a list draft and Edit/Display actions opening mapped header/items; preserve existing sheets and SAP write behavior.
 - [x] All 20 focused tests passed; signed-in 1270px/390px checks with intercepted reads verified PO search, selected list draft, read-only Display, editable opening, Create prefill, three items and Clear. Preview build OK; no live SAP or settings writes.

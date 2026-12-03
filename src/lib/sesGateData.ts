@@ -29,5 +29,7 @@ export function sesSheetFromGate(blank: SesSheet, row: Record<string, unknown>, 
     glAccount: sesGateText(item, "gl_account"), netAmount: numeric(item, "net_amount"), price: numeric(item, "price"),
     currency: sesGateText(item, "currency"), taxCode: sesGateText(item, "tax_code"), taxDate: "", supplier, notes: "",
   }));
-  return { ...blank, poNumber: sesGatePo(row, childKey), supplier, reference: sesGateText(row, "invoice_no", "reference_doc"), items };
+  return { ...blank, gateId: sesGateText(row, "gate_id"), poNumber: sesGatePo(row, childKey), supplier,
+    postingDate: sesGateText(row, "posting_date") || blank.postingDate,
+    reference: sesGateText(row, "invoice_no", "reference_doc"), items };
 }

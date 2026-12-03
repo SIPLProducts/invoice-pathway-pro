@@ -13,11 +13,11 @@ import { AddPoItemsDialog } from "./AddPoItemsDialog";
 import { SesItemDetail } from "./SesItemDetail";
 import { amount, inr, SesItem, SesSheet, stripCls, tabCls } from "./sesTypes";
 
-export function SesForm({ initial, onBack, onSaved, onDeleted }: {
-  initial: SesSheet; onBack: () => void; onSaved: (s: SesSheet) => void; onDeleted: (id: string) => void;
+export function SesForm({ initial, mode, onBack, onSaved, onDeleted }: {
+  initial: SesSheet; mode?: "edit" | "display"; onBack: () => void; onSaved: (s: SesSheet) => void; onDeleted: (id: string) => void;
 }) {
   const [s, setS] = useState(initial);
-  const [editing, setEditing] = useState(initial.editingStatus === "Draft");
+  const [editing, setEditing] = useState(mode ? mode === "edit" : initial.editingStatus === "Draft");
   const [sel, setSel] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
   const [missing, setMissing] = useState<Set<string>>(new Set());
@@ -68,6 +68,7 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
           <Button size="sm" variant="ghost" onClick={onBack}><ArrowLeft className="h-4 w-4" />Back</Button>
           <h2 className="font-display text-xl font-semibold">{isNew ? "New Service Entry Sheet" : `${s.name} `}{!isNew && <span className="text-sm text-muted-foreground">#{s.id}</span>}</h2>
           {editing && <Badge variant="outline">Draft</Badge>}
+          {s.gateId && <Badge variant="secondary">Gate {s.gateId}</Badge>}
         </div>
         <div className="flex gap-2">
           {editing ? (<>
@@ -75,8 +76,8 @@ export function SesForm({ initial, onBack, onSaved, onDeleted }: {
             <Button size="sm" variant="success" className="ses-create-button font-semibold" onClick={create}><Save className="h-4 w-4" />{isNew ? "Create" : "Save"}</Button>
           </>) : (<>
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />Edit</Button>
-            <Button size="sm" variant="destructiveOutline" onClick={del}><Trash2 className="h-4 w-4" />Delete</Button>
-            <Button size="sm" variant="success" onClick={approve}><Send className="h-4 w-4" />Send for Approval</Button>
+            {!isNew && <><Button size="sm" variant="destructiveOutline" onClick={del}><Trash2 className="h-4 w-4" />Delete</Button>
+            <Button size="sm" variant="success" onClick={approve}><Send className="h-4 w-4" />Send for Approval</Button></>}
           </>)}
         </div>
       </div>

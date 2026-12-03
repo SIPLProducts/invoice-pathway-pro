@@ -1,15 +1,15 @@
-import { Plus, Search } from "lucide-react";
+import { Eye, Pencil, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { amount, inr, SesSheet, stripCls } from "./sesTypes";
 
-export function SesList({ sheets, onOpen, onCreate }: { sheets: SesSheet[]; onOpen: (s: SesSheet) => void; onCreate: () => void }) {
+export function SesList({ sheets, onOpen, onCreate }: { sheets: SesSheet[]; onOpen: (s: SesSheet, mode?: "edit" | "display") => void; onCreate: () => void }) {
   const [q, setQ] = useState("");
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return t ? sheets.filter((s) => [s.id, s.name, s.supplier, s.poNumber, s.documentStatus].join(" ").toLowerCase().includes(t)) : sheets;
+    return t ? sheets.filter((s) => [s.id, s.gateId, s.name, s.supplier, s.poNumber, s.documentStatus].join(" ").toLowerCase().includes(t)) : sheets;
   }, [q, sheets]);
   return (
     <div className="overflow-hidden rounded-xl border bg-card shadow-card">
@@ -24,13 +24,14 @@ export function SesList({ sheets, onOpen, onCreate }: { sheets: SesSheet[]; onOp
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-muted/60 text-xs text-muted-foreground"><tr>
-            {["Service Entry Sheet", "Supplier", "Reference PO", "Stated Amount Incl. Tax", "Name", "Document Status", "Approval Status", "Created On"].map((h) =>
+            {["Service Entry Sheet", "Gate ID", "Supplier", "Reference PO", "Stated Amount Incl. Tax", "Name", "Document Status", "Approval Status", "Created On", "Actions"].map((h) =>
               <th key={h} className="whitespace-nowrap px-3 py-2 text-left font-medium">{h}</th>)}
           </tr></thead>
           <tbody>
             {rows.map((s) => (
-              <tr key={s.id} onClick={() => onOpen(s)} className="cursor-pointer border-t hover:bg-accent/40">
-                <td className="px-3 py-2 font-medium text-primary">{s.id}{s.editingStatus === "Draft" && <Badge variant="outline" className="ml-2">Draft</Badge>}</td>
+              <tr key={s.id || `gate-${s.gateId}`} onClick={() => onOpen(s, "display")} className="cursor-pointer border-t hover:bg-accent/40">
+                <td className="px-3 py-2 font-medium text-primary">{s.id || "—"}{s.editingStatus === "Draft" && <Badge variant="outline" className="ml-2">Draft</Badge>}</td>
+                <td className="whitespace-nowrap px-3 py-2 font-medium">{s.gateId || "—"}</td>
                 <td className="px-3 py-2">{s.supplier}</td>
                 <td className="px-3 py-2">{s.poNumber}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{inr(amount(s))}</td>
@@ -38,12 +39,15 @@ export function SesList({ sheets, onOpen, onCreate }: { sheets: SesSheet[]; onOp
                 <td className="px-3 py-2"><Badge variant="secondary">{s.documentStatus}</Badge></td>
                 <td className="px-3 py-2 text-xs">{s.approvalStatus}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-xs">{s.createdOn ? new Date(s.createdOn).toLocaleString("en-IN") : "–"}</td>
+                <td className="px-3 py-2"><div className="flex gap-1">
+                  <Button size="icon" variant="outline" className="h-8 w-8" title="Display" aria-label={`Display Gate ${s.gateId || s.id}`} onClick={(event) => { event.stopPropagation(); onOpen(s, "display"); }}><Eye className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="outline" className="h-8 w-8" title="Edit" aria-label={`Edit Gate ${s.gateId || s.id}`} onClick={(event) => { event.stopPropagation(); onOpen(s, "edit"); }}><Pencil className="h-4 w-4" /></Button>
+                </div></td>
               </tr>))}
-            {!rows.length && <tr><td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">No service entry sheets found</td></tr>}
+            {!rows.length && <tr><td colSpan={10} className="px-3 py-8 text-center text-muted-foreground">No service entry sheets found</td></tr>}
           </tbody>
         </table>
       </div>
-      <div className="border-t px-4 py-1.5 text-xs text-muted-foreground">Sample data — live SAP list will appear once the API is connected.</div>
     </div>
   );
 }

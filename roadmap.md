@@ -1,3 +1,7 @@
+# Service Entry selected DMR opens entry form
+- [x] Replace the standalone selected Gate details with a list draft and Edit/Display actions opening mapped header/items; preserve existing sheets and SAP write behavior.
+- [x] All 20 focused tests passed; signed-in 1270px/390px checks with intercepted reads verified PO search, selected list draft, read-only Display, editable opening, Create prefill, three items and Clear. Preview build OK; no live SAP or settings writes.
+
 # All DMR refresh after successful GRN cancellation
 - [x] Share the successful posting/cancellation reset and reload the configured All DMR reader after cancellation.
 - [x] All 62 focused tests passed; signed-in 1092px/390px checks verified immediate cancellation reset, exactly one All DMR reload, default tabs/scroll, no receipt and updated Gate status. Rejection/No preserved data without refresh; preview build OK; no live SAP or settings writes.

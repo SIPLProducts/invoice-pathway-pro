@@ -14,7 +14,7 @@ vi.mock("@/lib/sapConfiguredRead", () => ({ readSapConfigured: read }));
 vi.mock("@/lib/sapApisStore", () => ({ getSapApis: () => [] }));
 vi.mock("@/lib/sapApiSchemas", () => ({ buildSchemaFromApi: () => ({ childKey: "_Item" }) }));
 const rows = [
-  { GateId: "2008260015", GateStatus: "SES POSTED", VendorName: "SAP Supplier", InvoiceNo: "INV-45", Plant: "1000", _Item: [{ PoNumber: "00410000750", PoItem: "10", Material: "M1", MaterialDesc: "Maintenance", Quantity: "999", Unit: "EA" }] },
+  { GateId: "2008260015", GateStatus: "SES POSTED", VendorName: "SAP Supplier", InvoiceNo: "INV-45", PostingDate: "2026-12-03", Plant: "1000", _Item: [{ PoNumber: "00410000750", PoItem: "10", Material: "M1", MaterialDesc: "Maintenance", Quantity: "999", Unit: "EA" }] },
   { GateId: "2008260016", GateStatus: "GR POSTED", _Item: [{ PoNumber: "00410000750" }] },
   { GateId: "2008260017", GateStatus: "OPEN", _Item: [{ PoNumber: "470000181" }] },
 ];
@@ -45,13 +45,32 @@ describe("Service Entry all Gates and selected data", () => {
     expect(await screen.findByText("SES POSTED")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("00410000750");
     expect(screen.getByRole("textbox", { name: "Supplier" })).toHaveValue("SAP Supplier");
-    expect(within(screen.getByRole("region", { name: "Selected Gate details" })).getByText("INV-45")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(screen.getByRole("cell", { name: "2008260015" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Gate 2008260015" }));
     expect(screen.getByRole("textbox", { name: "Reference Purchase Order *" })).toHaveValue("00410000750");
+    expect(screen.getByRole("textbox", { name: "Reference" })).toHaveValue("INV-45");
+    expect(screen.getByLabelText("Posting Date for Goods Receipt")).toHaveValue("2026-12-03");
+    expect(screen.getByRole("textbox", { name: "Reference Purchase Order *" })).not.toHaveAttribute("readonly");
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Items (1)" }), { button: 0, ctrlKey: false });
     expect(screen.getByLabelText("Quantity for line 1")).toHaveValue(999);
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.queryByRole("cell", { name: /^172$/ })).not.toBeInTheDocument();
+    expect(read.mock.calls.every(([api]) => api.method === "GET")).toBe(true);
+  });
+  it("opens selected Gate data in Display without allowing edits or unsaved approval/deletion", async () => {
+    render(<SESCreate />);
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Gate ID" })).not.toBeDisabled());
+    fireEvent.focus(screen.getByRole("textbox", { name: "Gate ID" }));
+    fireEvent.click(await screen.findByRole("button", { name: "2008260015" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Display Gate 2008260015" }));
+    expect(screen.getByRole("textbox", { name: "Reference Purchase Order *" })).toHaveValue("00410000750");
+    expect(screen.getByRole("textbox", { name: "Reference Purchase Order *" })).toHaveAttribute("readonly");
+    expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send for Approval" })).not.toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Items (1)" }), { button: 0, ctrlKey: false });
+    expect(screen.getByLabelText("Quantity for line 1")).toHaveValue(999);
+    expect(screen.getByLabelText("Quantity for line 1")).toHaveAttribute("readonly");
     expect(read.mock.calls.every(([api]) => api.method === "GET")).toBe(true);
   });
   it("Clear restores all Gates and clears selected header data", async () => {
@@ -62,7 +81,7 @@ describe("Service Entry all Gates and selected data", () => {
     await screen.findByText("SES POSTED");
     fireEvent.click(within(screen.getByRole("complementary", { name: "Selection" })).getByRole("button", { name: "Clear" }));
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
-    expect(screen.queryByRole("region", { name: "Selected Gate details" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: "2008260015" })).not.toBeInTheDocument();
     fireEvent.focus(screen.getByRole("textbox", { name: "Gate ID" }));
     expect(await screen.findByRole("button", { name: "2008260017" })).toBeInTheDocument();
   });
@@ -90,7 +109,7 @@ describe("Service Entry all Gates and selected data", () => {
   it("maps the selected Gate quantities and reference without changing an existing sheet", () => {
     const previous = structuredClone(sampleSheets[0]);
     const result = sesSheetFromGate(sampleSheets[0], rows[0], "_Item");
-    expect(result).toMatchObject({ poNumber: "00410000750", supplier: "SAP Supplier", reference: "INV-45" });
+    expect(result).toMatchObject({ gateId: "2008260015", poNumber: "00410000750", supplier: "SAP Supplier", reference: "INV-45", postingDate: "2026-12-03" });
     expect(result.items[0]).toMatchObject({ quantity: "999", product: "M1", poItem: "10", unit: "EA" });
     expect(sampleSheets[0]).toEqual(previous);
   });

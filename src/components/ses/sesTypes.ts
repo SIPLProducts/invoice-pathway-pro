@@ -6,6 +6,7 @@ export interface SesItem {
   currency: string; taxCode: string; taxDate: string; supplier: string; notes: string;
 }
 export interface SesSheet {
+  gateId?: string;
   id: string; name: string; supplier: string; poNumber: string; postingDate: string; reference: string;
   documentStatus: string; approvalStatus: string; createdBy: string; createdOn: string; origin: string;
   editingStatus: "Draft" | "Saved"; items: SesItem[];

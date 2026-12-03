@@ -19,28 +19,33 @@ vi.mock("@/hooks/useSapCreate", () => ({ useSapCreate: () => ({ submit, loading:
 vi.mock("@/hooks/useSapPoLookup", () => ({ useSapPoLookup: () => ({ lookup: vi.fn(), reset: vi.fn(), lines: [], loading: false }) }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
+function selectDateTime(label: string, value: string) {
+  fireEvent.click(screen.getByRole("button", { name: `Choose ${label}` }));
+  fireEvent.change(screen.getByLabelText(label, { selector: "input" }), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+}
 describe("Create DMR combined vehicle values", () => {
   it("saves separate configured report/release properties from the two combined selections", () => {
     render(<MemoryRouter><DMRNew /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText("Vehicle Report Date & Time"), { target: { value: "2026-12-03T11:48:27" } });
-    fireEvent.change(screen.getByLabelText("Vehicle Release Date & Time"), { target: { value: "2026-12-03T12:49:31" } });
+    selectDateTime("Vehicle Report Date & Time", "2026-12-03T11:48:27");
+    selectDateTime("Vehicle Release Date & Time", "2026-12-03T12:49:31");
     fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
     expect(submit.mock.calls[0]?.[0]).toEqual({ VehicleReportDate: "2026-12-03", VehicleReportTime: "11:48:27", VehicleReleaseDate: "2026-12-03", VehicleReleaseTime: "12:49:31" });
   });
   it("clearing report values retains existing required validation and blocks submission", () => {
     render(<MemoryRouter><DMRNew /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText("Vehicle Report Date & Time"), { target: { value: "2026-12-03T11:48:27" } });
+    selectDateTime("Vehicle Report Date & Time", "2026-12-03T11:48:27");
     fireEvent.click(screen.getByRole("button", { name: "Clear Vehicle Report Date & Time" }));
     fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
     expect(submit).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Vehicle Report Date & Time")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "Choose Vehicle Report Date & Time" })).toHaveAttribute("aria-invalid", "true");
   });
   it("keeps a partial OCR date when the other pair is edited", () => {
     render(<MemoryRouter initialEntries={[{ pathname: "/dmr/new", state: { ocr: { header: { VehicleReportDate: "2026-12-03" }, items: [] } } }]}><DMRNew /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText("Vehicle Release Date & Time"), { target: { value: "2026-12-03T12:49:31" } });
+    selectDateTime("Vehicle Release Date & Time", "2026-12-03T12:49:31");
     fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
     expect(submit).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Vehicle Report Date & Time")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "Choose Vehicle Report Date & Time" })).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("button", { name: "Clear Vehicle Report Date & Time" })).toBeEnabled();
   });
 });

@@ -1,3 +1,7 @@
+# Vehicle pickers in column 4
+- [x] Align both vehicle pickers in column 4 on separate desktop rows with compact readable selections.
+- [x] All 22 focused tests passed; signed-in checks at 1092px, 1600px and phone widths confirmed fourth-column alignment on separate rows, readable compact values, independent editing/clearing, retained seconds, bounded popups and no overflow/runtime errors. Preview build OK; no live SAP writes.
+
 # Combined vehicle date-and-time pickers
 - [x] Combine Vehicle Report and Vehicle Release inputs while retaining separate configured values and existing layout.
 - [x] All 22 focused tests passed; signed-in desktop/phone checks confirmed two combined pickers, seconds retained, independent editing/clearing, right-side desktop totals, no overflow or runtime errors, and preview build OK. No live SAP writes.

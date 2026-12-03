@@ -4,15 +4,17 @@ import SESCreate from "@/pages/SESCreate";
 import { useSesGateSelection } from "@/hooks/useSesGateSelection";
 import { sesSheetFromGate } from "@/lib/sesGateData";
 import { sampleSheets } from "@/components/ses/sesTypes";
+import { localSapDate } from "@/lib/sesPostRequest";
 
-const { read, dmrApi, confirm, success } = vi.hoisted(() => ({
-  read: vi.fn(),
-  confirm: vi.fn(), success: vi.fn(),
+const { read, dmrApi, postApi, confirm, success, error, post } = vi.hoisted(() => ({
+  read: vi.fn(), confirm: vi.fn(), success: vi.fn(), error: vi.fn(), post: vi.fn(),
   dmrApi: { name: "Get DMR List", method: "GET", status: "Active", endpoint: "/sap/configured/GateHeader", rowKey: "GateId" },
+  postApi: { name: "Post Service Entry Sheet Against DMR", method: "POST", status: "Active", endpoint: "/sap/configured/GateHeader('{gate_id}')/postServiceEntrySheet" },
 }));
-vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ apis: [dmrApi], selectedApi: dmrApi }) }));
+vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ apis: [dmrApi, postApi], selectedApi: dmrApi }) }));
+vi.mock("@/hooks/useSapGrnPost", () => ({ useSapGrnPost: () => ({ post, loading: false }) }));
 vi.mock("@/lib/sapConfiguredRead", () => ({ readSapConfigured: read }));
-vi.mock("@/lib/alerts", () => ({ confirmAction: confirm, alertSuccess: success, alertError: vi.fn() }));
+vi.mock("@/lib/alerts", () => ({ confirmAction: confirm, alertSuccess: success, alertError: error }));
 vi.mock("@/lib/sapApisStore", () => ({ getSapApis: () => [] }));
 vi.mock("@/lib/sapApiSchemas", () => ({ buildSchemaFromApi: () => ({ childKey: "_Item" }) }));
 const rows = [
@@ -22,8 +24,10 @@ const rows = [
 ];
 beforeEach(() => {
   read.mockResolvedValue(rows); confirm.mockResolvedValue(true);
-  // JSDOM does not implement scrolling used by the real Select menu.
+  post.mockResolvedValue({ ok: true, documents: [{ GateId: "2008260015", MaterialDoc: "5000001758", MaterialDocYear: "2026", ServiceEntrySheet: "178" }] });
+  // JSDOM does not implement scrolling used by the real Select menu or window scrolling.
   HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.scrollTo = vi.fn();
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
@@ -38,10 +42,10 @@ describe("Service Entry all Gates and selected data", () => {
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Action" }), { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("option", { name: "Cancel" }));
   };
-  it("keeps Post/Cancel unavailable and retains selected data when switching actions and applying filters", async () => {
+  it("keeps Cancel unavailable and retains selected data when switching actions and applying filters", async () => {
     render(<SESCreate />);
     await selectGate();
-    expect(screen.getByRole("button", { name: "Post SES" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Post SES" })).toBeEnabled();
     await cancelAction();
     fireEvent.click(screen.getByRole("button", { name: "Go" }));
     expect(screen.getByRole("cell", { name: "2008260015" })).toBeInTheDocument();
@@ -49,6 +53,7 @@ describe("Service Entry all Gates and selected data", () => {
     expect(cancel).toBeDisabled(); fireEvent.click(cancel);
     expect(success).not.toHaveBeenCalled();
     expect(confirm).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
     expect(read.mock.calls.every(([api]) => api.method === "GET")).toBe(true);
   });
   it("offers manual Create only without a selected DMR, including inside its editable form", async () => {
@@ -58,7 +63,7 @@ describe("Service Entry all Gates and selected data", () => {
     expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Edit Gate 2008260015" }));
     expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Post SES" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Post SES" })).toBeEnabled();
   });
   it("confirmed Reset clears a selected DMR and unsaved form edits, restores Post and manual Create", async () => {
     render(<SESCreate />);
@@ -134,6 +139,7 @@ describe("Service Entry all Gates and selected data", () => {
     expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send for Approval" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Post SES" })).toBeDisabled();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Items (1)" }), { button: 0, ctrlKey: false });
     expect(screen.getByLabelText("Quantity for line 1")).toHaveValue(999);
     expect(screen.getByLabelText("Quantity for line 1")).toHaveAttribute("readonly");
@@ -180,5 +186,71 @@ describe("Service Entry all Gates and selected data", () => {
     expect(result).toMatchObject({ gateId: "2008260015", poNumber: "00410000750", supplier: "SAP Supplier", reference: "INV-45", postingDate: "2026-12-03" });
     expect(result.items[0]).toMatchObject({ quantity: "999", product: "M1", poItem: "10", unit: "EA" });
     expect(sampleSheets[0]).toEqual(previous);
+  });
+});
+
+describe("Post SES", () => {
+  const selectForPost = async () => {
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "DMR No" })).not.toBeDisabled());
+    fireEvent.focus(screen.getByRole("textbox", { name: "DMR No" }));
+    fireEvent.click(await screen.findByRole("button", { name: "2008260015" }));
+    await screen.findByRole("cell", { name: "2008260015" });
+  };
+  const editItems = async (count = 1) => {
+    fireEvent.click(screen.getByRole("button", { name: "Edit Gate 2008260015" }));
+    const tab = screen.getByRole("tab", { name: `Items (${count})` });
+    fireEvent.mouseDown(tab, { button: 0, ctrlKey: false });
+    return tab;
+  };
+
+  it("opens the Items editor and sends nothing when Performance Date is missing", async () => {
+    render(<SESCreate />); await selectForPost();
+    fireEvent.click(screen.getByRole("button", { name: "Post SES" }));
+    await waitFor(() => expect(error).toHaveBeenCalledWith("Performance Date required", "Select Performance Date for the line items before posting."));
+    expect(screen.getByRole("tab", { name: "Items (1)" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText("Performance Date for line 1")).toHaveValue("");
+    expect(confirm).not.toHaveBeenCalled(); expect(post).not.toHaveBeenCalled();
+  });
+
+  it("shares one item date, posts exactly two fields, shows SAP identifiers, resets and reloads", async () => {
+    const twoItems = [{ ...rows[0], _Item: [rows[0]._Item[0], { ...rows[0]._Item[0], PoItem: "20", Material: "M2" }] }, ...rows.slice(1)];
+    read.mockResolvedValue(twoItems);
+    render(<SESCreate />); await selectForPost(); await editItems(2);
+    fireEvent.change(screen.getByLabelText("Performance Date for line 1"), { target: { value: "2026-12-30" } });
+    expect(screen.getByLabelText("Performance Date for line 2")).toHaveValue("2026-12-30");
+    fireEvent.click(screen.getByRole("button", { name: "Post SES" }));
+    await waitFor(() => expect(success).toHaveBeenCalled());
+    expect(confirm).toHaveBeenCalledWith("Post SES?", [{ label: "DMR No", value: "2008260015" }, { label: "Line item count", value: "2" }], "Yes", "success", "No");
+    expect(post).toHaveBeenCalledExactlyOnceWith("2008260015", { PostingDate: localSapDate(), PerformanceDate: "2026-12-30" });
+    expect(success).toHaveBeenCalledWith("SES posted", expect.arrayContaining([
+      { label: "Material Document", value: "5000001758 / 2026", newGroup: false },
+      { label: "Service Entry Sheet", value: "178", newGroup: false },
+    ]));
+    expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Create" })).toBeEnabled();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("retains the selected DMR and shared date after an SAP rejection", async () => {
+    post.mockResolvedValueOnce({ ok: false, error: "SAP rejected" });
+    render(<SESCreate />); await selectForPost(); await editItems();
+    fireEvent.change(screen.getByLabelText("Performance Date for line 1"), { target: { value: "2026-12-30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Post SES" }));
+    await waitFor(() => expect(error).toHaveBeenCalledWith("Post SES failed", "SAP rejected"));
+    expect(screen.getByLabelText("Performance Date for line 1")).toHaveValue("2026-12-30");
+    fireEvent.mouseDown(screen.getAllByRole("tab", { name: "General Information" })[0], { button: 0, ctrlKey: false });
+    expect(screen.getByRole("textbox", { name: "Reference Purchase Order *" })).toHaveValue("00410000750");
+    expect(success).not.toHaveBeenCalled(); expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not post when confirmation is No and preserves the selected date", async () => {
+    confirm.mockResolvedValue(false);
+    render(<SESCreate />); await selectForPost(); await editItems();
+    fireEvent.change(screen.getByLabelText("Performance Date for line 1"), { target: { value: "2026-12-30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Post SES" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(post).not.toHaveBeenCalled(); expect(error).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Performance Date for line 1")).toHaveValue("2026-12-30");
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });

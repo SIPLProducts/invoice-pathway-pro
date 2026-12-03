@@ -1,7 +1,7 @@
 // Sample data and types for the Service Entry Sheet screen (design only, no SAP yet).
 export interface SesItem {
   poItem: string; product: string; description: string; productTypeGroup: string;
-  orderedQty: number; unit: string; quantity: string; startDate: string; endDate: string;
+  orderedQty: number; unit: string; quantity: string; startDate: string; endDate: string; performanceDate: string;
   openQty: number; priceUnit: string; glAccount: string; netAmount: number; price: number;
   currency: string; taxCode: string; taxDate: string; supplier: string; notes: string;
 }
@@ -16,10 +16,10 @@ export const tabCls = "[&_[data-state=active]]:bg-gradient-primary [&_[data-stat
 
 export const samplePoItems: SesItem[] = [
   { poItem: "10", product: "442", description: "SERVICE CHARGES - 2018", productTypeGroup: "Service (2)", orderedQty: 200, unit: "EA",
-    quantity: "", startDate: "", endDate: "", openQty: 200, priceUnit: "1 EA", glAccount: "414000", netAmount: 0, price: 100,
+    quantity: "", startDate: "", endDate: "", performanceDate: "", openQty: 200, priceUnit: "1 EA", glAccount: "414000", netAmount: 0, price: 100,
     currency: "INR", taxCode: "G3 — IGST 18% Domestic input GST", taxDate: "", supplier: "ABC HYDERABAD (1000010)", notes: "" },
   { poItem: "20", product: "443", description: "MAINTENANCE CHARGES", productTypeGroup: "Service (2)", orderedQty: 50, unit: "EA",
-    quantity: "", startDate: "", endDate: "", openQty: 50, priceUnit: "1 EA", glAccount: "414000", netAmount: 0, price: 250,
+    quantity: "", startDate: "", endDate: "", performanceDate: "", openQty: 50, priceUnit: "1 EA", glAccount: "414000", netAmount: 0, price: 250,
     currency: "INR", taxCode: "G3 — IGST 18% Domestic input GST", taxDate: "", supplier: "ABC HYDERABAD (1000010)", notes: "" },
 ];
 export const sampleSheets: SesSheet[] = [{

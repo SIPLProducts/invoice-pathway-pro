@@ -13,10 +13,11 @@ import { AddPoItemsDialog } from "./AddPoItemsDialog";
 import { SesItemDetail } from "./SesItemDetail";
 import { amount, inr, SesItem, SesSheet, stripCls, tabCls } from "./sesTypes";
 import { SesAction, SesActions } from "./SesActions";
+import { withSesPerformanceDate } from "@/lib/sesPostRequest";
 
-export function SesForm({ initial, mode, onBack, onSaved, onDeleted, action = "post", onReset }: {
+export function SesForm({ initial, mode, onBack, onSaved, onDeleted, action = "post", onReset, onPost, posting = false, initialTab = "general" }: {
   initial: SesSheet; mode?: "edit" | "display"; onBack: () => void; onSaved: (s: SesSheet) => void; onDeleted: (id: string) => void;
-  action?: SesAction; onReset?: () => void;
+  action?: SesAction; onReset?: () => void; onPost?: (sheet: SesSheet) => void; posting?: boolean; initialTab?: string;
 }) {
   const [s, setS] = useState(initial);
   const [editing, setEditing] = useState(mode ? mode === "edit" : initial.editingStatus === "Draft");
@@ -24,15 +25,26 @@ export function SesForm({ initial, mode, onBack, onSaved, onDeleted, action = "p
   const [addOpen, setAddOpen] = useState(false);
   const [missing, setMissing] = useState<Set<string>>(new Set());
   const [attempted, setAttempted] = useState(false);
-  const [activeTab, setActiveTab] = useState("general");
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [notes, setNotes] = useState("");
   const isNew = !initial.createdOn;
   const set = (p: Partial<SesSheet>) => setS({ ...s, ...p });
   const setItem = (i: number, p: Partial<SesItem>) => {
-    set({ items: s.items.map((it, k) => (k === i ? { ...it, ...p } : it)) });
-    const n = new Set(missing); Object.keys(p).forEach((f) => n.delete(`${i}:${f}`)); setMissing(n);
+    const sharedDate = Object.prototype.hasOwnProperty.call(p, "performanceDate");
+    set({ items: sharedDate
+      ? withSesPerformanceDate(s, p.performanceDate ?? "").items
+      : s.items.map((it, k) => (k === i ? { ...it, ...p } : it)) });
+    const n = new Set(missing);
+    if (sharedDate) s.items.forEach((_, k) => n.delete(`${k}:performanceDate`));
+    else Object.keys(p).forEach((f) => n.delete(`${i}:${f}`));
+    setMissing(n);
   };
   const total = amount(s);
+  const requestPost = () => {
+    if (!onPost || posting || action !== "post" || !s.gateId || !editing) return;
+    if (!s.items.length || s.items.some((item) => !item.performanceDate.trim())) { setAttempted(true); setActiveTab("items"); }
+    onPost(s);
+  };
 
   const create = async () => {
     if (s.gateId) return;
@@ -68,13 +80,13 @@ export function SesForm({ initial, mode, onBack, onSaved, onDeleted, action = "p
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="ghost" onClick={onBack}><ArrowLeft className="h-4 w-4" />Back</Button>
+          <Button size="sm" variant="ghost" disabled={posting} onClick={onBack}><ArrowLeft className="h-4 w-4" />Back</Button>
           <h2 className="font-display text-xl font-semibold">{isNew ? "New Service Entry Sheet" : `${s.name} `}{!isNew && <span className="text-sm text-muted-foreground">#{s.id}</span>}</h2>
           {editing && <Badge variant="outline">Draft</Badge>}
           {s.gateId && <Badge variant="secondary">Gate {s.gateId}</Badge>}
         </div>
         <div className="flex flex-wrap gap-2">
-          {onReset && <SesActions action={action} onReset={onReset} />}
+          {onReset && <SesActions action={action} onReset={onReset} onPost={requestPost} canPost={action === "post" && !!s.gateId && editing} busy={posting} />}
           {!s.gateId && (editing ? (<>
             <Button size="sm" variant="warning" onClick={discard}><X className="h-4 w-4" />Discard Draft</Button>
             <Button size="sm" variant="success" className="ses-create-button font-semibold" onClick={create}><Save className="h-4 w-4" />{isNew ? "Create" : "Save"}</Button>
@@ -120,7 +132,7 @@ export function SesForm({ initial, mode, onBack, onSaved, onDeleted, action = "p
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/60 text-xs text-muted-foreground"><tr>
-                  {["PO Item", "Product", "Item Description", "Product Type Group", "Ordered", "Service Start", "Service End", "Quantity"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-left font-medium">{h}</th>)}
+                  {["PO Item", "Product", "Item Description", "Product Type Group", "Ordered", "Service Start", "Service End", "Performance Date", "Quantity"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-left font-medium">{h}</th>)}
                 </tr></thead>
                 <tbody>
                   {s.items.map((it, i) => (
@@ -132,9 +144,10 @@ export function SesForm({ initial, mode, onBack, onSaved, onDeleted, action = "p
                       <td className="whitespace-nowrap px-3 py-2 text-xs">Expected {it.orderedQty} {it.unit}<br />Stated {it.quantity || 0} {it.unit}</td>
                       {(["startDate", "endDate"] as const).map((f) => <td key={f} className="px-3 py-2">
                         <Input data-ses-item={f} aria-label={`${f === "startDate" ? "Service Start" : "Service End"} for line ${i + 1}`} aria-invalid={bad(i, f)} aria-describedby={bad(i, f) ? `ses-${i}-${f}-error` : undefined} type="date" readOnly={!editing} className="h-7 w-36" value={it[f]} onChange={(e) => setItem(i, { [f]: e.target.value })} />{bad(i, f) && <p id={`ses-${i}-${f}-error`} className="text-xs text-destructive">Required</p>}</td>)}
+                      <td className="px-3 py-2"><Input data-ses-item="performanceDate" aria-label={`Performance Date for line ${i + 1}`} aria-invalid={attempted && !it.performanceDate} aria-describedby={attempted && !it.performanceDate ? `ses-${i}-performance-date-error` : undefined} type="date" readOnly={!editing} className="h-7 w-36" value={it.performanceDate} onChange={(e) => setItem(i, { performanceDate: e.target.value })} />{attempted && !it.performanceDate && <p id={`ses-${i}-performance-date-error`} className="text-xs text-destructive">Required</p>}</td>
                       <td className="px-3 py-2"><Input data-ses-item="quantity" aria-label={`Quantity for line ${i + 1}`} aria-invalid={bad(i, "quantity")} aria-describedby={bad(i, "quantity") ? `ses-${i}-quantity-error` : undefined} type="number" readOnly={!editing} className="h-7 w-24" value={it.quantity} onChange={(e) => setItem(i, { quantity: e.target.value })} />{bad(i, "quantity") && <p id={`ses-${i}-quantity-error`} className="text-xs text-destructive">Required</p>}</td>
                     </tr>))}
-                  {!s.items.length && <tr><td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">There are no entries yet — press Add to pick purchase order items.</td></tr>}
+                  {!s.items.length && <tr><td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">There are no entries yet — press Add to pick purchase order items.</td></tr>}
                 </tbody>
               </table>
             </div>

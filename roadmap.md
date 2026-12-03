@@ -1,3 +1,7 @@
+# Connect Post SES to SAP
+- [x] Add the configured Post SES action, shared line-item Performance Date and exact two-field request with confirmation and preserved failures.
+- [x] Show returned SES/material-document results, reset and reload DMRs after success. All 38 focused SES/GRN tests passed, then 20 final SES tests passed; signed-in desktop/phone intercepted checks verified missing-date guidance, synchronized dates, No, exactly one exact request, result details, fresh reset and updated DMR status. Preview build OK; no live SAP writes.
+
 # Service Entry action controls
 - [x] Rename Editing Status to Action; add disabled Post SES/Cancel SES and confirmed Reset, hiding Create for selected DMRs without SAP writes.
 - [x] Verified signed-in desktop/phone PO search, selected-DMR table, Edit/Display data, action retention, declined/confirmed Reset and Create visibility using intercepted reads; no SAP writes or browser errors. Focused SES/GRN tests passed.

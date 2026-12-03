@@ -12,6 +12,7 @@ export function useSesGateSelection(poNumber: string, editing: boolean) {
   const request = useRef<AbortController | null>(null);
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(false);
+  const [reloadVersion, setReloadVersion] = useState(0);
   const [error, setError] = useState("");
   const [searchedPo, setSearchedPo] = useState("");
   const [gate, setGate] = useState({ id: "", loading: false, error: "", row: null as Record<string, unknown> | null });
@@ -35,7 +36,7 @@ export function useSesGateSelection(poNumber: string, editing: boolean) {
     return () => controller.abort();
     // The configured read alone owns the full, expanded Gate collection.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedApi, schema]);
+  }, [selectedApi, schema, reloadVersion]);
   useEffect(() => {
     setSearchedPo("");
     // Filling the selected Gate's own PO must not clear that selection.
@@ -56,5 +57,6 @@ export function useSesGateSelection(poNumber: string, editing: boolean) {
     const row = visible.find((row) => sesGateText(row, selectedApi?.rowKey || "gate_id") === id);
     if (row) setGate({ id, loading: false, error: "", row });
   };
-  return { lookup: { ids, active: !!searchedPo, loading, error }, gate, search, pick, reset, childKey: schema?.childKey };
+  const reload = () => setReloadVersion((version) => version + 1);
+  return { lookup: { ids, active: !!searchedPo, loading, error }, gate, search, pick, reset, reload, childKey: schema?.childKey };
 }

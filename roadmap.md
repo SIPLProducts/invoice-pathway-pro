@@ -1,3 +1,7 @@
+# All DMR refresh after successful GRN cancellation
+- [x] Share the successful posting/cancellation reset and reload the configured All DMR reader after cancellation.
+- [x] All 62 focused tests passed; signed-in 1092px/390px checks verified immediate cancellation reset, exactly one All DMR reload, default tabs/scroll, no receipt and updated Gate status. Rejection/No preserved data without refresh; preview build OK; no live SAP or settings writes.
+
 # Fresh GRN screen after successful posting
 - [x] Clear immediately, restore default tabs/scroll, remount Gate search and reload Gate IDs while preserving the receipt and saved settings.
 - [x] All 59 focused tests passed; signed-in 1092px/390px intercepted posting checks verified immediate clearing, default tabs/scroll, receipt Print/Cancel and refreshed GR POSTED status. Rejection/No retention and stale lookup protection passed; preview build OK; no live SAP writes or settings changes.

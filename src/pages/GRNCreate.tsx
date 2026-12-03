@@ -150,6 +150,13 @@ export default function GRNCreate() {
     setSelectedDmr(null);
     setMissingInputs([]); setMissingPostDate(false); setH(initialHeader()); setRows([emptyRow()]);
   };
+  const resetAfterSuccess = () => {
+    resetScreen();
+    setHeaderTab("general");
+    setItemTab("material");
+    setFreshVersion((version) => version + 1);
+    proxy.refresh();
+  };
   const pickGate = async (id: string) => {
     if (!id) { resetScreen(); return; }
     gateRequest.current?.abort();
@@ -213,7 +220,7 @@ export default function GRNCreate() {
       if (!(await confirmAction(`Cancel GRN for Gate ${id}?`, [{ label: "Gate ID", value: id }, { label: "Action", value: "Reverse the material document in SAP" }], "Yes, cancel", "danger"))) return;
       const r = await grnCancel.post(id, {});
       if (!r.ok) { await alertError("Cancel failed", r.error); return; }
-      resetScreen();
+      resetAfterSuccess();
       await alertSuccess("GRN cancelled", grnResultDetails(r.documents ?? (r.data ? [r.data] : []), id, true));
       return;
     }
@@ -247,11 +254,7 @@ export default function GRNCreate() {
       ? buildGrnReceipt({ gateId: id, dmr: selectedDmr, childKey: schema?.childKey, header: h, rows, request: body, documents,
         itemPrefixes: usesLineCountGrnRequest(postApi) ? String(body.StorageLocations).split(",").map((entry) => entry.split(":")[0] ?? "") : undefined,
       }) : null;
-    resetScreen();
-    setHeaderTab("general");
-    setItemTab("material");
-    setFreshVersion((version) => version + 1);
-    proxy.refresh();
+    resetAfterSuccess();
     await alertSuccess("GRN posted", grnResultDetails(documents, id));
     if (printed) setReceipt(printed);
   };

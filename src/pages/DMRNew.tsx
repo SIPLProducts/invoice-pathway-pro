@@ -427,7 +427,9 @@ export default function DMRNew() {
                 {formFields.rows.map((row, rowIndex) => (
                   <div key={rowIndex} data-dmr-row={rowIndex + 1} className={rowIndex === 1
                     ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]"
-                    : `grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 ${rowIndex === 4 ? "sm:[&_label]:min-h-8" : ""}`}>
+                    : rowIndex === 4
+                      ? "grid grid-cols-1 gap-3 sm:grid-cols-2 sm:[&_label]:min-h-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,0.85fr)_repeat(2,minmax(0,1.15fr))]"
+                      : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
                     {row.map((field) => {
                       const pair = vehicleDateTimePair(field, row);
                       if (row.some((candidate) => vehicleDateTimePair(candidate, row)?.time.key === field.key)) return null;

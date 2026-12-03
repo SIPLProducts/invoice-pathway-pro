@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dmrEntryFields } from "./dmrEntryForm";
-import { updateVehicleDateTime, vehicleDateTimePair, vehicleDateTimeValue, vehicleDateTimeMinuteValue, vehicleTimeLabel } from "./dmrVehicleDateTime";
+import { updateVehicleDateTime, vehicleDateTimePair, vehicleDateTimeValue, vehicleDateTimeMinuteValue, vehicleTimeLabel, vehicleCalendarDate, vehicleDateLabel } from "./dmrVehicleDateTime";
 
 describe.each(["report", "release"])("vehicle %s date and time", (kind) => {
   const dateKey = `vehicle_${kind}_date`;
@@ -27,6 +27,15 @@ describe.each(["report", "release"])("vehicle %s date and time", (kind) => {
 });
 
 describe("local date/time presentation", () => {
+  it("adapts a valid SAP date to local calendar components without a timezone shift", () => {
+    const selected = vehicleCalendarDate("2026-12-02");
+    expect(selected?.getFullYear()).toBe(2026);
+    expect(selected?.getMonth()).toBe(11);
+    expect(selected?.getDate()).toBe(2);
+    expect(vehicleCalendarDate("")).toBeUndefined();
+    expect(vehicleCalendarDate("2026-02-30")).toBeUndefined();
+    expect(vehicleDateLabel("2026-12-02")).toBe("02-12-2026");
+  });
   it("projects existing seconds to minutes without changing stored values", () => {
     const source = { date: "2026-12-03", time: "11:48:27" };
     expect(vehicleDateTimeMinuteValue(source.date, source.time)).toBe("2026-12-03T11:48");

@@ -30,6 +30,22 @@ export function vehicleTimeLabel(time: unknown): string {
   return /^\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value) ? value.slice(0, 5) : value;
 }
 
+/** Calendar adapters use local components, never UTC parsing or SAP format changes. */
+export function vehicleCalendarDate(value: unknown): Date | undefined {
+  const text = String(value ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return undefined;
+  const [year, month, day] = text.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : undefined;
+}
+
+export function vehicleDateLabel(value: unknown): string {
+  const text = String(value ?? "").trim();
+  if (!vehicleCalendarDate(text)) return text;
+  const [year, month, day] = text.split("-");
+  return `${day}-${month}-${year}`;
+}
+
 export function updateVehicleDateTime(values: Values, dateKey: string, timeKey: string, combined: string): Values {
   if (!combined) return { ...values, [dateKey]: "", [timeKey]: "" };
   const [date, time] = combined.split("T");

@@ -1,3 +1,7 @@
+# Single-line vehicle date and time
+- [x] Display left-side icon, dd-mm-yyyy date and minute-only time on one line; use an interactive Shadcn calendar with time selection and preserve separate SAP values.
+- [x] All 24 focused tests passed; signed-in checks at 1092px, 1600px and 390px confirmed single-line icon/date/time, dd-mm-yyyy dates, interactive calendar and minute-time selection, independent clearing, unchanged values on reopening, right-side desktop totals and no overflow/runtime errors. Preview build OK; no live SAP writes.
+
 # Adjacent vehicle pickers with minute-only times
 - [x] Put LR Number, LR Date, Vehicle Report and Vehicle Release together; use compact controls with left-side icons and minute-only display/selection while retaining unedited source seconds.
 - [x] All 22 focused tests passed; signed-in checks at 1092px, 1600px and 390px confirmed aligned adjacent controls, left-side icons, minute-only popups, independent clearing, right-side desktop totals and no overflow/runtime errors. Preview build OK; no live SAP writes.

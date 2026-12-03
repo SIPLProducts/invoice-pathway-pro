@@ -1,3 +1,5 @@
+import { dmrEntryFields, dmrEntryItems, dmrOcrHeader, isDmrHeaderWeight } from "@/lib/dmrEntryForm";
+import { useSapConnection } from "@/lib/sapConnection";
 import { buildGateCreatePayload, isGateCreate } from "@/lib/gateCreatePayload";
 import { useEffect, useId, useMemo, useState } from "react";
 import { alertError, alertSuccess } from "@/lib/alerts";
@@ -142,6 +144,8 @@ function coerce(v: string, type: FieldDef["type"]): string | number | boolean {
 }
 
 export default function DMRNew() {
+  // Subscribe so a freshly loaded global connection updates submission eligibility.
+  useSapConnection();
   const navigate = useNavigate();
   const apis = useSapApis();
   // New DMR is always Create_Gate_Service. No dropdown.
@@ -175,8 +179,10 @@ export default function DMRNew() {
     []
   ).filter((f) => f.showInForm !== false && f.key);
   // Show every configured field exactly as set up on the API (no hiding).
-  const headerFields = headerFieldsRaw;
-  const itemFields = itemFieldsRaw;
+  const formFields = dmrEntryFields(headerFieldsRaw, GATE_AMOUNT_KEYS);
+  const headerFields = formFields.headerFields;
+  const itemFields = itemFieldsRaw.filter((field) => !isDmrHeaderWeight(field.key));
+  const [lookupMode, setLookupMode] = useState<"PO" | "OBD">("PO");
 
   const [header, setHeader] = useState<Row>(() => ({
     ...emptyRowFromFields(headerFields),
@@ -187,11 +193,6 @@ export default function DMRNew() {
   );
 
   const amountKeys = new Set<string>(GATE_AMOUNT_KEYS as readonly string[]);
-  const plantField = headerFields.find((f) => normKey(f.key) === "plant");
-  const poBoxKeys = new Set([PO_NUMBER_FIELD.key, OBD_FIELD.key]);
-  const gridFields = headerFields.filter(
-    (f) => !amountKeys.has(f.key) && f !== plantField && !poBoxKeys.has(f.key),
-  );
   const amountFields = headerFields.filter((f) => amountKeys.has(f.key));
 
 
@@ -273,19 +274,20 @@ export default function DMRNew() {
     if (!ocr || ocrApplied || !api) return;
     setHeader((prev) => {
       const next = { ...prev };
-      for (const [k, v] of Object.entries(ocr.header ?? {})) {
+      for (const [k, v] of Object.entries(dmrOcrHeader(ocr.header ?? {}, ocr.items ?? [], headerFields))) {
         if (v !== "" && v !== undefined && v !== null) next[k] = v;
       }
       return next;
     });
     if (ocr.items?.length) {
-      setItems(ocr.items.map((row) => ({ ...emptyRowFromFields(itemFields), ...row })));
+      setItems(dmrEntryItems(ocr.items).map((row) => ({ ...emptyRowFromFields(itemFields), ...row })));
     }
     setLowConfidence(lowConfidenceKeys(
       ocr.confidence ?? {},
       ocr.confidenceThreshold ?? 0.7,
       ocr.highlightLowConfidence ?? true,
     ));
+    setLookupMode("PO");
     setOcrApplied(true);
     // Drop OCR data from history so refresh/back never re-fills a later blank form.
     navigate(location.pathname, { replace: true, state: null });
@@ -298,7 +300,7 @@ export default function DMRNew() {
 
   // Fill Line Items (and Vendor/Plant in header) from the PO lines SAP returns.
   useEffect(() => {
-    if (!poLookup.lines.length) return;
+    if (!poLookup.lines.length || lookupMode !== "PO") return;
     const lines = poLookup.lines.map((l) => mapPoLine(l as Row, itemFields));
     setItems(lines.map((r) => ({ ...emptyRowFromFields(itemFields), ...r })));
     const first = poLookup.lines[0] as Row;
@@ -356,8 +358,8 @@ export default function DMRNew() {
     const body: Record<string, unknown> = gate
       ? buildGateCreatePayload(header, items, childKey)
       : pickConfigured(header, headerFieldsRaw);
-    if (!gate && itemFieldsRaw.length) {
-      body[childKey] = items.map((row) => pickConfigured(row, itemFieldsRaw));
+    if (!gate && itemFields.length) {
+      body[childKey] = items.map((row) => pickConfigured(row, itemFields));
     }
 
     if (!proxyConfigured) {
@@ -371,7 +373,7 @@ export default function DMRNew() {
 
     const res = await submit(
       body,
-      gate ? { headerFields: [], itemFields: [], childKey } : { headerFields: headerFieldsRaw, itemFields: itemFieldsRaw, childKey },
+      gate ? { headerFields: [], itemFields: [], childKey } : { headerFields: headerFieldsRaw, itemFields, childKey },
     );
     if (res.ok) {
       const d = (res.data as Record<string, unknown> | undefined) ?? {};
@@ -444,57 +446,79 @@ export default function DMRNew() {
         <div className="space-y-5">
           <div className="space-y-5">
             <Section title={`${api.name} — Header`}>
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-                <div className="space-y-4">
-                  {plantField && (
-                    <div className="max-w-xs">
-                      <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                        {plantField.label || "Plant"}
-                        {plantField.required ? " *" : ""}
-                      </label>
-                        <FieldInput
-                          field={plantField}
-                          attempted={attempted}
-                          lowConfidence={lowConfidence.includes(plantField.key)}
-                          value={header["plant"] as string}
-                          onChange={(v) => { markReviewed(plantField.key); setHeader((h) => ({ ...h, plant: v })); }}
-                        />
-                    </div>
-                  )}
-                  <Grid>
-                    {gridFields.map((f) => (
-                      <Field key={f.key} label={`${f.label || f.key}${f.required ? " *" : ""}`}>
-
-                      <FieldInput
-                        field={f}
-                        attempted={attempted}
-                        lowConfidence={lowConfidence.includes(f.key)}
-                        value={header[f.key] as string | number | boolean}
-                        onChange={(v) => { markReviewed(f.key); setHeader((h) => ({ ...h, [f.key]: v })); }}
-                      />
+              <div className="space-y-4">
+                {formFields.rows.map((row, rowIndex) => (
+                  <div key={rowIndex} data-dmr-row={rowIndex + 1} className={rowIndex === 4
+                    ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6"
+                    : rowIndex === 1 ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(250px,1.4fr)_repeat(3,minmax(0,1fr))]"
+                    : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
+                    {row.map((field) => (
+                      <div key={field.key} className="min-w-0">
+                        {field.key === "po_number" ? (
+                          <>
+                            <label htmlFor="dmr-po-obd" className="mb-1 block text-xs font-medium text-muted-foreground">PO / OBD Number</label>
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <select aria-label="PO or OBD" className="h-9 w-14 shrink-0 border-b bg-background text-xs text-foreground outline-none"
+                                value={lookupMode} onChange={(event) => {
+                                  poLookup.reset();
+                                  obdLookup.reset();
+                                  setLookupMode(event.target.value === "OBD" ? "OBD" : "PO");
+                                }}>
+                                <option value="PO">PO</option><option value="OBD">OBD</option>
+                              </select>
+                              <input id="dmr-po-obd" aria-label={lookupMode === "PO" ? "PO Number" : "OBD Number"}
+                                type="text" className={`h-9 min-w-0 w-full border-b bg-background px-2 text-sm text-foreground outline-none ${lookupMode === "PO" && lowConfidence.includes("po_number") ? "border-warning bg-warning/10" : ""}`}
+                                data-low-confidence={lookupMode === "PO" && lowConfidence.includes("po_number") || undefined}
+                                value={String(header[lookupMode === "PO" ? PO_NUMBER_FIELD.key : OBD_FIELD.key] ?? "")}
+                                onChange={(event) => {
+                                  if (lookupMode === "PO") poLookup.reset(); else obdLookup.reset();
+                                  markReviewed(lookupMode === "PO" ? PO_NUMBER_FIELD.key : OBD_FIELD.key);
+                                  setHeader((current) => ({ ...current, [lookupMode === "PO" ? PO_NUMBER_FIELD.key : OBD_FIELD.key]: event.target.value }));
+                                }}
+                                onKeyDown={(event) => {
+                                  if (event.key !== "Enter") return;
+                                  event.preventDefault();
+                                  if (lookupMode === "PO" && !poLookup.loading) void poLookup.lookup(String(header.po_number ?? ""));
+                                  else if (lookupMode === "OBD" && !obdLookup.loading) void runObdLookup();
+                                }} />
+                              <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 px-2"
+                                disabled={lookupMode === "PO" ? poLookup.loading : obdLookup.loading}
+                                onClick={() => lookupMode === "PO" ? void poLookup.lookup(String(header.po_number ?? "")) : void runObdLookup()}>
+                                {(lookupMode === "PO" ? poLookup.loading : obdLookup.loading)
+                                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Enter"}
+                              </Button>
+                            </div>
+                            {lookupMode === "PO" && lowConfidence.includes("po_number") && <p className="mt-1 text-[11px] font-medium text-warning">Low OCR confidence — review this value.</p>}
+                            {lookupMode === "PO" && poLookup.loading && <p role="status" className="mt-1 text-xs text-muted-foreground">Fetching PO details…</p>}
+                            {lookupMode === "PO" && !poLookup.loading && poLookup.notFound && <p role="alert" className="mt-1 text-xs text-destructive">PO Number not found</p>}
+                            {lookupMode === "PO" && !poLookup.loading && poLookup.error && <p role="alert" className="mt-1 text-xs text-destructive">{poLookup.error}</p>}
+                          </>
+                        ) : (
+                          <Field label={`${field.label}${field.required ? " *" : ""}`}>
+                            <FieldInput field={field} attempted={attempted} lowConfidence={lowConfidence.includes(field.key)}
+                              value={header[field.key]} onChange={(value) => {
+                                markReviewed(field.key);
+                                setHeader((current) => ({ ...current, [field.key]: value }));
+                              }} />
+                          </Field>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ))}
+                {formFields.extras.length > 0 && <Grid>
+                  {formFields.extras.map((field) => (
+                    <Field key={field.key} label={`${field.label || field.key}${field.required ? " *" : ""}`}>
+                      <FieldInput field={field} attempted={attempted} lowConfidence={lowConfidence.includes(field.key)}
+                        value={header[field.key]} onChange={(value) => {
+                          markReviewed(field.key);
+                          setHeader((current) => ({ ...current, [field.key]: value }));
+                        }} />
                     </Field>
                   ))}
-                  {headerFields.length === 0 && (
-                    <div className="col-span-full rounded-lg border-2 border-dashed p-4 text-center text-xs text-muted-foreground">
-                      <div>No request header fields configured for <strong>{api.name}</strong>.</div>
-                      <div className="mt-2 flex flex-wrap justify-center gap-2">
-                        <Button size="sm" variant="outline" onClick={autoGenerateFromResponse}>
-                          Auto-generate from response schema
-                        </Button>
-                        <Button size="sm" variant="ghost" asChild>
-                          <Link to={`/sap/settings/${encodeURIComponent(api.name)}`}>
-                            Open SAP Settings →
-                          </Link>
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                  </Grid>
-                </div>
-
-
+                </Grid>}
                 {amountFields.length > 0 && (
-                  <div className="space-y-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <AmountBox label="Total Invoice Value" value={inr(totalInvoiceValue)} readOnly />
                     {amountFields.map((f) => (
                       <AmountBox
@@ -519,95 +543,6 @@ export default function DMRNew() {
                   </div>
                 )}
               </div>
-            </Section>
-
-            <Section title="Purchase Order Details">
-              <Grid>
-                <Field label={PO_NUMBER_FIELD.label}>
-                  <div className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1">
-                      <input
-                        type="text"
-                        className="h-9 w-full rounded-md border bg-background px-2.5 text-sm outline-none focus:shadow-glow"
-                        value={String(header[PO_NUMBER_FIELD.key] ?? "")}
-                        onChange={(e) => {
-                          poLookup.reset();
-                          setHeader((h) => ({ ...h, [PO_NUMBER_FIELD.key]: e.target.value }));
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            void poLookup.lookup(String(header[PO_NUMBER_FIELD.key] ?? ""));
-                          }
-                        }}
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-9 shrink-0 px-3"
-                      disabled={poLookup.loading}
-                      onClick={() =>
-                        void poLookup.lookup(String(header[PO_NUMBER_FIELD.key] ?? ""))
-                      }
-                    >
-                      {poLookup.loading ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        "Enter"
-                      )}
-                    </Button>
-                  </div>
-                </Field>
-                <Field label={OBD_FIELD.label}>
-                  <div className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1">
-                      <input
-                        type="text"
-                        className="h-9 w-full rounded-md border bg-background px-2.5 text-sm outline-none focus:shadow-glow"
-                        value={String(header[OBD_FIELD.key] ?? "")}
-                        onChange={(e) => {
-                          obdLookup.reset();
-                          setHeader((h) => ({ ...h, [OBD_FIELD.key]: e.target.value }));
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            void runObdLookup();
-                          }
-                        }}
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-9 shrink-0 px-3"
-                      disabled={obdLookup.loading}
-                      onClick={() => void runObdLookup()}
-                    >
-                      {obdLookup.loading ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        "Enter"
-                      )}
-                    </Button>
-                  </div>
-                </Field>
-              </Grid>
-
-              {poLookup.loading && (
-                <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Fetching PO details…
-                </div>
-              )}
-              {!poLookup.loading && poLookup.notFound && (
-                <div className="mt-3 text-xs font-medium text-destructive">PO Number not found</div>
-              )}
-              {!poLookup.loading && poLookup.error && (
-                <div className="mt-3 text-xs font-medium text-destructive">{poLookup.error}</div>
-              )}
             </Section>
 
             <Dialog open={obdOpen} onOpenChange={setObdOpen}>

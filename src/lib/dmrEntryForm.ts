@@ -1,0 +1,62 @@
+import type { FieldDef } from "./sapApisStore";
+
+type Row = Record<string, string | number | boolean>;
+const normalize = (key: string) => key.toLowerCase().replace(/[\s_\-./]+/g, "");
+const weightKeys = new Set(["grossweight", "netweight"]);
+export const isDmrHeaderWeight = (key: string) => weightKeys.has(normalize(key));
+
+const rows: Array<Array<[string, string, FieldDef["type"]?]>> = [
+  [["plant", "Plant"]],
+  [["po_number", "PO / OBD Number"], ["vendor", "Vendor Code"], ["vendor_name", "Vendor Name"], ["gst", "GST"]],
+  [["gate_id", "Gate No"], ["gate_date", "Gate Date", "date"], ["gate_time", "Gate Time", "time"], ["driver_name", "Driver Name"]],
+  [["invoice_no", "DC/Invoice Number"], ["invoice_date", "Invoice Date", "date"], ["mode_of_transport", "Mode of Transport"], ["transporter_name", "Transporter Name"]],
+  [["lr_no", "LR Number"], ["lr_date", "LR Date", "date"], ["vehicle_report_date", "Vehicle Report Date", "date"], ["vehicle_report_time", "Vehicle Report Time", "time"], ["vehicle_release_date", "Vehicle Release Date", "date"], ["vehicle_release_time", "Vehicle Release Time", "time"]],
+  [["eway_bill_no", "E-Way Bill Number"], ["eway_bill_date", "E-Way Bill Date", "date"], ["weighment_ticket_no", "Weighment Ticket Number"]],
+  [["gross_weight", "Gross Weight", "number"], ["net_weight", "Net Weight", "number"]],
+  [["received_date", "Received Date", "date"], ["received_by", "Received By"], ["unloading_location", "Unloading Location"]],
+];
+const aliases: Record<string, string[]> = {
+  gateid: ["GateNo", "GateEntryNo"], vendor: ["VendorCode"], gst: ["GstNumber", "Gstin", "VendorGst"],
+  invoiceno: ["InvoiceNumber"], lrno: ["LrNumber"], ewaybillno: ["EWayBillNumber"], weighmentticketno: ["WeighmentTicketNumber"],
+};
+
+export function dmrEntryFields(configured: FieldDef[], amountKeys: readonly string[]) {
+  const available = configured.filter((field) => field.key && field.showInForm !== false);
+  const used = new Set<string>();
+  const grouped = rows.map((row) => row.map(([key, label, type = "string"]) => {
+    // The lookup uses its own independent PO/OBD values.
+    if (key === "po_number") return { key, label, type, sendToSap: false };
+    const exact = available.find((field) => field.key === key);
+    const matches = available.filter((field) => [key, ...(aliases[normalize(key)] ?? [])].some((name) => normalize(field.key) === normalize(name)));
+    const match = exact ?? (matches.length === 1 ? matches[0] : undefined);
+    if (match) used.add(match.key);
+    return match ? { ...match, label } : { key, label, type, showInForm: true, sendToSap: false };
+  }));
+  const extras = available.filter((field) => !used.has(field.key) && !amountKeys.includes(field.key) && !["ponumber", "obdnumber"].includes(normalize(field.key)));
+  return { rows: grouped, extras, headerFields: [...grouped.flat(), ...extras, ...available.filter((field) => amountKeys.includes(field.key))] };
+}
+
+/** Invoice PO numbers are identifiers, never converted to numeric values. */
+export function dmrOcrHeader(header: Row, items: Row[], fields: FieldDef[]): Row {
+  const out: Row = { ...header };
+  for (const field of fields) {
+    if (Object.prototype.hasOwnProperty.call(header, field.key)) continue;
+    const matches = Object.keys(header).filter((key) => normalize(key) === normalize(field.key));
+    if (matches.length === 1) out[field.key] = header[matches[0]];
+  }
+  const values = Object.entries(header).filter(([key]) => normalize(key) === "ponumber").map(([, value]) => String(value).trim()).filter(Boolean);
+  const itemValues = items.flatMap((item) => Object.entries(item).filter(([key]) => normalize(key) === "ponumber").map(([, value]) => String(value).trim()).filter(Boolean));
+  const candidates = [...new Set(values.length ? values : itemValues)];
+  if (candidates.length === 1) out.po_number = candidates[0];
+  return out;
+}
+
+export function dmrEntryItems(items: Row[]): Row[] {
+  return items.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => !isDmrHeaderWeight(key))));
+}
+
+/** Capture requests the same header-level fields as manual entry. */
+export function dmrOcrFields(header: FieldDef[], items: FieldDef[]) {
+  const grouped = dmrEntryFields(header, []).headerFields;
+  return { headerFields: grouped, itemFields: items.filter((field) => !isDmrHeaderWeight(field.key)) };
+}

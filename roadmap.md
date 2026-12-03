@@ -1,3 +1,10 @@
+# New DMR Entry arrangement and invoice PO lookup
+- [x] Arrange the eight requested rows, remove the separate PO card, and keep whole-DMR weights out of duplicate item inputs.
+- [x] Transfer scanned PO identifiers into the row-2 lookup, preserve PO/OBD actions, and retain configured SAP write mappings.
+- [x] All 180 tests and preview build passed. Signed-in desktop/phone checks verified eight rows, readable PO input, whole-DMR weights, PO/OBD lookup and empty-result retention. Uploaded a synthetic invoice through intercepted OCR: scanned PO preserved leading zeros, Enter loaded PO items and retained invoice/weights, and an intercepted SAP rejection retained values. No live SAP writes or real AI extraction calls.
+- [ ] SAP mapping for document weights and GST awaits a supported header contract; these values remain screen-only.
+- Changed files: `src/pages/DMRNew.tsx`, `src/pages/OCRCapture.tsx`, `src/lib/dmrEntryForm.ts`, `src/lib/dmrEntryForm.test.ts`, `AGENTS.md`, `roadmap.md`, and the approved plan archived as `.lovable/plan/new-dmr-entry-field-arrangement-and-po-lookup-2026-12-03.md` (replacing `.lovable/plan.md`).
+
 # PO count placement and readable search text
 - [x] Move counts/update time immediately left of search on desktop and make typed PO numbers use the readable foreground color.
 - [x] All 11 focused tests and preview build passed; signed-in live checks on desktop/phone verified counts beside search, dark readable numbers in light appearance, light text in dark appearance, focus/blur, matching/unmatched searches, and Clear restoring all 38 POs. No SAP writes.

@@ -425,11 +425,7 @@ export default function DMRNew() {
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_200px] xl:grid-cols-[minmax(0,1fr)_300px]">
                 <div className="min-w-0 space-y-4">
                 {formFields.rows.map((row, rowIndex) => (
-                  <div key={rowIndex} data-dmr-row={rowIndex + 1} className={rowIndex === 1
-                    ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]"
-                    : rowIndex === 4
-                      ? "grid grid-cols-1 gap-3 sm:grid-cols-2 sm:[&_label]:min-h-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,0.85fr)_repeat(2,minmax(0,1.15fr))]"
-                      : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
+                  <div key={rowIndex} data-dmr-row={rowIndex + 1} className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 ${rowIndex === 4 ? "sm:[&_label]:min-h-8" : ""}`}>
                     {row.map((field) => {
                       const pair = vehicleDateTimePair(field, row);
                       if (row.some((candidate) => vehicleDateTimePair(candidate, row)?.time.key === field.key)) return null;
@@ -447,9 +443,9 @@ export default function DMRNew() {
                         {field.key === "po_number" ? (
                           <>
                             <label htmlFor="dmr-po-obd" className="mb-1 block text-xs font-medium text-muted-foreground">PO / OBD Number</label>
-                            <div className="flex min-w-0 items-center gap-1.5">
+                            <div className="grid min-w-0 grid-cols-4 items-center gap-1">
                               <input id="dmr-po-obd" aria-label="PO Number"
-                                type="text" className={`h-9 min-w-16 flex-1 border-b bg-background px-2 text-sm text-foreground outline-none ${lowConfidence.includes("po_number") ? "border-warning bg-warning/10" : ""}`}
+                                type="text" className={`col-span-3 h-9 min-w-0 w-full border-b bg-background px-2 text-sm text-foreground outline-none ${lowConfidence.includes("po_number") ? "border-warning bg-warning/10" : ""}`}
                                 data-low-confidence={lowConfidence.includes("po_number") || undefined}
                                 value={String(header[PO_NUMBER_FIELD.key] ?? "")}
                                 onChange={(event) => {
@@ -463,7 +459,7 @@ export default function DMRNew() {
                                   if (!poLookup.loading) void poLookup.lookup(String(header.po_number ?? ""));
 
                                 }} />
-                              <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 px-2"
+                              <Button type="button" size="sm" variant="outline" className="h-9 min-w-0 w-full px-0 text-[11px]"
                                 disabled={poLookup.loading}
                                 onClick={() => void poLookup.lookup(String(header.po_number ?? ""))}>
                                 {poLookup.loading

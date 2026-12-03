@@ -37,7 +37,7 @@ export function DmrVehicleDateTimeField({ pair, date, time, attempted, lowConfid
       <label htmlFor={`${id}-trigger`} className="mb-1 block text-xs font-medium text-muted-foreground">
         {pair.label}{pair.date.required || pair.time.required ? " *" : ""}
       </label>
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 items-center gap-0.5">
         <Popover onOpenChange={(open) => {
           if (!open) return;
           setDraftDate(String(date ?? "").trim());
@@ -50,14 +50,14 @@ export function DmrVehicleDateTimeField({ pair, date, time, attempted, lowConfid
               data-dmr-field={pair.date.key} data-low-confidence={lowConfidence || undefined}
               data-filled={hasValue} data-field-state={invalidFields.length ? "invalid" : hasValue ? "filled" : "empty"}
               aria-invalid={invalidFields.length > 0} aria-describedby={description ? `${id}-details` : undefined}
-              className={`portal-input h-9 min-w-0 flex-1 justify-start gap-1 px-1 text-left font-normal text-foreground ${lowConfidence ? "border-warning bg-warning/10" : ""}`}>
-              <CalendarClock className="h-3.5 w-3.5 shrink-0" />
-              <span className="min-w-0 whitespace-nowrap text-[11px] leading-4 tabular-nums">
+              className={`portal-input h-9 min-w-0 flex-1 justify-start gap-0.5 px-0.5 text-left font-normal text-foreground ${lowConfidence ? "border-warning bg-warning/10" : ""}`}>
+              <CalendarClock className="h-3 w-3 shrink-0" />
+              <span className="min-w-0 whitespace-nowrap text-[10px] leading-4 tabular-nums">
                 {vehicleDateLabel(date) || "—"} {vehicleTimeLabel(time) || "—"}
               </span>
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] space-y-2 p-3">
+          <PopoverContent align="end" className="max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-2rem)] space-y-2 overflow-y-auto p-3">
             <p className="text-xs font-medium">{pair.label}</p>
             <Calendar mode="single" selected={calendarDate} defaultMonth={calendarDate} required
               initialFocus className="pointer-events-auto p-0"
@@ -81,9 +81,9 @@ export function DmrVehicleDateTimeField({ pair, date, time, attempted, lowConfid
             </div>
           </PopoverContent>
         </Popover>
-        {hasValue && <Button type="button" variant="ghost" size="icon" className="h-9 w-4 shrink-0"
+        {hasValue && <Button type="button" variant="ghost" size="icon" className="h-9 w-3 shrink-0"
           aria-label={`Clear ${pair.label}`} title={`Clear ${pair.label}`} onClick={() => onChange("")}>
-          <X className="h-3.5 w-3.5" />
+          <X className="h-3 w-3" />
         </Button>}
       </div>
       {description && <div id={`${id}-details`} className="mt-1 text-xs">

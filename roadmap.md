@@ -1,3 +1,8 @@
+# Create DMR equal-column alignment
+- [x] Use equal four-column header rows, align LR/vehicle fields with adjacent rows, and split PO input/Enter into three/one parts inside its column; preserve the existing right-side totals widths.
+- [x] All 24 focused tests passed; signed-in checks at 1092px, 1600px and 390px verified equal column edges across PO/invoice/LR rows, PO three/one tracks, click/keyboard lookup with leading zeros, independent single-line date/time selections and unchanged 200px/300px totals. Bounded vehicle popovers so mouse confirmation remains reachable on short screens. Preview build OK; no live SAP writes.
+- [x] Read Create DMR header/extra/totals layouts, field grouping, PO-only lookup and the vehicle picker’s sole screen usage; corrected only the requested header presentation and preserved other screens, saved settings and existing records.
+
 # Complete GRN item requests
 - [x] Map every actual item in automatic requests, use entered serials or quoted-space blanks, preserve templates and map submitted receipt storage correctly.
 - [x] All 69 focused tests passed; signed-in desktop/phone intercepted requests contained four locations and entered/blank serials; Check/No sent no writes, rejected posts retained edits, and receipt Print/Cancel sent no extra writes. Preview build OK; no live SAP writes or settings/settled-record changes.

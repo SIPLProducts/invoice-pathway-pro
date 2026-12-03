@@ -1,7 +1,7 @@
 # Service Entry: Post SES and Cancel SES controls
 
 ## Requested changes
-- Replace the **Editing Status** dropdown choices with **Post SES** and **Cancel**, defaulting to Post SES. Treat this as an action selection, not a filter for Draft/Saved records.
+- Rename **Editing Status** to **Action** and replace its dropdown choices with **Post SES** and **Cancel**, defaulting to Post SES. Treat this as an action selection, not a filter for Draft/Saved records.
 - At the top of Service Entry Sheets, show **Post SES** and **Reset** when Post SES is selected; show **Cancel SES** and **Reset** when Cancel is selected. Match the existing GRN action-button presentation.
 - Keep the selected DMR’s related data in the Service Entry Sheets table, with its existing Edit and Display actions and prefilled details.
 - Show the table’s **Create** button when no DMR is selected. Hide it when a DMR is selected, including the Create button inside that DMR’s editable form, so it cannot bypass the new action flow.

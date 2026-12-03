@@ -11,9 +11,8 @@ const rows: Array<Array<[string, string, FieldDef["type"]?]>> = [
   [["gate_id", "Gate No"], ["gate_date", "Gate Date", "date"], ["gate_time", "Gate Time", "time"], ["driver_name", "Driver Name"]],
   [["invoice_no", "DC/Invoice Number"], ["invoice_date", "Invoice Date", "date"], ["mode_of_transport", "Mode of Transport"], ["transporter_name", "Transporter Name"]],
   [["lr_no", "LR Number"], ["lr_date", "LR Date", "date"], ["vehicle_report_date", "Vehicle Report Date", "date"], ["vehicle_report_time", "Vehicle Report Time", "time"], ["vehicle_release_date", "Vehicle Release Date", "date"], ["vehicle_release_time", "Vehicle Release Time", "time"]],
-  [["eway_bill_no", "E-Way Bill Number"], ["eway_bill_date", "E-Way Bill Date", "date"], ["weighment_ticket_no", "Weighment Ticket Number"]],
-  [["gross_weight", "Gross Weight", "number"], ["net_weight", "Net Weight", "number"]],
-  [["received_date", "Received Date", "date"], ["received_by", "Received By"], ["unloading_location", "Unloading Location"]],
+  [["eway_bill_no", "E-Way Bill Number"], ["eway_bill_date", "E-Way Bill Date", "date"], ["weighment_ticket_no", "Weight Ticket Number"], ["gross_weight", "Gross Weight", "number"]],
+  [["net_weight", "Net Weight", "number"], ["received_date", "Received Date", "date"], ["received_by", "Received By"], ["unloading_location", "Unloading Location"]],
 ];
 const aliases: Record<string, string[]> = {
   gateid: ["GateNo", "GateEntryNo"], vendor: ["VendorCode"], gst: ["GstNumber", "Gstin", "VendorGst"],

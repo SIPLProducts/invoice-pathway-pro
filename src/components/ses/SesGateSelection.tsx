@@ -17,10 +17,10 @@ export function SesGateSelection({ selection, editing, onClear }: {
     <aside aria-label="Selection" className="min-w-0 rounded-xl bg-gradient-primary p-4 text-primary-foreground shadow-card md:sticky md:top-4">
       <h3 className="mb-2 font-display text-base font-semibold">Selection</h3>
       <div className="space-y-1.5">
-        <Label className="text-xs font-semibold text-primary-foreground/90">Gate ID</Label>
+        <Label className="text-xs font-semibold text-primary-foreground/90">DMR No</Label>
         <GateSearch key={lookup.active ? "po" : "all"} ids={lookup.ids} value={gate.id} loading={lookup.loading || gate.loading} disabled={!editing} onPick={(id) => void selection.pick(id)} />
-        {lookup.loading && <p role="status" className="text-xs">Searching Gate IDs…</p>}
-        {lookup.active && !lookup.loading && !lookup.error && <p role="status" className="text-xs">{lookup.ids.length ? `${lookup.ids.length} Gate ID${lookup.ids.length === 1 ? "" : "s"} found` : "No Gate IDs found for this PO Number."}</p>}
+        {lookup.loading && <p role="status" className="text-xs">Searching DMRs…</p>}
+        {lookup.active && !lookup.loading && !lookup.error && <p role="status" className="text-xs">{lookup.ids.length ? `${lookup.ids.length} DMR${lookup.ids.length === 1 ? "" : "s"} found` : "No DMRs found for this PO Number."}</p>}
         {gate.loading && <p role="status" className="text-xs">Loading DMR status…</p>}
         {(lookup.error || gate.error) && <p role="alert" className="break-words text-xs">{lookup.error || gate.error}</p>}
         {(lookup.active || gate.id) && <div className="flex flex-wrap items-end justify-between gap-2 pt-2">

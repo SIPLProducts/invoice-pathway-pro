@@ -197,7 +197,7 @@ export default function GRNCreate() {
     if (!gateId || !canWriteGrn(h.action) || busy) return;
     const id = gateId;
     if (isCancel) {
-      if (!(await confirmAction(`Cancel GRN for Gate ${id}?`, [{ label: "Gate ID", value: id }, { label: "Action", value: "Reverse the material document in SAP" }], "Yes, cancel", "danger"))) return;
+      if (!(await confirmAction(`Cancel GRN for Gate ${id}?`, [{ label: "DMR No", value: id }, { label: "Action", value: "Reverse the material document in SAP" }], "Yes, cancel", "danger"))) return;
       const r = await grnCancel.post(id, {});
       if (!r.ok) { await alertError("Cancel failed", r.error); return; }
       resetAfterSuccess();
@@ -226,7 +226,7 @@ export default function GRNCreate() {
       return;
     }
     if (!configured && !body.PostingDate) { setMissingPostDate(true); await alertError("Posting Date is required"); return; }
-    if (!(await confirmAction("Post GRN?", [{ label: "Gate ID", value: id }, { label: "Line item count", value: String(itemCount) }], "Yes", "success", "No"))) return;
+    if (!(await confirmAction("Post GRN?", [{ label: "DMR No", value: id }, { label: "Line item count", value: String(itemCount) }], "Yes", "success", "No"))) return;
     const r = await grnPost.post(id, body);
     if (!r.ok) { await alertError("Post failed", r.error); return; }
     const documents = r.documents ?? (r.data ? [r.data] : []);
@@ -356,10 +356,10 @@ export default function GRNCreate() {
         <div className="order-first min-w-0 md:order-last md:col-span-4 lg:col-span-3">
           <div className="rounded-xl bg-gradient-primary p-4 text-primary-foreground shadow-card md:sticky md:top-4">
             <h3 className="mb-2 font-display text-base font-semibold">Selection</h3>
-          <div className="space-y-1.5 "><Label className="text-xs font-semibold text-primary-foreground/90">Gate ID</Label>
+          <div className="space-y-1.5 "><Label className="text-xs font-semibold text-primary-foreground/90">DMR No</Label>
             <GateSearch key={`${freshVersion}-${poLookup.active ? `po-${h.poNumber}` : "all"}`} ids={gateIds} value={gateId} loading={gateLoading || poLookup.loading || (!poLookup.active && proxy.loading)} onPick={(id) => void pickGate(id)} />
-            {poLookup.loading && <p role="status" className="text-xs">Searching Gate IDs…</p>}
-            {poLookup.active && !poLookup.loading && !poLookup.error && <p role="status" className="text-xs">{poLookup.ids.length ? `${poLookup.ids.length} Gate ID${poLookup.ids.length === 1 ? "" : "s"} found` : "No eligible Gate IDs found for this PO Number."}</p>}
+            {poLookup.loading && <p role="status" className="text-xs">Searching DMRs…</p>}
+            {poLookup.active && !poLookup.loading && !poLookup.error && <p role="status" className="text-xs">{poLookup.ids.length ? `${poLookup.ids.length} DMR${poLookup.ids.length === 1 ? "" : "s"} found` : "No eligible DMRs found for this PO Number."}</p>}
             {(poLookup.error || gateError) && <p role="alert" className="break-words text-xs">{poLookup.error || gateError}</p>}
             {gateId && <div className="truncate pt-1 text-xs">{gateId}{h.vendorName ? ` · ${h.vendorName}` : ""}</div>}
             {(poLookup.active || gateId) && (

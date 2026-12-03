@@ -22,7 +22,7 @@ export function grnResultDetails(documents: Record<string, unknown>[], gateId: s
     return doc ? `${doc}${year && year !== "0" ? ` / ${year}` : ""}` : "";
   };
   return (documents.length ? documents : [{}]).flatMap((row, index) => {
-    const details = [{ label: "Gate ID", value: read(row, "gate_id") || gateId, newGroup: index > 0 }];
+    const details = [{ label: "DMR No", value: read(row, "gate_id") || gateId, newGroup: index > 0 }];
     const material = reference(row, cancelled ? "cancel_ref_doc" : "material_doc", cancelled ? "cancel_ref_year" : "material_doc_year");
     if (material) details.push({ label: "Material Document", value: material, newGroup: false });
     const reversal = cancelled ? reference(row, "material_doc", "material_doc_year") : "";

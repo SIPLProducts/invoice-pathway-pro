@@ -19,7 +19,7 @@ export function GateSearch({ ids, value, loading, disabled = false, onPick }: { 
       e.preventDefault();
       const exact = ids.find((id) => id === q.trim());
       const pick = exact ?? (open ? list[hi] : undefined);
-      if (pick) choose(pick); else if (q.trim()) toast.error(`Gate ID ${q.trim()} not found`);
+      if (pick) choose(pick); else if (q.trim()) toast.error(`DMR No ${q.trim()} not found`);
     }
   };
   return (
@@ -27,8 +27,8 @@ export function GateSearch({ ids, value, loading, disabled = false, onPick }: { 
       <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         className="h-9 bg-background pl-8 font-mono text-foreground"
-        placeholder={loading ? "Loading Gate IDs…" : "Search or enter Gate ID"}
-        aria-label="Gate ID"
+        placeholder={loading ? "Loading DMRs…" : "Search or enter DMR No"}
+        aria-label="DMR No"
         value={q}
         disabled={loading || disabled}
         onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }}
@@ -38,7 +38,7 @@ export function GateSearch({ ids, value, loading, disabled = false, onPick }: { 
       />
       {open && !loading && !disabled && (
         <div className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg">
-          {list.length === 0 ? <p className="px-2 py-1.5 text-xs text-muted-foreground">No matching Gate ID</p> :
+          {list.length === 0 ? <p className="px-2 py-1.5 text-xs text-muted-foreground">No matching DMR No</p> :
             list.map((id, i) => (
               <Button key={id} type="button" variant="ghost" onMouseDown={(e) => e.preventDefault()} onClick={() => choose(id)} onMouseEnter={() => setHi(i)}
                 className={`flex w-full justify-start rounded px-2 py-1.5 text-left font-mono text-sm ${i === hi ? "bg-accent text-accent-foreground" : ""}`}>{id}</Button>

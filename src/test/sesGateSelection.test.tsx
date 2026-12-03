@@ -37,10 +37,10 @@ describe("Service Entry all Gates and selected data", () => {
   });
   it("searches by keyboard and fills selected fields and new items without seeding sample sheet 172", async () => {
     render(<SESCreate />);
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Gate ID" })).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "DMR No" })).not.toBeDisabled());
     fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "00410000750" } });
     fireEvent.keyDown(screen.getByRole("textbox", { name: "PO Number" }), { key: "Enter" });
-    fireEvent.focus(screen.getByRole("textbox", { name: "Gate ID" }));
+    fireEvent.focus(screen.getByRole("textbox", { name: "DMR No" }));
     fireEvent.click(await screen.findByRole("button", { name: "2008260015" }));
     expect(await screen.findByText("SES POSTED")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("00410000750");
@@ -59,8 +59,8 @@ describe("Service Entry all Gates and selected data", () => {
   });
   it("opens selected Gate data in Display without allowing edits or unsaved approval/deletion", async () => {
     render(<SESCreate />);
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Gate ID" })).not.toBeDisabled());
-    fireEvent.focus(screen.getByRole("textbox", { name: "Gate ID" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "DMR No" })).not.toBeDisabled());
+    fireEvent.focus(screen.getByRole("textbox", { name: "DMR No" }));
     fireEvent.click(await screen.findByRole("button", { name: "2008260015" }));
     fireEvent.click(await screen.findByRole("button", { name: "Display Gate 2008260015" }));
     expect(screen.getByRole("textbox", { name: "Reference Purchase Order *" })).toHaveValue("00410000750");
@@ -75,14 +75,14 @@ describe("Service Entry all Gates and selected data", () => {
   });
   it("Clear restores all Gates and clears selected header data", async () => {
     render(<SESCreate />);
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Gate ID" })).not.toBeDisabled());
-    fireEvent.focus(screen.getByRole("textbox", { name: "Gate ID" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "DMR No" })).not.toBeDisabled());
+    fireEvent.focus(screen.getByRole("textbox", { name: "DMR No" }));
     fireEvent.click(await screen.findByRole("button", { name: "2008260015" }));
     await screen.findByText("SES POSTED");
     fireEvent.click(within(screen.getByRole("complementary", { name: "Selection" })).getByRole("button", { name: "Clear" }));
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
     expect(screen.queryByRole("cell", { name: "2008260015" })).not.toBeInTheDocument();
-    fireEvent.focus(screen.getByRole("textbox", { name: "Gate ID" }));
+    fireEvent.focus(screen.getByRole("textbox", { name: "DMR No" }));
     expect(await screen.findByRole("button", { name: "2008260017" })).toBeInTheDocument();
   });
   it("does not select or search when editing is disabled", async () => {

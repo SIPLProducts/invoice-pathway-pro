@@ -35,13 +35,13 @@ export function singleGrnGate(ids: string[]): string | undefined {
 
 export function checkGrnSelection(input: { gateId: string; action: string; postApi: SapApi | null; cancelApi: SapApi | null; date: string; rows: Record<string, string | boolean>[] }): string[] {
   const issues: string[] = [];
-  if (!input.gateId.trim()) issues.push("Select a Gate ID first.");
+  if (!input.gateId.trim()) issues.push("Select a DMR No first.");
   if (!isGrnDisplay(input.action) && !canWriteGrn(input.action)) issues.push("Select an Action first.");
   if (isGrnDisplay(input.action)) return issues;
   const api = input.action === "A04 Cancel" ? input.cancelApi : input.postApi;
-  if (canWriteGrn(input.action) && (!api || api.status !== "Active" || api.method !== "POST" || !api.endpoint.includes("{gate_id}"))) issues.push("Configure an active POST API with a Gate ID placeholder for the selected action.");
+  if (canWriteGrn(input.action) && (!api || api.status !== "Active" || api.method !== "POST" || !api.endpoint.includes("{gate_id}"))) issues.push("Configure an active POST API with a DMR No placeholder for the selected action.");
   if (input.action === "A01 Goods Receipt") {
-    if (!countGrnItemLines(input.rows)) issues.push("Select a Gate ID with item lines.");
+    if (!countGrnItemLines(input.rows)) issues.push("Select a DMR No with item lines.");
     if (!usesConfiguredGrnRequest(api) && missingGrnInputs(input.rows).length) issues.push("Enter the required item numbers and storage locations.");
     try {
       const body = resolveGrnRequest(api, input.date, input.rows);

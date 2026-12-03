@@ -51,7 +51,7 @@ describe("GRN PO Search", () => {
 });
 describe("read-only GRN Check", () => {
   it("requires a Gate and action", () => {
-    expect(checkGrnSelection({ ...valid, gateId: "", action: "" })).toEqual(["Select a Gate ID first.", "Select an Action first."]);
+    expect(checkGrnSelection({ ...valid, gateId: "", action: "" })).toEqual(["Select a DMR No first.", "Select an Action first."]);
   });
   it("validates the selected single JSON without changing screen quantity or saved JSON", () => {
     const original = structuredClone(valid);

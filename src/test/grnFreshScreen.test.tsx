@@ -26,8 +26,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 async function populate() {
-  fireEvent.change(screen.getByRole("textbox", { name: "Gate ID" }), { target: { value: "2008260015" } });
-  fireEvent.keyDown(screen.getByRole("textbox", { name: "Gate ID" }), { key: "Enter" });
+  fireEvent.change(screen.getByRole("textbox", { name: "DMR No" }), { target: { value: "2008260015" } });
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "DMR No" }), { key: "Enter" });
   await waitFor(() => expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("7"));
   fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "A01 Goods Receipt" } });
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Vendor" }), { button: 0, ctrlKey: false });
@@ -43,7 +43,7 @@ describe("fresh GRN after successful posting", () => {
     scroller.scrollLeft = 800;
     fireEvent.click(screen.getByRole("button", { name: "Post" }));
     await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole("textbox", { name: "Gate ID" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("");
     expect(screen.getAllByRole("combobox")[0]).toHaveValue("");
@@ -58,7 +58,7 @@ describe("fresh GRN after successful posting", () => {
     expect(screen.getByRole("dialog", { name: "Receipt" })).toHaveTextContent("2008260015");
     expect(screen.getByRole("dialog", { name: "Receipt" })).toHaveTextContent("7");
     fireEvent.click(screen.getByRole("button", { name: "Close receipt" }));
-    expect(screen.getByRole("textbox", { name: "Gate ID" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue("");
     expect(mocks.post).toHaveBeenCalledTimes(1);
   });
   it.each(["rejection", "No"])("preserves edits and tabs on %s without refreshing", async (outcome) => {
@@ -68,7 +68,7 @@ describe("fresh GRN after successful posting", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post" }));
     await waitFor(() => expect(mocks.confirm).toHaveBeenCalled());
     if (outcome === "rejection") await waitFor(() => expect(mocks.error).toHaveBeenCalled());
-    expect(screen.getByRole("textbox", { name: "Gate ID" })).toHaveValue("2008260015");
+    expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue("2008260015");
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("4700000181");
     expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("7");
     expect(screen.getByRole("tab", { name: "Vendor" })).toHaveAttribute("aria-selected", "true");
@@ -98,7 +98,7 @@ describe("fresh GRN after successful posting", () => {
     await waitFor(() => expect(mocks.success).toHaveBeenCalled());
     expect(mocks.post).toHaveBeenCalledExactlyOnceWith("2008260015", {});
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("textbox", { name: "Gate ID" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("");
     expect(screen.getAllByRole("combobox")[0]).toHaveValue("");
@@ -109,7 +109,7 @@ describe("fresh GRN after successful posting", () => {
     mocks.proxyError = { message: "Refresh unavailable" }; rerender(<GRNCreate />);
     await act(async () => dismiss());
     expect(screen.queryByRole("dialog", { name: "Receipt" })).not.toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Gate ID" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue("");
     expect(mocks.post).toHaveBeenCalledTimes(1);
   });
   it.each(["rejection", "No"])("preserves cancellation data on %s without refreshing", async (outcome) => {
@@ -121,7 +121,7 @@ describe("fresh GRN after successful posting", () => {
     await waitFor(() => expect(mocks.confirm).toHaveBeenCalled());
     if (outcome === "rejection") await waitFor(() => expect(mocks.error).toHaveBeenCalled());
     else expect(mocks.post).not.toHaveBeenCalled();
-    expect(screen.getByRole("textbox", { name: "Gate ID" })).toHaveValue("2008260015");
+    expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue("2008260015");
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("4700000181");
     expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("7");
     expect(screen.getAllByRole("combobox")[0]).toHaveValue("A04 Cancel");
@@ -143,7 +143,7 @@ describe("GRN automatic single-Gate selection", () => {
     if (trigger === "button") fireEvent.click(screen.getByRole("button", { name: "Search PO" }));
     else fireEvent.keyDown(screen.getByRole("textbox", { name: "PO Number" }), { key: "Enter" });
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("7"));
-    expect(screen.getByRole("textbox", { name: "Gate ID" })).toHaveValue(gate.gate_id);
+    expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue(gate.gate_id);
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("410000810");
     expect(screen.getAllByRole("combobox")[0]).toHaveValue("A01 Goods Receipt");
     expect(date).toHaveValue("2026-12-02");
@@ -156,12 +156,12 @@ describe("GRN automatic single-Gate selection", () => {
     render(<GRNCreate />);
     fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "410000810" } });
     fireEvent.click(screen.getByRole("button", { name: "Search PO" }));
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Gate ID" })).not.toBeDisabled());
-    expect(screen.getByRole("textbox", { name: "Gate ID" })).toHaveValue("");
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "DMR No" })).not.toBeDisabled());
+    expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("");
     expect(mocks.read).toHaveBeenCalledTimes(1);
-    fireEvent.change(screen.getByRole("textbox", { name: "Gate ID" }), { target: { value: gate.gate_id } });
-    fireEvent.keyDown(screen.getByRole("textbox", { name: "Gate ID" }), { key: "Enter" });
+    fireEvent.change(screen.getByRole("textbox", { name: "DMR No" }), { target: { value: gate.gate_id } });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "DMR No" }), { key: "Enter" });
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("7"));
     expect(mocks.post).not.toHaveBeenCalled();
   });
@@ -171,8 +171,8 @@ describe("GRN automatic single-Gate selection", () => {
     else mocks.read.mockRejectedValueOnce(new Error("SAP unavailable"));
     fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "410000810" } });
     fireEvent.click(screen.getByRole("button", { name: "Search PO" }));
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Gate ID" })).not.toBeDisabled());
-    expect(screen.getByRole("textbox", { name: "Gate ID" })).toHaveValue("");
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "DMR No" })).not.toBeDisabled());
+    expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("");
     expect(mocks.read).toHaveBeenCalledTimes(2);
     expect(mocks.post).not.toHaveBeenCalled();
@@ -186,7 +186,7 @@ describe("GRN automatic single-Gate selection", () => {
     if (action === "new PO") fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "410000811" } });
     else await act(async () => { fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${action}$`) })); });
     await act(async () => { finish([{ GateId: gate.gate_id }]); });
-    expect(screen.getByRole("textbox", { name: "Gate ID" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("");
     expect(mocks.read).toHaveBeenCalledTimes(1);
     expect(mocks.post).not.toHaveBeenCalled();
@@ -200,7 +200,7 @@ describe("GRN automatic single-Gate selection", () => {
     await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole("button", { name: /^Clear$/ }));
     await act(async () => { finish([matching]); });
-    expect(screen.getByRole("textbox", { name: "Gate ID" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("");
   });

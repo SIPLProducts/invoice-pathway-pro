@@ -24,7 +24,7 @@ export function SesList({ sheets, onOpen, onCreate }: { sheets: SesSheet[]; onOp
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-muted/60 text-xs text-muted-foreground"><tr>
-            {["Service Entry Sheet", "Gate ID", "Supplier", "Reference PO", "Stated Amount Incl. Tax", "Name", "Document Status", "Approval Status", "Created On", "Actions"].map((h) =>
+            {["Service Entry Sheet", "DMR No", "Supplier", "Reference PO", "Stated Amount Incl. Tax", "Name", "Document Status", "Approval Status", "Created On", "Actions"].map((h) =>
               <th key={h} className="whitespace-nowrap px-3 py-2 text-left font-medium">{h}</th>)}
           </tr></thead>
           <tbody>

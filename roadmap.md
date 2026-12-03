@@ -1,3 +1,7 @@
+# Rename Gate ID to DMR No on GRN and Service Entry
+- [x] Rename only the requested visible labels and messages; preserve saved API names, SAP identifiers and all other screens.
+- [x] All 42 focused tests passed; signed-in desktop/phone checks verified one/multiple/empty counts, automatic GRN selection with loaded data, Service Entry list wording and confirmation details. Preview build OK; no runtime errors or SAP writes.
+
 # GRN single-Gate automatic selection
 - [x] Filter PO search results and automatically load the only distinct Gate; preserve multiple-Gate selection and existing SAP contracts.
 - [x] All 76 focused tests passed. Signed-in live desktop/phone checks verified PO 410000810 automatically selects Gate 2008260014, loads its quantity/header/status and clears correctly; no runtime errors or SAP writes. Preview build OK.

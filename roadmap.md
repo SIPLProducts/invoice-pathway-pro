@@ -1,3 +1,7 @@
+# M2 — Dynamic receipt forms
+- [x] Add DMR/DSR/DER selection with confirmed reset and independent form sessions, preserving existing fields and SAP contracts.
+- [x] All 273 frontend tests passed in 41 files (22 new M2 tests); signed-in 1111px/390px checks verified Cancel/confirm switching, configured PO hydration, rejection retention, success navigation and identical DMR/DSR/DER requests. Eight intercepted posts, no live SAP or database writes; preview build OK. Completion report lists exact changed files and verification limits. M2 only; no subsequent milestone started.
+
 # Connect Post SES to SAP
 - [x] Add the configured Post SES action, shared line-item Performance Date and exact two-field request with confirmation and preserved failures.
 - [x] Show returned SES/material-document results, reset and reload DMRs after success. All 38 focused SES/GRN tests passed, then 20 final SES tests passed; signed-in desktop/phone intercepted checks verified missing-date guidance, synchronized dates, No, exactly one exact request, result details, fresh reset and updated DMR status. Preview build OK; no live SAP writes.

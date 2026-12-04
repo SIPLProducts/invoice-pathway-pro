@@ -3,8 +3,9 @@ import { vehicleDateTimePair, updateVehicleDateTime } from "@/lib/dmrVehicleDate
 import { DmrVehicleDateTimeField } from "@/components/DmrVehicleDateTimeField";
 import { useSapConnection } from "@/lib/sapConnection";
 import { buildGateCreatePayload, isGateCreate } from "@/lib/gateCreatePayload";
-import { useEffect, useId, useMemo, useState } from "react";
-import { alertError, alertSuccess } from "@/lib/alerts";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
+import { RECEIPT_TYPES, receiptEntryDirty, receiptSwitchNeedsConfirmation, type ReceiptType } from "@/lib/receiptEntry";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -130,6 +131,40 @@ function coerce(v: string, type: FieldDef["type"]): string | number | boolean {
 }
 
 export default function DMRNew() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [receiptType, setReceiptType] = useState<ReceiptType>("DMR");
+  const [switching, setSwitching] = useState(false);
+  const state = useRef({ dirty: false, busy: false });
+  const switchLock = useRef(false);
+  const reportState = useCallback((dirty: boolean, busy: boolean) => { state.current = { dirty, busy }; }, []);
+  const switchType = async (next: ReceiptType) => {
+    if (next === receiptType || state.current.busy || switchLock.current) return;
+    switchLock.current = true;
+    setSwitching(true);
+    try {
+      if (receiptSwitchNeedsConfirmation(receiptType, next, state.current.dirty)) {
+        const confirmed = await confirmAction("Discard unsaved entries?", `Switch to ${next} and clear the current form?`, "Yes, switch", "warning");
+        if (!confirmed) return;
+      }
+      // Discard pending OCR navigation data even if settings have not loaded yet.
+      if (location.state) navigate(location.pathname, { replace: true, state: null });
+      state.current = { dirty: false, busy: false };
+      setReceiptType(next);
+    } finally {
+      switchLock.current = false;
+      setSwitching(false);
+    }
+  };
+  return <ReceiptEntryForm key={receiptType} receiptType={receiptType} switching={switching} onSwitch={switchType} reportState={reportState} />;
+}
+
+function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
+  receiptType: ReceiptType;
+  switching: boolean;
+  onSwitch: (type: ReceiptType) => Promise<void>;
+  reportState: (dirty: boolean, busy: boolean) => void;
+}) {
   // Subscribe so a freshly loaded global connection updates submission eligibility.
   useSapConnection();
   const navigate = useNavigate();
@@ -256,7 +291,7 @@ export default function DMRNew() {
   const [lowConfidence, setLowConfidence] = useState<string[]>([]);
   const markReviewed = (key: string) => setLowConfidence((keys) => keys.filter((keyName) => keyName !== key));
   useEffect(() => {
-    if (!ocr || ocrApplied || !api) return;
+    if (receiptType !== "DMR" || !ocr || ocrApplied || !api) return;
     setHeader((prev) => {
       const next = { ...prev };
       for (const [k, v] of Object.entries(dmrOcrHeader(ocr.header ?? {}, ocr.items ?? [], headerFields))) {
@@ -280,6 +315,11 @@ export default function DMRNew() {
 
   const { submit, loading, proxyConfigured } = useSapCreate(api ?? null);
   const poLookup = useSapPoLookup();
+  // Reset invalidates pending lookups; keyed sessions isolate late results as well.
+  const resetLookup = poLookup.reset;
+  useEffect(() => () => resetLookup(), [resetLookup]);
+  const dirty = receiptEntryDirty(header, items, { ...emptyRowFromFields(headerFields), ...PO_DEFAULTS }, emptyRowFromFields(itemFields), itemFields.length > 0);
+  useEffect(() => { reportState(dirty, loading); }, [dirty, loading, reportState]);
 
   // Fill Line Items (and Vendor/Plant in header) from the PO lines SAP returns.
   useEffect(() => {
@@ -356,7 +396,7 @@ export default function DMRNew() {
       const norm = (k: string) => k.toLowerCase().replace(/_/g, "");
       const want = norm(api.rowKey ?? "GateId");
       const idKey = Object.keys(d).find((k) => norm(k) === want) ?? Object.keys(d).find((k) => norm(k) === "gateid");
-      await alertSuccess("DMR created", idKey ? [{ label: "Gate ID", value: String(d[idKey] ?? "") }] : undefined);
+      await alertSuccess(`${receiptType} created`, idKey ? [{ label: "Gate ID", value: String(d[idKey] ?? "") }] : undefined);
       navigate("/dmr/sap-gate-entries");
     } else {
       const sapErr = (res.sapBody as { error?: { hint?: string; code?: string } } | undefined)
@@ -384,8 +424,7 @@ export default function DMRNew() {
         <ArrowLeft className="h-4 w-4" /> Back to DMR list
       </Link>
       <PageHeader
-        title="New DMR Entry"
-        description="Capture a daily material receipt — fields are driven by the selected SAP API configuration."
+        title={`New ${receiptType} Entry`}
         actions={
           <div className="flex shrink-0 flex-nowrap items-center gap-2">
             <Button variant="success" size="sm">
@@ -399,11 +438,22 @@ export default function DMRNew() {
               disabled={loading || !api}
             >
               <Send className="h-4 w-4" />
-              {loading ? "Submitting…" : "Save DMR"}
+              {loading ? "Submitting…" : `Save ${receiptType}`}
             </Button>
           </div>
         }
       />
+
+      <div role="radiogroup" aria-label="Receipt type" className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {RECEIPT_TYPES.map((type) => (
+          <Button key={type.id} type="button" role="radio" aria-checked={receiptType === type.id}
+            variant={receiptType === type.id ? "default" : "outline"}
+            disabled={loading || switching} className="h-auto min-h-11 justify-start whitespace-normal px-3 py-2 text-left"
+            onClick={() => void onSwitch(type.id)}>
+            <span className="font-semibold">{type.id}</span><span className="text-xs">{type.name}</span>
+          </Button>
+        ))}
+      </div>
 
       {ocrApplied && (
         <div className={`mb-5 rounded-xl border p-3 text-sm ${lowConfidence.length ? "border-warning/50 bg-warning/10" : "border-primary/30 bg-gradient-surface"}`}>
@@ -421,7 +471,7 @@ export default function DMRNew() {
       ) : (
         <div className="space-y-5">
           <div className="space-y-5">
-            <Section title={`${api.name} — Header`}>
+            <Section title={`${receiptType === "DMR" ? api.name : receiptType} — Header`}>
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_200px] xl:grid-cols-[minmax(0,1fr)_300px]">
                 <div className="min-w-0 space-y-4">
                 {formFields.rows.map((row, rowIndex) => (

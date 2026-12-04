@@ -1,0 +1,184 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import DMRNew from "@/pages/DMRNew";
+import type { SapApi } from "@/lib/sapApisStore";
+import type { CreateResult } from "@/hooks/useSapCreate";
+
+const mocks = vi.hoisted(() => ({
+  apis: [] as SapApi[], confirm: vi.fn(), success: vi.fn(), error: vi.fn(), submit: vi.fn(), lookup: vi.fn(), reset: vi.fn(),
+}));
+vi.mock("@/lib/sapConnection", () => ({ useSapConnection: () => {} }));
+vi.mock("@/lib/sapApisStore", () => ({ GATE_AMOUNT_KEYS: [], useSapApis: () => mocks.apis }));
+vi.mock("@/lib/alerts", () => ({ confirmAction: mocks.confirm, alertSuccess: mocks.success, alertError: mocks.error }));
+vi.mock("@/hooks/useSapCreate", async () => {
+  const { useState } = await import("react");
+  return { useSapCreate: () => {
+    const [loading, setLoading] = useState(false);
+    return { loading, proxyConfigured: true, submit: async (...args: unknown[]) => {
+      setLoading(true);
+      try { return await mocks.submit(...args); } finally { setLoading(false); }
+    } };
+  } };
+});
+vi.mock("@/hooks/useSapPoLookup", async () => {
+  const { useCallback, useState } = await import("react");
+  return { useSapPoLookup: () => {
+    const [lines, setLines] = useState<Record<string, string>[]>([]);
+    const [loading, setLoading] = useState(false);
+    const reset = useCallback(() => { mocks.reset(); setLines([]); setLoading(false); }, []);
+    return { lines, loading, reset, error: null, notFound: false, lookup: async (po: string) => {
+      setLoading(true);
+      const result = await mocks.lookup(po);
+      setLines(result ?? []);
+      setLoading(false);
+    } };
+  } };
+});
+
+function api(endpoint = "/sap/example/GateHeader", entryType?: string): SapApi {
+  return {
+    name: "Create DMR", endpoint, childKey: "_Item",
+    requestHeaderFields: [
+      { key: "Plant", label: "Plant", type: "string", required: true },
+      ...(entryType ? [{ key: "EntryType", label: "Entry Type", type: "string" as const, defaultValue: entryType }] : []),
+    ],
+    requestItemFields: [
+      { key: "Material", label: "Material", type: "string", required: true },
+      { key: "Quantity", label: "Quantity", type: "number", required: true },
+      { key: "Unit", label: "Unit", type: "string", defaultValue: "EA" },
+    ],
+  } as SapApi;
+}
+function mount(ocr?: { header: Record<string, string>; items: Record<string, string>[] }) {
+  render(<MemoryRouter initialEntries={[{ pathname: "/dmr/new", state: ocr ? { ocr } : null }]}>
+    <Routes><Route path="/dmr/new" element={<DMRNew />} /><Route path="/dmr/sap-gate-entries" element={<div>Saved receipt list</div>} /></Routes>
+  </MemoryRouter>);
+}
+async function choose(type: "DMR" | "DSR" | "DER") {
+  fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${type} `) }));
+  await waitFor(() => expect(screen.getByRole("radio", { name: new RegExp(`^${type} `) })).toHaveAttribute("aria-checked", "true"));
+}
+function fill() {
+  fireEvent.change(screen.getByRole("textbox", { name: "Plant" }), { target: { value: "1000" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Material" }), { target: { value: "M1" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Quantity" }), { target: { value: "2.75" } });
+}
+beforeEach(() => {
+  mocks.apis = [api()];
+  mocks.confirm.mockResolvedValue(true);
+  mocks.submit.mockResolvedValue({ ok: false, error: "SAP rejected" });
+  mocks.lookup.mockResolvedValue([]);
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+describe("M2 receipt forms", () => {
+  it("defaults to DMR and switches clean forms without confirmation", async () => {
+    mount();
+    expect(screen.getByRole("radio", { name: /^DMR / })).toHaveAttribute("aria-checked", "true");
+    await choose("DSR");
+    await choose("DER");
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+  it("retains entries on Cancel and discards them on confirmed switch, including returning", async () => {
+    mount(); fill();
+    mocks.confirm.mockResolvedValueOnce(false);
+    fireEvent.click(screen.getByRole("radio", { name: /^DSR / }));
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("textbox", { name: "Material" })).toHaveValue("M1");
+    expect(screen.getByRole("radio", { name: /^DMR / })).toHaveAttribute("aria-checked", "true");
+    await choose("DSR");
+    expect(screen.getByRole("textbox", { name: "Material" })).toHaveValue("");
+    fireEvent.change(screen.getByRole("textbox", { name: "Material" }), { target: { value: "SERVICE" } });
+    await choose("DER"); await choose("DMR");
+    expect(screen.getByRole("textbox", { name: "Material" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("0");
+    expect(mocks.confirm).toHaveBeenCalledTimes(3);
+  });
+  it("does not carry validation errors into a new session", async () => {
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
+    expect(screen.getByRole("textbox", { name: "Plant" })).toHaveAttribute("aria-invalid", "true");
+    await choose("DSR");
+    expect(screen.getByRole("textbox", { name: "Plant" })).toHaveAttribute("aria-invalid", "false");
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+  it("does not let a delayed PO response fill the newly selected type", async () => {
+    let resolve: (lines: Record<string, string>[]) => void = () => {};
+    mocks.lookup.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    mount();
+    fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "00410000810" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enter" }));
+    await choose("DSR");
+    await act(async () => { resolve([{ Material: "OLD", Plant: "9999", OpenQuantity: "4" }]); });
+    expect(screen.getByRole("textbox", { name: "Material" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Plant" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
+    expect(mocks.reset).toHaveBeenCalled();
+  });
+  it("applies OCR once to DMR and never reapplies discarded OCR data", async () => {
+    mount({ header: { Plant: "1000", PoNumber: "00410000810" }, items: [{ Material: "OCR", Quantity: "3" }] });
+    expect(screen.getByRole("textbox", { name: "Material" })).toHaveValue("OCR");
+    expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("00410000810");
+    await choose("DER"); await choose("DMR");
+    expect(screen.getByRole("textbox", { name: "Material" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
+  });
+  it.each(["DMR", "DSR", "DER"] as const)("%s preserves required and quantity rules and failure values", async (type) => {
+    mount(); await choose(type);
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    expect(mocks.submit).not.toHaveBeenCalled();
+    fill();
+    fireEvent.change(screen.getByRole("textbox", { name: "Quantity" }), { target: { value: "-2" } });
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
+    fireEvent.change(screen.getByRole("textbox", { name: "Quantity" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    expect(mocks.submit).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Quantity" }), { target: { value: "2.75" } });
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    await waitFor(() => expect(mocks.error).toHaveBeenCalled());
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
+    expect(screen.getByRole("textbox", { name: "Material" })).toHaveValue("M1");
+  });
+  it.each(["DMR", "DSR", "DER"] as const)("%s sends the unchanged deep-insert body with IN fallback", async (type) => {
+    mount(); await choose(type); fill();
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", EntryType: "IN", _Item: [{ Material: "M1", Plant: "1000", Quantity: 2.75, StorageLocation: "", Unit: "EA" }] });
+    expect(mocks.submit.mock.calls[0][1]).toEqual({ headerFields: [], itemFields: [], childKey: "_Item" });
+  });
+  it.each(["DMR", "DSR", "DER"] as const)("%s preserves configured-field requests and EntryType", async (type) => {
+    mocks.apis = [api("/configured/create", "CUSTOM")];
+    mount(); await choose(type); fill();
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", EntryType: "CUSTOM", _Item: [{ Material: "M1", Quantity: "2.75", Unit: "EA" }] });
+  });
+  it.each(["DMR", "DSR", "DER"] as const)("%s preserves a configured EntryType in deep insert", async (type) => {
+    mocks.apis = [api("/sap/example/GateHeader", "CUSTOM")];
+    mount(); await choose(type); fill();
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", EntryType: "CUSTOM", _Item: [{ Material: "M1", Plant: "1000", Quantity: 2.75, StorageLocation: "", Unit: "EA" }] });
+  });
+  it("discards pending OCR on a switch made before API settings arrive", async () => {
+    mocks.apis = [];
+    mount({ header: { Plant: "OCR-OLD" }, items: [] });
+    await choose("DSR");
+    mocks.apis = [api()];
+    await choose("DMR");
+    expect(screen.getByRole("textbox", { name: "Plant" })).toHaveValue("");
+  });
+  it("blocks switching during save and retains successful navigation", async () => {
+    let resolve: (result: CreateResult) => void = () => {};
+    mocks.submit.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    mount(); await choose("DSR"); fill();
+    fireEvent.click(screen.getByRole("button", { name: "Save DSR" }));
+    expect(screen.getByRole("radio", { name: /^DER / })).toBeDisabled();
+    await act(async () => { resolve({ ok: true, data: { GateId: "2008260036" } }); });
+    expect(mocks.success).toHaveBeenCalledWith("DSR created", [{ label: "Gate ID", value: "2008260036" }]);
+    expect(screen.getByText("Saved receipt list")).toBeInTheDocument();
+  });
+});

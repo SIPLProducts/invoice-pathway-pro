@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ReceiptHistoryPanel } from "@/components/ReceiptHistoryPanel";
+import { ReceiptApprovalPanel } from "@/components/ReceiptApprovalPanel";
 import { loadReceiptTypes } from "@/lib/receiptHistory";
 import { receiptEditable, receiptMatches, receiptTypeLabel } from "@/lib/receiptWorklist";
 import { useAuth } from "@/lib/auth";
@@ -45,6 +46,7 @@ export default function SapGateEntries() {
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [history, setHistory] = useState<Record<string,unknown> | null>(null);
+  const [approvalGate, setApprovalGate] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ row: Record<string, unknown> } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [data, setData] = useState<{
@@ -104,7 +106,7 @@ export default function SapGateEntries() {
                 mapRow={mapRow}
                 rowFilter={rowFilter}
                 editAllowed={receiptEditable}
-                renderActions={row => <Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button>}
+                renderActions={row => <div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button><Button variant="outline" size="sm" onClick={() => setApprovalGate(String(getPath(row,rowKey) ?? ''))}>Approval</Button></div>}
                 rowClassName={dmrRowStatusClass}
                 renderCell={renderDmrCell}
               />
@@ -216,6 +218,7 @@ export default function SapGateEntries() {
       </div>
       {body}
       {history && <ReceiptHistoryPanel gateId={String(getPath(history, rowKey) ?? "")} status={String(getPath(history, "gate_status") ?? "")} onClose={() => setHistory(null)} />}
+      {approvalGate && <ReceiptApprovalPanel gateId={approvalGate} onClose={() => setApprovalGate(null)} />}
     </>
   );
 }

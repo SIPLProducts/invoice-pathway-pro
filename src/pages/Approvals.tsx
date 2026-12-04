@@ -1,89 +1,35 @@
-import { PageHeader } from "@/components/PageHeader";
-import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/StatusBadge";
-import { approvals } from "@/lib/seed";
-import { inr } from "@/lib/format";
-import { CheckCircle2, XCircle, Clock, Inbox, ArrowUpRight } from "lucide-react";
-
+import { useCallback, useEffect, useState } from 'react';
+import { PageHeader } from '@/components/PageHeader';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { ReceiptApprovalPanel } from '@/components/ReceiptApprovalPanel';
+import { loadApprovals, type Approval } from '@/lib/receiptApprovals';
+import { fetchPlants, fetchRoles, type PlantRow, type RoleRow } from '@/lib/rbac';
+import { useAuth } from '@/lib/auth';
+import { supabase } from '@/integrations/supabase/client';
+import { RefreshCw } from 'lucide-react';
 export default function Approvals() {
-  return (
-    <>
-      <PageHeader
-        title="Approvals Inbox"
-        description="Review pending DMRs, non-PO transactions, and GRN postings — escalations included."
-      />
-
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Pending" value={String(approvals.length)} icon={Inbox} tone="info" />
-        <Stat label="High Priority" value="3" icon={ArrowUpRight} tone="destructive" />
-        <Stat label="Avg Cycle Time" value="6.2h" icon={Clock} tone="warning" />
-        <Stat label="Approved (Week)" value="142" icon={CheckCircle2} tone="success" />
-      </div>
-
-      <div className="space-y-3">
-        {approvals.map((a) => (
-          <div key={a.id} className="group rounded-xl border bg-card p-5 shadow-card transition-shadow hover:shadow-elegant">
-            <div className="flex flex-col gap-4 md:flex-row md:items-center">
-              <div className="flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
-                    {a.type}
-                  </span>
-                  <span className="font-mono text-sm font-semibold">{a.refNo}</span>
-                  <StatusBadge status={a.priority} />
-                  <span className="text-xs text-muted-foreground">Level {a.level}</span>
-                </div>
-                <div className="mt-1.5 font-medium">{a.vendor}</div>
-                <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                  <span>Raised by <strong className="text-foreground">{a.raisedBy}</strong></span>
-                  <span>·</span>
-                  <span>{a.raisedAt}</span>
-                  <span>·</span>
-                  <span className={a.ageHours > 24 ? "text-destructive font-semibold" : ""}>
-                    {a.ageHours}h ago
-                  </span>
-                </div>
-              </div>
-
-              <div className="text-right">
-                <div className="text-xs text-muted-foreground">Amount</div>
-                <div className="font-display text-xl font-bold">{inr(a.amount)}</div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Button variant="destructiveOutline" size="sm">
-                  <XCircle className="h-4 w-4" /> Reject
-                </Button>
-                <Button variant="success" size="sm">
-                  <CheckCircle2 className="h-4 w-4" /> Approve
-                </Button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function Stat({ label, value, icon: Icon, tone }: any) {
-  const toneCls: Record<string, string> = {
-    info: "text-info bg-info/10",
-    destructive: "text-destructive bg-destructive/10",
-    warning: "text-warning bg-warning/10",
-    success: "text-success bg-success/10",
-  };
-  return (
-    <div className="rounded-xl border bg-card p-4 shadow-card">
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</div>
-          <div className="mt-1 font-display text-2xl font-bold">{value}</div>
-        </div>
-        <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${toneCls[tone]}`}>
-          <Icon className="h-4 w-4" />
-        </div>
-      </div>
-    </div>
-  );
+ const {user}=useAuth();
+ const [rows,setRows]=useState<Approval[]>([]);const [plants,setPlants]=useState<PlantRow[]>([]);const [roles,setRoles]=useState<RoleRow[]>([]);
+ const [eligible,setEligible]=useState<Set<string>>(new Set());
+ const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [gate,setGate]=useState<string|null>(null);
+ const [status,setStatus]=useState('Pending');const [type,setType]=useState('All');const [plant,setPlant]=useState('All');const [scope,setScope]=useState('All');const [search,setSearch]=useState('');
+ const load=useCallback(async()=>{setLoading(true);setError('');try{
+  const [a,p,r]=await Promise.all([loadApprovals(),fetchPlants(),fetchRoles()]);
+  const pairs=[...new Map(a.filter(x=>x.status==='Pending').map(x=>[`${x.plant_id}:${x.role_ids[x.current_level-1]}`,x])).values()];
+  const allowed=await Promise.all(pairs.map(async x=>{const role=x.role_ids[x.current_level-1];if(!role)return '';const res=await supabase.rpc('approval_actor_allowed',{_plant:x.plant_id,_role:role});if(res.error)throw res.error;return res.data?`${x.plant_id}:${role}`:'';}));
+  setRows(a);setPlants(p);setRoles(r);setEligible(new Set(allowed.filter(Boolean)));
+ }catch(e){setError((e as {message?:string}).message??'Approvals could not be loaded');}finally{setLoading(false);}},[]);
+ useEffect(()=>{void load();},[load]);
+ const filtered=rows.filter(x=>(status==='All'||x.status===status)&&(type==='All'||x.receipt_type===type)&&(plant==='All'||x.plant_id===plant)&&x.gate_id.toLowerCase().includes(search.toLowerCase())&&(scope==='All'||(scope==='Mine'?x.submitted_by===user?.id:x.status==='Pending'&&eligible.has(`${x.plant_id}:${x.role_ids[x.current_level-1]}`))));
+ return <><PageHeader title="Approvals Inbox" actions={<Button variant="outline" disabled={loading} onClick={()=>void load()}><RefreshCw className="h-4 w-4"/>Refresh</Button>}/>
+ <div className="mb-5 flex flex-wrap gap-3"><Input aria-label="Search approval receipts" placeholder="DMR No" value={search} onChange={e=>setSearch(e.target.value)} className="w-48"/>
+ <Select value={scope} onValueChange={setScope}><SelectTrigger aria-label="Approval scope" className="w-48"><SelectValue/></SelectTrigger><SelectContent>{[['All','All requests'],['Action','Awaiting my decision'],['Mine','My submissions']].map(([v,label])=><SelectItem key={v} value={v}>{label}</SelectItem>)}</SelectContent></Select>
+ <Select value={status} onValueChange={setStatus}><SelectTrigger aria-label="Approval status" className="w-40"><SelectValue/></SelectTrigger><SelectContent>{['All','Pending','Approved','Rejected'].map(v=><SelectItem key={v} value={v}>{v==='All'?'All statuses':v}</SelectItem>)}</SelectContent></Select>
+ <Select value={type} onValueChange={setType}><SelectTrigger aria-label="Approval receipt type" className="w-32"><SelectValue/></SelectTrigger><SelectContent>{['All','DMR','DSR','DER'].map(v=><SelectItem key={v} value={v}>{v==='All'?'All types':v}</SelectItem>)}</SelectContent></Select>
+ <Select value={plant} onValueChange={setPlant}><SelectTrigger aria-label="Approval plant filter" className="w-48"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="All">All plants</SelectItem>{plants.map(p=><SelectItem key={p.id} value={p.id}>{p.code} — {p.name}</SelectItem>)}</SelectContent></Select></div>
+ {loading?<p role="status">Loading approvals…</p>:error?<p role="alert">{error}</p>:!filtered.length?<p className="py-8 text-muted-foreground">No matching approval requests.</p>:<div className="space-y-3">{filtered.map(x=><article key={x.id} className="flex flex-wrap items-center justify-between gap-4 rounded-md border bg-card p-4"><div className="min-w-0"><p className="break-all font-semibold">{x.gate_id} <Badge variant="outline">{x.receipt_type}</Badge> <Badge variant="outline">{x.status}</Badge></p><p className="text-sm text-muted-foreground">{plants.find(p=>p.id===x.plant_id)?.code??'Plant'} · Level {x.current_level}/{x.role_ids.length} · {roles.find(r=>r.id===x.role_ids[x.current_level-1])?.name??'Unavailable role'} · Round {x.round}</p></div><Button variant="outline" onClick={()=>setGate(x.gate_id)}>Review</Button></article>)}</div>}
+ {gate&&<ReceiptApprovalPanel gateId={gate} onClose={()=>setGate(null)} onChanged={()=>void load()}/>}</>;
 }

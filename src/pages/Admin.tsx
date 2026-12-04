@@ -8,6 +8,7 @@ import { NoAccess } from "@/components/RequirePermission";
 import { UsersTab } from "@/pages/admin/UsersTab";
 import { RolesTab } from "@/pages/admin/RolesTab";
 import { PermissionsTab } from "@/pages/admin/PermissionsTab";
+import { ApprovalHierarchyTab } from "@/pages/admin/ApprovalHierarchyTab";
 import {
   fetchPermissions,
   fetchPlants,
@@ -73,10 +74,11 @@ export default function Admin() {
       />
 
       <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
-        <TabsList>
+        <TabsList className="h-auto flex-wrap">
           {canUsers && <TabsTrigger value="users">Users</TabsTrigger>}
           {canRoles && <TabsTrigger value="roles">Roles</TabsTrigger>}
           {canRoles && <TabsTrigger value="permissions">Screen Permissions</TabsTrigger>}
+          {canRoles && <TabsTrigger value="approvals">Approval Hierarchies</TabsTrigger>}
         </TabsList>
 
         {canUsers && (
@@ -100,6 +102,7 @@ export default function Admin() {
             />
           </TabsContent>
         )}
+        {canRoles && <TabsContent value="approvals" className="mt-5"><ApprovalHierarchyTab plants={plants} roles={roles} /></TabsContent>}
       </Tabs>
     </>
   );

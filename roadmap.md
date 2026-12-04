@@ -1,3 +1,7 @@
+# M5 — Approval engine
+- [x] Add plant/type sequential role hierarchy, submit/approve/reject/resubmit and immutable decision history, separate from SAP statuses and writes; two additive migrations, existing users/plants/roles/permissions reused.
+- [x] 332 tests passed in 47 files; signed-in desktop/phone verified configuration, submission, sequential decisions, rejection/resubmission, persisted six-event history and filters. Real action checks verified stale/concurrent requests, current role/plant, inactive roles, approval permission, submitter ownership and denied anonymous/direct writes. Intercepted SAP reads only, no live SAP writes; temporary test data removed. Report in chat only and stop at M5.
+
 # M4 — Receipt worklist
 - [x] Add app receipt types/history, SAP-status filters and edit controls without changing SAP contracts; three additive migrations with authenticated grants and append-only history policies.
 - [x] 318 tests passed in 46 files; signed-in desktop/phone verified saved app metadata readback, combined filters, Unknown and edit locks/history with intercepted SAP reads. No live SAP writes; test metadata removed. Report in chat only; stop at M4.

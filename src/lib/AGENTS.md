@@ -1,1 +1,2 @@
 - Keep receipt type/history app-only and failure-isolated after successful SAP actions; never send worklist metadata in SAP payloads.
+- Keep approvals separate from SAP statuses and use snapshot sequences with atomic, server-authorized actions; why: stale decisions, plant membership and current-role eligibility must be checked where users cannot bypass them.

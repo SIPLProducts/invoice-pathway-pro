@@ -1,0 +1,25 @@
+import { supabase } from '@/integrations/supabase/client';
+import type { Tables } from '@/integrations/supabase/types';
+export type Approval = Tables<'receipt_approvals'>;
+export type ApprovalAction = 'submit' | 'approve' | 'reject' | 'resubmit';
+/** Presentation only; every action is independently authorized by the server. */
+export function approvalControls(approval: Approval | null, userId: string | undefined, dmrView: boolean, approvalsView: boolean, currentActor: boolean) {
+  return {
+    submit: !approval && dmrView,
+    decide: approval?.status === 'Pending' && approvalsView && currentActor,
+    resubmit: approval?.status === 'Rejected' && approval.submitted_by === userId && dmrView,
+  };
+}
+export async function approvalAction(gate: string, action: ApprovalAction, plant?: string, comment = '', approval?: Approval) {
+  const { error } = await supabase.rpc('receipt_approval_action', { _gate: gate, _action: action, _plant: plant, _comment: comment, _expected_level: approval?.current_level, _expected_round: approval?.round });
+  if (error) throw error;
+}
+export async function loadApprovals() {
+  const rows: Approval[] = [];
+  for (let start = 0; ; start += 1000) {
+    const { data, error } = await supabase.from('receipt_approvals').select('*').order('created_at', { ascending: false }).order('id').range(start,start+999);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) return rows;
+  }
+}

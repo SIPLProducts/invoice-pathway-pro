@@ -14,6 +14,84 @@ export type Database = {
   }
   public: {
     Tables: {
+      approval_decisions: {
+        Row: {
+          action: string
+          approval_id: string
+          comment: string
+          created_at: string
+          id: string
+          level: number
+          round: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          approval_id: string
+          comment?: string
+          created_at?: string
+          id?: string
+          level: number
+          round: number
+          user_id: string
+        }
+        Update: {
+          action?: string
+          approval_id?: string
+          comment?: string
+          created_at?: string
+          id?: string
+          level?: number
+          round?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_decisions_approval_id_fkey"
+            columns: ["approval_id"]
+            isOneToOne: false
+            referencedRelation: "receipt_approvals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      approval_hierarchies: {
+        Row: {
+          id: string
+          plant_id: string
+          receipt_type: string
+          role_ids: string[]
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          plant_id: string
+          receipt_type: string
+          role_ids: string[]
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          id?: string
+          plant_id?: string
+          receipt_type?: string
+          role_ids?: string[]
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_hierarchies_plant_id_fkey"
+            columns: ["plant_id"]
+            isOneToOne: false
+            referencedRelation: "plants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       llm_credentials: {
         Row: {
           created_at: string
@@ -175,6 +253,64 @@ export type Database = {
           user_code?: string
         }
         Relationships: []
+      }
+      receipt_approvals: {
+        Row: {
+          created_at: string
+          current_level: number
+          gate_id: string
+          id: string
+          plant_id: string
+          receipt_type: string
+          role_ids: string[]
+          round: number
+          status: string
+          submitted_by: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          current_level?: number
+          gate_id: string
+          id?: string
+          plant_id: string
+          receipt_type: string
+          role_ids: string[]
+          round?: number
+          status?: string
+          submitted_by: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          current_level?: number
+          gate_id?: string
+          id?: string
+          plant_id?: string
+          receipt_type?: string
+          role_ids?: string[]
+          round?: number
+          status?: string
+          submitted_by?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipt_approvals_gate_id_fkey"
+            columns: ["gate_id"]
+            isOneToOne: true
+            referencedRelation: "receipt_records"
+            referencedColumns: ["gate_id"]
+          },
+          {
+            foreignKeyName: "receipt_approvals_plant_id_fkey"
+            columns: ["plant_id"]
+            isOneToOne: false
+            referencedRelation: "plants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       receipt_events: {
         Row: {
@@ -539,12 +675,31 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      approval_actor_allowed: {
+        Args: { _plant: string; _role: string }
+        Returns: boolean
+      }
       has_permission: {
         Args: { _action: string; _screen_key: string; _user_id: string }
         Returns: boolean
       }
       is_master_admin: { Args: { _user_id: string }; Returns: boolean }
+      receipt_approval_action: {
+        Args: {
+          _action: string
+          _comment?: string
+          _expected_level?: number
+          _expected_round?: number
+          _gate: string
+          _plant?: string
+        }
+        Returns: string
+      }
       resolve_login_email: { Args: { _login: string }; Returns: string }
+      save_approval_hierarchy: {
+        Args: { _plant: string; _roles: string[]; _type: string }
+        Returns: undefined
+      }
       touch_last_login: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {

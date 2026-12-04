@@ -50,6 +50,20 @@
       "when": 1796383191594,
       "tag": "0006_receipt_minimum_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796384909131,
+      "tag": "0007_receipt_approval_engine",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796385415310,
+      "tag": "0008_approval_minimum_grants",
+      "breakpoints": true
     }
   ]
 }

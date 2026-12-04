@@ -1,3 +1,5 @@
+import { recordReceiptEvent } from "@/lib/receiptHistory";
+import { receiptDocumentSummary } from "@/lib/receiptWorklist";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useGateApis } from "@/hooks/useGateApis";
 import { useSapProxy } from "@/hooks/useSapProxy";
@@ -200,6 +202,7 @@ export default function GRNCreate() {
       if (!(await confirmAction(`Cancel GRN for Gate ${id}?`, [{ label: "DMR No", value: id }, { label: "Action", value: "Reverse the material document in SAP" }], "Yes, cancel", "danger"))) return;
       const r = await grnCancel.post(id, {});
       if (!r.ok) { await alertError("Cancel failed", r.error); return; }
+      await recordReceiptEvent(id, "grn_cancelled", receiptDocumentSummary(r.documents ?? (r.data ? [r.data] : [])));
       resetAfterSuccess();
       await alertSuccess("GRN cancelled", grnResultDetails(r.documents ?? (r.data ? [r.data] : []), id, true));
       return;
@@ -230,6 +233,7 @@ export default function GRNCreate() {
     const r = await grnPost.post(id, body);
     if (!r.ok) { await alertError("Post failed", r.error); return; }
     const documents = r.documents ?? (r.data ? [r.data] : []);
+    await recordReceiptEvent(id, "grn_posted", receiptDocumentSummary(documents));
     const printed = canPreviewGrnReceipt(r.ok, h.action, documents)
       ? buildGrnReceipt({ gateId: id, dmr: selectedDmr, childKey: schema?.childKey, header: h, rows, request: body, documents,
         itemPrefixes: usesLineCountGrnRequest(postApi) ? String(body.StorageLocations).split(",").map((entry) => entry.split(":")[0] ?? "") : undefined,

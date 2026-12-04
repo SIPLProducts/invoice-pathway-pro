@@ -1,3 +1,5 @@
+import { recordReceiptEvent } from "@/lib/receiptHistory";
+import { receiptEditable } from "@/lib/receiptWorklist";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
@@ -85,7 +87,7 @@ export function EditableItemsTable({
 }: Props) {
   const cols = schema.childColumns ?? [];
   const { submit, loading, proxyConfigured } = useSapItemsBatch(itemUpdateApi);
-  const canEdit = Boolean(itemUpdateApi && proxyConfigured);
+  const canEdit = Boolean(itemUpdateApi && proxyConfigured && receiptEditable(parentRow));
 
   const [editing, setEditing] = useState(false);
   const [initial, setInitial] = useState<Record<string, string>[]>([]);
@@ -99,6 +101,7 @@ export function EditableItemsTable({
   };
 
   const startEdit = () => {
+    if (!canEdit) return;
     const d = items.map(toDraft);
     setInitial(d);
     setDrafts(d.map((x) => ({ ...x })));
@@ -120,6 +123,7 @@ export function EditableItemsTable({
     editing && (initial[idx]?.[path] ?? "") !== (drafts[idx]?.[path] ?? "");
 
   const onSaveAll = async () => {
+    if (!canEdit) return;
     setAttempted(true);
     const invalidQuantity = items.some((_row, idx) => cols.some((c) =>
       isQuantityField(c.path) && !isReadOnlyCol(c.path) && !isValidQuantity(drafts[idx]?.[c.path]),
@@ -148,6 +152,7 @@ export function EditableItemsTable({
       void alertError("Update failed", result.error);
       return;
     }
+    await recordReceiptEvent(gateId, "items_updated", { lines: body.items.map(i => i.item_no), fields: Object.values(changes).map(patch => Object.keys(patch)) });
     void alertSuccess("Items updated", [{ label: "Gate ID", value: gateId }, { label: "Updated Items", value: body.items.map((i) => i.item_no).join(", ") }]);
     body.items.forEach(({ item_no: _n, ...patch }, k) => {
       const idx = Number(Object.keys(changes)[k]);
@@ -158,7 +163,7 @@ export function EditableItemsTable({
 
   return (
     <div className="flex min-h-0 min-w-0 max-w-full flex-col gap-2">
-      {itemUpdateApi && (
+      {itemUpdateApi && receiptEditable(parentRow) && (
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           {editing ? (
             <>

@@ -1,0 +1,1 @@
+- Keep receipt type/history app-only and failure-isolated after successful SAP actions; never send worklist metadata in SAP payloads.

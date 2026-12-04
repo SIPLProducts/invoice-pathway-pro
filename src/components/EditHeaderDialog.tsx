@@ -1,3 +1,5 @@
+import { recordReceiptEvent } from "@/lib/receiptHistory";
+import { receiptEditable } from "@/lib/receiptWorklist";
 import { alertError, alertSuccess } from "@/lib/alerts";
 import { useMemo, useState } from "react";
 import {
@@ -124,13 +126,14 @@ export function EditHeaderDialog({ api, row, onClose, onSaved }: Props) {
 
   const onSubmit = async () => {
     const body = changed;
-    if (!changedCount) return;
+    if (!changedCount || !receiptEditable(row)) return;
 
     const result = await submit(row, body);
     if (!result.ok) {
       void alertError("Update failed", result.error);
       return;
     }
+    await recordReceiptEvent(previewKey, "header_updated", { fields: Object.keys(body) });
     void alertSuccess("DMR updated", [{ label: "Gate ID", value: String(previewKey) }]);
     onSaved?.();
     onClose();
@@ -224,7 +227,7 @@ export function EditHeaderDialog({ api, row, onClose, onSaved }: Props) {
           <Button
             variant="success"
             onClick={onSubmit}
-            disabled={loading || !changedCount || !proxyConfigured || !updateConfigured || !!missing}
+            disabled={!receiptEditable(row) || loading || !changedCount || !proxyConfigured || !updateConfigured || !!missing}
             className="gap-1.5"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}

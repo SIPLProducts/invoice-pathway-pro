@@ -1,3 +1,4 @@
+import { receiptEditable } from "@/lib/receiptWorklist";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Loader2, Search, Pencil } from "lucide-react";
@@ -85,9 +86,9 @@ export default function DMRUpdate() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0">
                   <CardTitle className="text-base">DMR {show(getPath(found, keyPath))}</CardTitle>
-                  <Button onClick={() => setEditing(true)} disabled={!updateApi}>
+                  {receiptEditable(found) ? <Button onClick={() => setEditing(true)} disabled={!updateApi}>
                     <Pencil className="h-4 w-4" /> Edit & Update in SAP
-                  </Button>
+                  </Button> : <span className="text-xs text-muted-foreground">Locked — posted in SAP</span>}
                 </CardHeader>
                 <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {(viewSchema ?? schema).columns.map((c) => (

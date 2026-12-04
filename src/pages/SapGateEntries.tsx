@@ -1,4 +1,10 @@
-import { useCallback, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ReceiptHistoryPanel } from "@/components/ReceiptHistoryPanel";
+import { loadReceiptTypes } from "@/lib/receiptHistory";
+import { receiptEditable, receiptMatches, receiptTypeLabel } from "@/lib/receiptWorklist";
+import { useAuth } from "@/lib/auth";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileActionButton } from "@/components/ui/file-action-button";
 import { FileSpreadsheet, FileDown, CheckCircle2, ClipboardCheck, Ban, CircleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +40,11 @@ function renderDmrCell(row: Record<string, unknown>, column: ColumnDef) {
 }
 
 export default function SapGateEntries() {
+  const { can } = useAuth();
+  const [types, setTypes] = useState<Record<string,string>>({});
+  const [typeFilter, setTypeFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [history, setHistory] = useState<Record<string,unknown> | null>(null);
   const [editing, setEditing] = useState<{ row: Record<string, unknown> } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [data, setData] = useState<{
@@ -45,13 +56,21 @@ export default function SapGateEntries() {
   const onDataChange = useCallback((d: typeof data) => setData(d), []);
   const { selectedApi, updateApi, updateNeedsConfig, itemUpdateApi, itemUpdateNeedsConfig } = useGateApis();
 
+  useEffect(() => {
+    let cancelled = false;
+    loadReceiptTypes().then(values => { if (!cancelled) setTypes(values); }).catch(() => toast.error("Receipt types could not be loaded; SAP records remain available."));
+    return () => { cancelled = true; };
+  }, [refreshKey]);
+  const rowKey = selectedApi?.rowKey ?? "gate_id";
+  const mapRow = useCallback((row: Record<string,unknown>) => ({ ...row, receipt_type: receiptTypeLabel(types[String(getPath(row, rowKey) ?? "")]) }), [types, rowKey]);
+  const rowFilter = useCallback((row: Record<string,unknown>) => receiptMatches(row, typeFilter, statusFilter), [typeFilter, statusFilter]);
   // Build the table schema once per selected API. Rebuilding it on every render
   // gave SapLiveTable new column arrays each time and caused an endless render loop.
   const selectedSchema = useMemo(
     () => {
       if (!selectedApi) return null;
       const schema = buildSchemaFromApi(selectedApi);
-      return { ...schema, columns: moveColumnFirst(schema.columns, "gate_status") };
+      return { ...schema, columns: [{ header: "Type", path: "receipt_type" }, ...moveColumnFirst(schema.columns, "gate_status")] };
     },
     [selectedApi],
   );
@@ -76,12 +95,16 @@ export default function SapGateEntries() {
               <SapLiveTable
                 key={refreshKey}
                 api={selectedApi}
-                schema={selectedSchema!}
-                onEdit={updateApi ? (row) => setEditing({ row }) : undefined}
-                itemUpdateApi={itemUpdateApi ?? undefined}
+                schema={selectedSchema ?? buildSchemaFromApi(selectedApi)}
+                onEdit={updateApi && can("dmr", "edit") ? (row) => { const { receipt_type: _type, ...sapRow } = row; setEditing({ row: sapRow }); } : undefined}
+                itemUpdateApi={can("dmr", "edit") ? itemUpdateApi ?? undefined : undefined}
                 onItemSaved={() => setRefreshKey((k) => k + 1)}
                 onDataChange={onDataChange}
                 selectable
+                mapRow={mapRow}
+                rowFilter={rowFilter}
+                editAllowed={receiptEditable}
+                renderActions={row => <Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button>}
                 rowClassName={dmrRowStatusClass}
                 renderCell={renderDmrCell}
               />
@@ -187,7 +210,12 @@ export default function SapGateEntries() {
           </div>
         }
       />
+      <div className="mb-3 flex flex-wrap gap-3">
+        <Select value={typeFilter} onValueChange={setTypeFilter}><SelectTrigger aria-label="Receipt type filter" className="w-40"><SelectValue /></SelectTrigger><SelectContent>{["All","DMR","DSR","DER","Unknown"].map(v => <SelectItem key={v} value={v}>{v === "All" ? "All types" : v}</SelectItem>)}</SelectContent></Select>
+        <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger aria-label="SAP status filter" className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["All","Open","GR Posted","SES Posted","Cancelled"].map(v => <SelectItem key={v} value={v}>{v === "All" ? "All SAP statuses" : v}</SelectItem>)}</SelectContent></Select>
+      </div>
       {body}
+      {history && <ReceiptHistoryPanel gateId={String(getPath(history, rowKey) ?? "")} status={String(getPath(history, "gate_status") ?? "")} onClose={() => setHistory(null)} />}
     </>
   );
 }

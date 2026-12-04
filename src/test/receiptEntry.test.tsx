@@ -6,8 +6,9 @@ import type { SapApi } from "@/lib/sapApisStore";
 import type { CreateResult } from "@/hooks/useSapCreate";
 
 const mocks = vi.hoisted(() => ({
-  apis: [] as SapApi[], confirm: vi.fn(), success: vi.fn(), error: vi.fn(), submit: vi.fn(), lookup: vi.fn(), reset: vi.fn(),
+  apis: [] as SapApi[], confirm: vi.fn(), success: vi.fn(), error: vi.fn(), submit: vi.fn(), lookup: vi.fn(), reset: vi.fn(), history: vi.fn().mockResolvedValue(false),
 }));
+vi.mock("@/lib/receiptHistory", () => ({ recordReceiptEvent: mocks.history }));
 vi.mock("@/lib/sapConnection", () => ({ useSapConnection: () => {} }));
 vi.mock("@/lib/sapApisStore", () => ({ GATE_AMOUNT_KEYS: [], useSapApis: () => mocks.apis }));
 vi.mock("@/lib/alerts", () => ({ confirmAction: mocks.confirm, alertSuccess: mocks.success, alertError: mocks.error }));
@@ -180,5 +181,6 @@ describe("M2 receipt forms", () => {
     await act(async () => { resolve({ ok: true, data: { GateId: "2008260036" } }); });
     expect(mocks.success).toHaveBeenCalledWith("DSR created", [{ label: "Gate ID", value: "2008260036" }]);
     expect(screen.getByText("Saved receipt list")).toBeInTheDocument();
+    expect(mocks.history).toHaveBeenCalledWith("2008260036", "created", { type: "DSR" }, "DSR");
   });
 });

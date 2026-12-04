@@ -1,0 +1,23 @@
+import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, expect, it, vi } from 'vitest';
+import { SapLiveTable } from '@/components/SapLiveTable';
+import { receiptEditable, receiptMatches } from '@/lib/receiptWorklist';
+import type { SapApiSchema } from '@/lib/sapApiSchemas';
+import type { SapApi } from '@/lib/sapApisStore';
+const rows = Array.from({length:60}, (_,i) => ({ GateId: String(i), GateStatus: i%2 ? 'GR POSTED' : 'Open', receipt_type: i%2 ? 'DER' : 'DSR' }));
+vi.mock('@/hooks/useSapProxy', () => ({ useSapProxy: () => ({ rows, loading:false, error:null, proxyConfigured:true, refresh:vi.fn() }) }));
+const api = {name:'Get DMR List',rowKey:'GateId',keyField:'GateId'} as SapApi;
+const schema: SapApiSchema = {id:'dmr', rowsPath:'value', label:'DMR', rowKey:'GateId', proxyPath:'/api/gate/headers',columns:[{path:'GateId',header:'DMR No'}]};
+afterEach(cleanup);
+it('reports every filtered search match for export, not just the current page', async () => {
+  const report = vi.fn();
+  render(<MemoryRouter><SapLiveTable api={api} schema={schema} rowFilter={r => receiptMatches(r,'DSR','Open')} onDataChange={report} /></MemoryRouter>);
+  await waitFor(() => expect(report.mock.lastCall?.[0].rows).toHaveLength(30));
+  fireEvent.change(screen.getByLabelText('Search DMR'), {target:{value:'58'}});
+  await waitFor(() => expect(report.mock.lastCall?.[0].rows.map((r: Record<string,unknown>) => r.GateId)).toEqual(['58']));
+});
+it('hides posted row editing while retaining open row editing', () => {
+  render(<MemoryRouter><SapLiveTable api={api} schema={schema} editAllowed={receiptEditable} onEdit={vi.fn()} /></MemoryRouter>);
+  expect(screen.getAllByRole('button',{name:/^Edit$/}).length).toBe(12);
+});

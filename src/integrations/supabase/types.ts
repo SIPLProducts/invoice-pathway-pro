@@ -176,6 +176,56 @@ export type Database = {
         }
         Relationships: []
       }
+      receipt_events: {
+        Row: {
+          created_at: string
+          event: string
+          gate_id: string
+          id: string
+          summary: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event: string
+          gate_id: string
+          id?: string
+          summary?: NonNullable<Json>
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          event?: string
+          gate_id?: string
+          id?: string
+          summary?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: []
+      }
+      receipt_records: {
+        Row: {
+          created_at: string
+          created_by: string
+          gate_id: string
+          receipt_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string
+          gate_id: string
+          receipt_type: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          gate_id?: string
+          receipt_type?: string
+        }
+        Relationships: []
+      }
       roles: {
         Row: {
           created_at: string

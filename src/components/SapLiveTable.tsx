@@ -39,6 +39,10 @@ interface Props {
   rowClassName?: (row: Record<string, unknown>) => string;
   /** Optional header-cell presentation; undefined retains standard formatting. */
   renderCell?: (row: Record<string, unknown>, column: ColumnDef) => ReactNode;
+  rowFilter?: (row: Record<string, unknown>) => boolean;
+  mapRow?: (row: Record<string, unknown>) => Record<string, unknown>;
+  editAllowed?: (row: Record<string, unknown>) => boolean;
+  renderActions?: (row: Record<string, unknown>) => ReactNode;
   onRowClick?: (row: Record<string, unknown>) => void;
   /** Reports loaded rows, the displayed columns and the selected rows. */
   onDataChange?: (data: {
@@ -63,14 +67,14 @@ function formatCell(value: unknown, col: ColumnDef): string {
   }
 }
 
-export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName, renderCell }: Props) {
+export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName, renderCell, rowFilter, mapRow, editAllowed, renderActions }: Props) {
   const { rows: rawRows, loading, error, lastFetched, proxyConfigured, refresh } = useSapProxy(api, schema);
   // Add a derived Total Quantity (sum of line-item Quantity) to each header row.
   const rows = useMemo(() => {
-    const sorted = sortNewestFirst(rawRows as Record<string, unknown>[]);
+    const sorted = sortNewestFirst((rawRows as Record<string, unknown>[]).map(r => mapRow ? mapRow(r) : r));
     if (!schema.childKey) return sorted;
     return sorted.map((r) => {
-      const items = (getPath(r, schema.childKey!) as Record<string, unknown>[]) ?? [];
+      const items = (getPath(r, schema.childKey ?? "") as Record<string, unknown>[]) ?? [];
       if (!Array.isArray(items) || !items.length) return r;
       let sum = 0;
       for (const it of items) {
@@ -80,7 +84,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
       }
       return { ...r, TotalQuantity: sum };
     });
-  }, [rawRows, schema.childKey]);
+  }, [rawRows, schema.childKey, mapRow]);
 
   const [openRow, setOpenRow] = useState<{
     key: string;
@@ -102,7 +106,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
   const childColumns = useMemo(() => {
     if (!schema.childKey) return schema.childColumns;
     const all = (rows as Record<string, unknown>[]).flatMap(
-      (r) => ((getPath(r, schema.childKey!) as Record<string, unknown>[]) ?? []),
+      (r) => ((getPath(r, schema.childKey ?? "") as Record<string, unknown>[]) ?? []),
     );
     const merged = mergeColumnsWithData(schema.childColumns ?? [], all, hiddenItem);
     return merged.length ? merged : undefined;
@@ -113,8 +117,8 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
 
   const [query, setQuery] = useState("");
   const allRows = useMemo(
-    () => filterRowsByQuery(rows as Record<string, unknown>[], query, schema.childKey),
-    [rows, query, schema.childKey],
+    () => filterRowsByQuery(rowFilter ? rows.filter(rowFilter) : rows, query, schema.childKey),
+    [rows, query, schema.childKey, rowFilter],
   );
   const keyOf = (row: Record<string, unknown>, idx: number) => String(getPath(row, schema.rowKey) ?? idx);
   const [pageSize, setPageSize] = useState(25);
@@ -149,7 +153,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allRows, selectedKey, columns, childColumns]);
-  const extraCols = (selectable ? 1 : 0) + (hasChildren ? 1 : 0) + (onEdit ? 1 : 0);
+  const extraCols = (selectable ? 1 : 0) + (hasChildren ? 1 : 0) + (onEdit ? 1 : 0) + (renderActions ? 1 : 0);
 
   return (
     <div className="rounded-xl border bg-card shadow-card">
@@ -319,6 +323,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
                     Items
                   </TableHead>
                 )}
+                {renderActions && <TableHead>History</TableHead>}
                 {onEdit && (
                   <TableHead className="whitespace-nowrap text-xs uppercase tracking-wider">
                     Edit
@@ -347,11 +352,12 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
                   </TableCell>
                 </TableRow>
               )}
+              {!loading && rows.length > 0 && total === 0 && <TableRow><TableCell colSpan={columns.length + extraCols} className="py-8 text-center text-sm text-muted-foreground">No matching records.</TableCell></TableRow>}
               {pageRows.map((row, i) => {
                 const idx = start + i;
                 const key = keyOf(row, idx);
                 const children = hasChildren
-                  ? ((getPath(row, schema.childKey!) as Record<string, unknown>[]) ?? [])
+                  ? ((getPath(row, schema.childKey ?? "") as Record<string, unknown>[]) ?? [])
                   : [];
                 const keyFieldName = api.keyField ?? api.rowKey ?? schema.rowKey;
                 const editKey = keyFieldName ? row[keyFieldName] : undefined;
@@ -396,9 +402,10 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
                         </Button>
                       </TableCell>
                     )}
+                    {renderActions && <TableCell onClick={e => e.stopPropagation()}>{renderActions(row)}</TableCell>}
                     {onEdit && (
                       <TableCell className="whitespace-nowrap">
-                        <Button
+                        {editAllowed && !editAllowed(row) ? <span className="text-xs text-muted-foreground">Locked — posted in SAP</span> : <Button
                           variant="outline"
                           size="sm"
                           className="h-7 gap-1.5 text-xs"
@@ -408,7 +415,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
                         >
                           <Pencil className="h-3 w-3" />
                           Edit
-                        </Button>
+                        </Button>}
                       </TableCell>
                     )}
                   </TableRow>
@@ -461,7 +468,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
               schema={viewSchema}
               parentRow={openRow.parent}
               items={openRow.items}
-              itemUpdateApi={itemUpdateApi}
+              itemUpdateApi={editAllowed && !editAllowed(openRow.parent) ? undefined : itemUpdateApi}
               onSaved={(updated, idx) => {
                 setOpenRow((prev) => {
                   if (!prev) return prev;

@@ -1,3 +1,7 @@
+# M4 — Receipt worklist
+- [x] Add app receipt types/history, SAP-status filters and edit controls without changing SAP contracts; three additive migrations with authenticated grants and append-only history policies.
+- [x] 318 tests passed in 46 files; signed-in desktop/phone verified saved app metadata readback, combined filters, Unknown and edit locks/history with intercepted SAP reads. No live SAP writes; test metadata removed. Report in chat only; stop at M4.
+
 # M3 — OCR and SAP validation
 - [x] Reuse OCR for DMR/DSR/DER and compare available SAP PO references without changing contracts; missing/ambiguous comparisons remain unverified, confirmed mismatches and excess quantities block saving, and invoice quantities/amounts are preserved.
 - [x] All 303 frontend tests passed in 43 files (30 M3 tests); signed-in 1111px/390px flows verified three OCR uploads and four intercepted posts each, correction guards, identical requests, rejection retention and successful navigation. Preview build OK, no runtime errors; no live SAP/OCR or database writes. Report in chat only; stop at M3.

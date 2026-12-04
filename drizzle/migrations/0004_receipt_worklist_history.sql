@@ -1,0 +1,15 @@
+CREATE TABLE public.receipt_records (gate_id text PRIMARY KEY, receipt_type text NOT NULL CHECK (receipt_type IN ('DMR','DSR','DER')), created_by uuid NOT NULL DEFAULT auth.uid(), created_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, INSERT ON public.receipt_records TO authenticated;
+GRANT ALL ON public.receipt_records TO service_role;
+ALTER TABLE public.receipt_records ENABLE ROW LEVEL SECURITY;
+CREATE POLICY receipt_records_read ON public.receipt_records FOR SELECT TO authenticated USING ((select public.has_permission((select auth.uid()), 'dmr','view')));
+CREATE POLICY receipt_records_create ON public.receipt_records FOR INSERT TO authenticated WITH CHECK (created_by = (select auth.uid()) AND (select public.has_permission((select auth.uid()), 'dmr','create')));
+CREATE INDEX receipt_records_created_by_idx ON public.receipt_records(created_by);
+CREATE TABLE public.receipt_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), gate_id text NOT NULL, event text NOT NULL CHECK (event IN ('created','header_updated','items_updated','grn_posted','grn_cancelled','ses_posted')), summary jsonb NOT NULL DEFAULT '{}'::jsonb, user_id uuid NOT NULL DEFAULT auth.uid(), created_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, INSERT ON public.receipt_events TO authenticated;
+GRANT ALL ON public.receipt_events TO service_role;
+ALTER TABLE public.receipt_events ENABLE ROW LEVEL SECURITY;
+CREATE POLICY receipt_events_read ON public.receipt_events FOR SELECT TO authenticated USING ((select public.has_permission((select auth.uid()),'dmr','view')));
+CREATE POLICY receipt_events_append ON public.receipt_events FOR INSERT TO authenticated WITH CHECK (user_id = (select auth.uid()) AND CASE event WHEN 'created' THEN (select public.has_permission((select auth.uid()),'dmr','create')) WHEN 'header_updated' THEN (select public.has_permission((select auth.uid()),'dmr','edit')) WHEN 'items_updated' THEN (select public.has_permission((select auth.uid()),'dmr','edit')) WHEN 'grn_posted' THEN (select public.has_permission((select auth.uid()),'grn','create')) WHEN 'grn_cancelled' THEN (select public.has_permission((select auth.uid()),'grn','create')) WHEN 'ses_posted' THEN (select public.has_permission((select auth.uid()),'ses','create')) ELSE false END);
+CREATE INDEX receipt_events_gate_time_idx ON public.receipt_events(gate_id,created_at DESC);
+CREATE INDEX receipt_events_user_idx ON public.receipt_events(user_id);

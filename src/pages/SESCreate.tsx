@@ -1,3 +1,5 @@
+import { recordReceiptEvent } from "@/lib/receiptHistory";
+import { receiptDocumentSummary } from "@/lib/receiptWorklist";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { emptyFilters, SesFilters, SesFilterValues } from "@/components/ses/SesFilters";
@@ -82,6 +84,7 @@ export default function SESCreate() {
       const result = await sesPost.post(id, body);
       if (!result.ok) { await alertError("Post SES failed", result.error); return; }
       const documents = result.documents ?? (result.data ? [result.data] : []);
+      await recordReceiptEvent(id, "ses_posted", receiptDocumentSummary(documents));
       freshScreen(true);
       await alertSuccess("SES posted", grnResultDetails(documents, id));
     } finally { postLock.current = false; }

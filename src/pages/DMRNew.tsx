@@ -1,3 +1,4 @@
+import { recordReceiptEvent } from "@/lib/receiptHistory";
 import { dmrEntryFields, dmrEntryItems, dmrOcrHeader, isDmrHeaderWeight } from "@/lib/dmrEntryForm";
 import { vehicleDateTimePair, updateVehicleDateTime } from "@/lib/dmrVehicleDateTime";
 import { DmrVehicleDateTimeField } from "@/components/DmrVehicleDateTimeField";
@@ -414,6 +415,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       const norm = (k: string) => k.toLowerCase().replace(/_/g, "");
       const want = norm(api.rowKey ?? "GateId");
       const idKey = Object.keys(d).find((k) => norm(k) === want) ?? Object.keys(d).find((k) => norm(k) === "gateid");
+      await recordReceiptEvent(idKey ? String(d[idKey] ?? "") : "", "created", { type: receiptType }, receiptType);
       await alertSuccess(`${receiptType} created`, idKey ? [{ label: "Gate ID", value: String(d[idKey] ?? "") }] : undefined);
       navigate("/dmr/sap-gate-entries");
     } else {

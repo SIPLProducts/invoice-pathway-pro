@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import GRNCreate from "@/pages/GRNCreate";
 import { useGrnPoSearch } from "@/hooks/useGrnPoSearch";
 
-const mocks = vi.hoisted(() => ({ post: vi.fn(), refresh: vi.fn(), success: vi.fn(), confirm: vi.fn(), read: vi.fn(), error: vi.fn(), proxyError: null as null | { message: string } }));
+const mocks = vi.hoisted(() => ({ post: vi.fn(), prepare: vi.fn(), refresh: vi.fn(), success: vi.fn(), confirm: vi.fn(), read: vi.fn(), error: vi.fn(), proxyError: null as null | { message: string } }));
 const dmrApi = { name: "Get DMR List", endpoint: "/sap/service/GateHeader", rowKey: "gate_id", status: "Active" };
 const postApi = { name: "Post Mat Doc Against DMR", endpoint: "GateHeader('{gate_id}')/postGoodsReceipt", status: "Active", requestPayloadSource: "configured", requestPayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"10:ST00"}' };
 const cancelApi = { name: "Cancel Mat Doc Against DMR", endpoint: "GateHeader('{gate_id}')/cancelGoodsReceipt", status: "Active" };
@@ -12,14 +12,16 @@ const gate = { gate_id: "2008260015", gate_status: "NEW", po_number: "4700000181
 vi.mock("@/lib/sapApisStore", () => ({ getSapApis: () => [] }));
 vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ selectedApi: dmrApi, apis: [dmrApi, postApi, cancelApi, poApi] }) }));
 vi.mock("@/hooks/useSapProxy", () => ({ useSapProxy: () => ({ rows: [gate], loading: false, error: mocks.proxyError, refresh: mocks.refresh }) }));
-vi.mock("@/hooks/useSapGrnPost", () => ({ useSapGrnPost: () => ({ post: mocks.post, loading: false }) }));
+vi.mock("@/hooks/useSapGrnPost", () => ({ useSapGrnPost: () => ({ post: mocks.post, prepare: mocks.prepare, loading: false }) }));
 vi.mock("@/lib/sapApiSchemas", () => ({ buildSchemaFromApi: () => ({ childKey: "_Item" }), sortNewestFirst: (rows: unknown[]) => rows }));
 vi.mock("@/lib/sapConfiguredRead", () => ({ readSapConfigured: mocks.read }));
 vi.mock("@/lib/alerts", () => ({ alertSuccess: mocks.success, alertError: mocks.error, confirmAction: mocks.confirm }));
+vi.mock('@/lib/receiptHistory', () => ({ recordReceiptEvent: vi.fn().mockResolvedValue(true) }));
 vi.mock("@/components/GrnReceiptPreview", () => ({ GrnReceiptPreview: ({ receipt, onClose }: { receipt: { fields: { gate: string }; items: { acceptedQty: string }[] }; onClose: () => void }) => <div role="dialog" aria-label="Receipt"><span>{receipt.fields.gate}</span><span>{receipt.items[0].acceptedQty}</span><button onClick={onClose}>Close receipt</button></div> }));
 beforeEach(() => {
   vi.clearAllMocks(); mocks.proxyError = null;
   mocks.post.mockResolvedValue({ ok: true, documents: [{ material_doc: "5000001234", material_doc_year: "2026" }] });
+  mocks.prepare.mockResolvedValue({ ok: true, prepared: true });
   mocks.confirm.mockResolvedValue(true); mocks.success.mockResolvedValue(undefined);
   mocks.read.mockResolvedValue([gate]);
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
@@ -34,6 +36,13 @@ async function populate() {
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Quantity" }), { button: 0, ctrlKey: false });
 }
 describe("fresh GRN after successful posting", () => {
+  it('prepares the exact existing GRN request without posting, resetting or printing', async () => {
+    render(<GRNCreate />); await populate();
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare posting' }));
+    await waitFor(() => expect(mocks.prepare).toHaveBeenCalledExactlyOnceWith('2008260015', { PostingDate: '2026-12-01', StorageLocations: '10:ST00' }));
+    expect(mocks.post).not.toHaveBeenCalled(); expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'DMR No' })).toHaveValue('2008260015');
+  });
   it("clears immediately before success dismissal, resets tabs/scroll, refreshes once and keeps receipt snapshot", async () => {
     let dismiss: () => void = () => {};
     mocks.success.mockImplementationOnce(() => new Promise<void>((resolve) => { dismiss = resolve; }));

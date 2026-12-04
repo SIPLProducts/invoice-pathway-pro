@@ -9,6 +9,7 @@ import { fetchPlants, fetchRoles, type PlantRow, type RoleRow } from '@/lib/rbac
 import { approvalAction, approvalControls, type Approval, type ApprovalAction } from '@/lib/receiptApprovals';
 import type { Tables } from '@/integrations/supabase/types';
 import { toast } from 'sonner';
+import { ReceiptPostingPanel } from './ReceiptPostingPanel';
 export function ReceiptApprovalPanel({ gateId, onClose, onChanged }: { gateId: string; onClose: () => void; onChanged?: () => void }) {
  const { user, can } = useAuth();
  const [approval,setApproval] = useState<Approval|null>(null);
@@ -67,6 +68,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged }: { gateId: s
  </div>
  <h3 className="font-semibold">Decision history</h3>
  {!events.length?<p className="text-sm text-muted-foreground">No decisions recorded.</p>:<ol className="space-y-3">{events.map(e=><li key={e.id} className="border-l-2 border-primary pl-3"><p className="font-medium capitalize">{e.action} · Level {e.level} · Round {e.round}</p><p className="break-all text-xs text-muted-foreground">{new Date(e.created_at).toLocaleString()} · User {e.user_id}</p>{e.comment&&<p className="whitespace-pre-wrap break-words text-sm">{e.comment}</p>}</li>)}</ol>}
+ <ReceiptPostingPanel gateId={gateId} approval={approval}/>
  </>}
  </DialogContent></Dialog>;
 }

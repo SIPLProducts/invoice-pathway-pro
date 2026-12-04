@@ -6,13 +6,13 @@ import { sesSheetFromGate } from "@/lib/sesGateData";
 import { sampleSheets } from "@/components/ses/sesTypes";
 import { localSapDate } from "@/lib/sesPostRequest";
 
-const { read, dmrApi, postApi, confirm, success, error, post } = vi.hoisted(() => ({
-  read: vi.fn(), confirm: vi.fn(), success: vi.fn(), error: vi.fn(), post: vi.fn(),
+const { read, dmrApi, postApi, confirm, success, error, post, prepare } = vi.hoisted(() => ({
+  read: vi.fn(), confirm: vi.fn(), success: vi.fn(), error: vi.fn(), post: vi.fn(), prepare: vi.fn(),
   dmrApi: { name: "Get DMR List", method: "GET", status: "Active", endpoint: "/sap/configured/GateHeader", rowKey: "GateId" },
   postApi: { name: "Post Service Entry Sheet Against DMR", method: "POST", status: "Active", endpoint: "/sap/configured/GateHeader('{gate_id}')/postServiceEntrySheet" },
 }));
 vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ apis: [dmrApi, postApi], selectedApi: dmrApi }) }));
-vi.mock("@/hooks/useSapGrnPost", () => ({ useSapGrnPost: () => ({ post, loading: false }) }));
+vi.mock("@/hooks/useSapGrnPost", () => ({ useSapGrnPost: () => ({ post, prepare, loading: false }) }));
 vi.mock("@/lib/sapConfiguredRead", () => ({ readSapConfigured: read }));
 vi.mock("@/lib/alerts", () => ({ confirmAction: confirm, alertSuccess: success, alertError: error }));
 vi.mock("@/lib/sapApisStore", () => ({ getSapApis: () => [] }));
@@ -25,6 +25,7 @@ const rows = [
 beforeEach(() => {
   read.mockResolvedValue(rows); confirm.mockResolvedValue(true);
   post.mockResolvedValue({ ok: true, documents: [{ GateId: "2008260015", MaterialDoc: "5000001758", MaterialDocYear: "2026", ServiceEntrySheet: "178" }] });
+  prepare.mockResolvedValue({ ok: true, prepared: true });
   // JSDOM does not implement scrolling used by the real Select menu or window scrolling.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   window.scrollTo = vi.fn();
@@ -203,6 +204,14 @@ describe("Post SES", () => {
     return tab;
   };
 
+  it('prepares the current edited shared SES date, not the initial blank date, without a SAP write', async () => {
+    render(<SESCreate />); await selectForPost(); await editItems();
+    fireEvent.change(screen.getByLabelText('Performance Date for line 1'), { target: { value: '2026-12-03' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare posting' }));
+    await waitFor(() => expect(prepare).toHaveBeenCalledExactlyOnceWith('2008260015', { PostingDate: localSapDate(), PerformanceDate: '2026-12-03' }));
+    expect(post).not.toHaveBeenCalled(); expect(read).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Performance Date for line 1')).toHaveValue('2026-12-03');
+  });
   it("opens the Items editor and sends nothing when Performance Date is missing", async () => {
     render(<SESCreate />); await selectForPost();
     fireEvent.click(screen.getByRole("button", { name: "Post SES" }));

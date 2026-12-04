@@ -15,9 +15,9 @@ import { amount, inr, SesItem, SesSheet, stripCls, tabCls } from "./sesTypes";
 import { SesAction, SesActions } from "./SesActions";
 import { withSesPerformanceDate } from "@/lib/sesPostRequest";
 
-export function SesForm({ initial, mode, onBack, onSaved, onDeleted, action = "post", onReset, onPost, posting = false, initialTab = "general" }: {
+export function SesForm({ initial, mode, onBack, onSaved, onDeleted, action = "post", onReset, onPost, onPrepare, posting = false, initialTab = "general" }: {
   initial: SesSheet; mode?: "edit" | "display"; onBack: () => void; onSaved: (s: SesSheet) => void; onDeleted: (id: string) => void;
-  action?: SesAction; onReset?: () => void; onPost?: (sheet: SesSheet) => void; posting?: boolean; initialTab?: string;
+  action?: SesAction; onReset?: () => void; onPost?: (sheet: SesSheet) => void; onPrepare?: (sheet: SesSheet) => void; posting?: boolean; initialTab?: string;
 }) {
   const [s, setS] = useState(initial);
   const [editing, setEditing] = useState(mode ? mode === "edit" : initial.editingStatus === "Draft");
@@ -40,10 +40,11 @@ export function SesForm({ initial, mode, onBack, onSaved, onDeleted, action = "p
     setMissing(n);
   };
   const total = amount(s);
-  const requestPost = () => {
-    if (!onPost || posting || action !== "post" || !s.gateId || !editing) return;
+  const requestPost = (prepareOnly = false) => {
+    const handler = prepareOnly ? onPrepare : onPost;
+    if (!handler || posting || action !== "post" || !s.gateId || !editing) return;
     if (!s.items.length || s.items.some((item) => !item.performanceDate.trim())) { setAttempted(true); setActiveTab("items"); }
-    onPost(s);
+    handler(s);
   };
 
   const create = async () => {
@@ -86,7 +87,8 @@ export function SesForm({ initial, mode, onBack, onSaved, onDeleted, action = "p
           {s.gateId && <Badge variant="secondary">Gate {s.gateId}</Badge>}
         </div>
         <div className="flex flex-wrap gap-2">
-          {onReset && <SesActions action={action} onReset={onReset} onPost={requestPost} canPost={action === "post" && !!s.gateId && editing} busy={posting} />}
+          {onPrepare && s.gateId && editing && action === 'post' && <Button variant="outline" size="sm" disabled={posting} onClick={() => requestPost(true)}>Prepare posting</Button>}
+          {onReset && <SesActions action={action} onReset={onReset} onPost={() => requestPost()} canPost={action === "post" && !!s.gateId && editing} busy={posting} />}
           {!s.gateId && (editing ? (<>
             <Button size="sm" variant="warning" onClick={discard}><X className="h-4 w-4" />Discard Draft</Button>
             <Button size="sm" variant="success" className="ses-create-button font-semibold" onClick={create}><Save className="h-4 w-4" />{isNew ? "Create" : "Save"}</Button>

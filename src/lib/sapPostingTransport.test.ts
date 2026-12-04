@@ -1,0 +1,70 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), fetch: vi.fn(), read: vi.fn() }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: mocks.rpc } }));
+vi.mock('@/lib/sapConnection', () => ({ ensureSapConnectionLoaded: vi.fn().mockResolvedValue(true) }));
+vi.mock('@/hooks/useSapProxy', () => ({ resolveProxyUrl: () => '/test-proxy', resolveProxySecret: () => '' }));
+vi.mock('@/lib/sapCallLog', () => ({ logTag: () => ({}) }));
+vi.mock('@/lib/sapConfiguredRead', () => ({ readSapConfigured: mocks.read }));
+vi.mock('@/lib/sapApisStore', () => ({ getSapApis: () => [{ name: 'Get DMR List', endpoint: '/sap/service/0001/GateHeader', method: 'GET', status: 'Active' }] }));
+import { executeSapPosting, prepareSapPosting } from './sapPostingTransport';
+import type { SapApi } from './sapApisStore';
+import type { Posting } from './receiptPosting';
+const api = { name: 'Post GRN', endpoint: "/sap/service/0001/GateHeader('{gate_id}')/postGoodsReceipt", method: 'POST', status: 'Active' } as SapApi;
+const body = { PostingDate: '2026-12-04', StorageLocations: '10:ST00' };
+const job: Posting = { id: 'J1', gate_id: 'G1', mode: 'Manual', kind: 'GRN', request_body: body, state: 'Prepared', claim_token: 'token', api_name: api.name, endpoint: api.endpoint, approval_round: 1, claimed_by: 'U1', created_by: 'U1', created_at: '2026-12-04', updated_at: '2026-12-04', documents: [], review_note: '' };
+beforeEach(() => {
+  vi.clearAllMocks(); vi.stubGlobal('fetch', mocks.fetch);
+  mocks.read.mockResolvedValue([{ gate_id: 'G1', gate_status: 'OPEN' }]);
+  mocks.rpc.mockImplementation((_name, args) => Promise.resolve({ error: null, data: { ...job, state: args._action === 'claim' ? 'InFlight' : 'Prepared' } }));
+  mocks.fetch.mockResolvedValue(new Response(JSON.stringify({ value: [{ MaterialDoc: '500001', MaterialDocYear: '2026' }] }), { status: 200 }));
+});
+describe('M6 existing SAP transport with reservations', () => {
+  it('prepares without sending any SAP request', async () => {
+    await prepareSapPosting(api, 'G1', body);
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(mocks.rpc).toHaveBeenCalledWith('receipt_posting_command', expect.objectContaining({ _action: 'prepare', _body: body }));
+  });
+  it('preserves the existing endpoint and exact payload for manual posting', async () => {
+    const result = await executeSapPosting(api, 'G1', body);
+    expect(result.ok).toBe(true);
+    expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith('/test-proxy/api/odata', expect.objectContaining({ method: 'POST', body: JSON.stringify(body), headers: expect.objectContaining({ 'x-sap-path': "/sap/service/0001/GateHeader('G1')/postGoodsReceipt" }) }));
+    expect(mocks.rpc.mock.calls.map(call => call[1]._action)).toEqual(['prepare', 'claim', 'finish']);
+  });
+  it('automatic mode prepares instead of prematurely posting', async () => {
+    mocks.rpc.mockResolvedValue({ data: { ...job, mode: 'Automatic' }, error: null });
+    expect(await executeSapPosting(api, 'G1', body)).toEqual({ ok: true, prepared: true });
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+  it('claims final-approved automatic requests through the same transport', async () => {
+    await executeSapPosting(api, 'G1', body, { ...job, mode: 'Automatic' }, true);
+    expect(mocks.rpc).toHaveBeenCalledWith('receipt_posting_command', expect.objectContaining({ _action: 'claim', _automatic: true, _body: body }));
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+  it('sends no request if another user already reserved it', async () => {
+    mocks.rpc.mockImplementation((_name, args) => Promise.resolve(args._action === 'claim' ? { error: { message: 'no duplicate request allowed' } } : { data: job, error: null }));
+    expect((await executeSapPosting(api, 'G1', body)).ok).toBe(false);
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+  it('uses a fresh configured SAP read to block a pre-existing document', async () => {
+    mocks.read.mockResolvedValue([{ gate_id: 'G1', gate_status: 'GR POSTED' }]);
+    expect((await executeSapPosting(api, 'G1', body)).error).toContain('already posted');
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+  it('blocks posting when SAP cannot verify the receipt', async () => {
+    mocks.read.mockRejectedValue(new Error('SAP read failed'));
+    expect((await executeSapPosting(api, 'G1', body)).error).toContain('SAP read failed');
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+  it('retains ambiguous network failure and never retries it', async () => {
+    mocks.fetch.mockRejectedValue(new Error('Connection lost'));
+    expect((await executeSapPosting(api, 'G1', body)).error).toContain('Verify the outcome in SAP');
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.rpc).toHaveBeenLastCalledWith('receipt_posting_command', expect.objectContaining({ _action: 'finish', _documents: [], _token: 'token' }));
+  });
+  it('retains SAP success if recording the outcome fails', async () => {
+    mocks.rpc.mockImplementation((_name, args) => Promise.resolve(args._action === 'finish' ? { error: { message: 'Database unavailable' } } : { data: job, error: null }));
+    const result = await executeSapPosting(api, 'G1', body);
+    expect(result.ok).toBe(true); expect(result.bookkeepingWarning).toContain('Another attempt is blocked');
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+});

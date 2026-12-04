@@ -195,10 +195,11 @@ export default function GRNCreate() {
     if (issues.length) { await alertError("Check found issues", issues.join("\n")); return; }
     await alertSuccess("Check completed", isDisplay ? "Display is read-only. No SAP write was sent." : "No errors found. No SAP write was sent.");
   };
-  const onPost = async () => {
+  const onPost = async (prepareOnly = false) => {
     if (!gateId || !canWriteGrn(h.action) || busy) return;
     const id = gateId;
     if (isCancel) {
+      if (prepareOnly) return;
       if (!(await confirmAction(`Cancel GRN for Gate ${id}?`, [{ label: "DMR No", value: id }, { label: "Action", value: "Reverse the material document in SAP" }], "Yes, cancel", "danger"))) return;
       const r = await grnCancel.post(id, {});
       if (!r.ok) { await alertError("Cancel failed", r.error); return; }
@@ -229,9 +230,11 @@ export default function GRNCreate() {
       return;
     }
     if (!configured && !body.PostingDate) { setMissingPostDate(true); await alertError("Posting Date is required"); return; }
-    if (!(await confirmAction("Post GRN?", [{ label: "DMR No", value: id }, { label: "Line item count", value: String(itemCount) }], "Yes", "success", "No"))) return;
-    const r = await grnPost.post(id, body);
+    if (!(await confirmAction(prepareOnly ? "Prepare GRN posting?" : "Post GRN?", [{ label: "DMR No", value: id }, { label: "Line item count", value: String(itemCount) }], "Yes", "success", "No"))) return;
+    const r = prepareOnly ? await grnPost.prepare(id, body) : await grnPost.post(id, body);
     if (!r.ok) { await alertError("Post failed", r.error); return; }
+    if (r.prepared) { await alertSuccess("GRN request prepared", "No SAP write sent. Posting is available with final approval."); return; }
+    if (r.bookkeepingWarning) await alertError("Posting status needs review", r.bookkeepingWarning);
     const documents = r.documents ?? (r.data ? [r.data] : []);
     await recordReceiptEvent(id, "grn_posted", receiptDocumentSummary(documents));
     const printed = canPreviewGrnReceipt(r.ok, h.action, documents)
@@ -269,7 +272,8 @@ export default function GRNCreate() {
           <>
             <Button variant="info" size="sm" disabled={busy || poLookup.loading} onClick={onCheck}>Check</Button>
             <Button variant="warning" size="sm" disabled={busy} onClick={async () => { if (await confirmAction("Reset the screen?", "All entered data will be cleared.", "Yes, reset", "warning")) resetScreen(); }}><RotateCcw className="h-4 w-4" />Reset</Button>
-            <Button variant={isCancel ? "destructive" : "success"} size="sm" disabled={!gateId || !canWriteGrn(h.action) || busy} onClick={onPost}><Save className="h-4 w-4" />{busy ? "Working…" : isCancel ? "Cancel GRN" : "Post"}</Button>
+            {!isCancel && <Button variant="outline" size="sm" disabled={!gateId || !canWriteGrn(h.action) || busy} onClick={() => void onPost(true)}>Prepare posting</Button>}
+            <Button variant={isCancel ? "destructive" : "success"} size="sm" disabled={!gateId || !canWriteGrn(h.action) || busy} onClick={() => void onPost()}><Save className="h-4 w-4" />{busy ? "Working…" : isCancel ? "Cancel GRN" : "Post"}</Button>
           </>
         }
       />

@@ -60,6 +60,8 @@ export type Database = {
         Row: {
           id: string
           plant_id: string
+          posting_kind: string
+          posting_mode: string
           receipt_type: string
           role_ids: string[]
           updated_at: string
@@ -69,6 +71,8 @@ export type Database = {
         Insert: {
           id?: string
           plant_id: string
+          posting_kind?: string
+          posting_mode?: string
           receipt_type: string
           role_ids: string[]
           updated_at?: string
@@ -77,6 +81,8 @@ export type Database = {
         Update: {
           id?: string
           plant_id?: string
+          posting_kind?: string
+          posting_mode?: string
           receipt_type?: string
           role_ids?: string[]
           updated_at?: string
@@ -337,6 +343,64 @@ export type Database = {
           id?: string
           summary?: NonNullable<Json>
           user_id?: string
+        }
+        Relationships: []
+      }
+      receipt_postings: {
+        Row: {
+          api_name: string
+          approval_round: number | null
+          claim_token: string | null
+          claimed_by: string | null
+          created_at: string
+          created_by: string
+          documents: NonNullable<Json>
+          endpoint: string
+          gate_id: string
+          id: string
+          kind: string
+          mode: string
+          request_body: NonNullable<Json>
+          review_note: string
+          state: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          api_name: string
+          approval_round?: number | null
+          claim_token?: string | null
+          claimed_by?: string | null
+          created_at?: string
+          created_by: string
+          documents?: NonNullable<Json>
+          endpoint: string
+          gate_id: string
+          id?: string
+          kind: string
+          mode: string
+          request_body: NonNullable<Json>
+          review_note?: string
+          state?: string
+          updated_at?: string
+        }
+        Update: {
+          api_name?: string
+          approval_round?: number | null
+          claim_token?: string | null
+          claimed_by?: string | null
+          created_at?: string
+          created_by?: string
+          documents?: NonNullable<Json>
+          endpoint?: string
+          gate_id?: string
+          id?: string
+          kind?: string
+          mode?: string
+          request_body?: NonNullable<Json>
+          review_note?: string
+          state?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -695,9 +759,51 @@ export type Database = {
         }
         Returns: string
       }
+      receipt_posting_command: {
+        Args: {
+          _action: string
+          _api?: string
+          _automatic?: boolean
+          _body?: Json
+          _documents?: Json
+          _endpoint?: string
+          _gate: string
+          _kind: string
+          _note?: string
+          _token?: string
+        }
+        Returns: {
+          api_name: string
+          approval_round: number | null
+          claim_token: string | null
+          claimed_by: string | null
+          created_at: string
+          created_by: string
+          documents: NonNullable<Json>
+          endpoint: string
+          gate_id: string
+          id: string
+          kind: string
+          mode: string
+          request_body: NonNullable<Json>
+          review_note: string
+          state: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "receipt_postings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       resolve_login_email: { Args: { _login: string }; Returns: string }
       save_approval_hierarchy: {
         Args: { _plant: string; _roles: string[]; _type: string }
+        Returns: undefined
+      }
+      save_posting_config: {
+        Args: { _kind: string; _mode: string; _plant: string; _type: string }
         Returns: undefined
       }
       touch_last_login: { Args: Record<PropertyKey, never>; Returns: undefined }

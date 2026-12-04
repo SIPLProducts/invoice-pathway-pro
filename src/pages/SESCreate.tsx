@@ -68,7 +68,7 @@ export default function SESCreate() {
   const selectedDraft = selection.gate.row ? { ...sesSheetFromGate(blank(), selection.gate.row, selection.childKey), gateId: selection.gate.id } : null;
   const listed = selectedDraft && !filtered.some((sheet) => sheet.gateId === selectedDraft.gateId) ? [selectedDraft, ...filtered] : filtered;
 
-  const postSes = async (sheet: SesSheet | null) => {
+  const postSes = async (sheet: SesSheet | null, prepareOnly = false) => {
     if (action !== "post" || sesPost.loading || postLock.current || !sheet?.gateId || (open && openMode === "display")) return;
     postLock.current = true;
     try {
@@ -80,9 +80,11 @@ export default function SESCreate() {
         return;
       }
       const id = sheet.gateId;
-      if (!(await confirmAction("Post SES?", [{ label: "DMR No", value: id }, { label: "Line item count", value: String(sheet.items.length) }], "Yes", "success", "No"))) return;
-      const result = await sesPost.post(id, body);
+      if (!(await confirmAction(prepareOnly ? "Prepare SES posting?" : "Post SES?", [{ label: "DMR No", value: id }, { label: "Line item count", value: String(sheet.items.length) }], "Yes", "success", "No"))) return;
+      const result = prepareOnly ? await sesPost.prepare(id, body) : await sesPost.post(id, body);
       if (!result.ok) { await alertError("Post SES failed", result.error); return; }
+      if (result.prepared) { await alertSuccess("SES request prepared", "No SAP write sent. Posting is available with final approval."); return; }
+      if (result.bookkeepingWarning) await alertError('Posting status needs review', result.bookkeepingWarning);
       const documents = result.documents ?? (result.data ? [result.data] : []);
       await recordReceiptEvent(id, "ses_posted", receiptDocumentSummary(documents));
       freshScreen(true);
@@ -92,7 +94,7 @@ export default function SESCreate() {
 
   if (open) return (
     <SesForm key={open.id || open.gateId || "new"} initial={open} mode={openMode} initialTab={openTab} onBack={() => setOpen(null)} action={action} onReset={() => void resetScreen()}
-      onPost={(sheet) => void postSes(sheet)} posting={sesPost.loading}
+      onPost={(sheet) => void postSes(sheet)} onPrepare={(sheet) => void postSes(sheet, true)} posting={sesPost.loading}
       onSaved={(s) => setSheets((all) => [s, ...all.filter((x) => x.id !== s.id && x.id !== open.id)])}
       onDeleted={(id) => { setSheets((all) => all.filter((x) => x.id !== id)); setOpen(null); }} />
   );

@@ -64,6 +64,20 @@
       "when": 1796385415310,
       "tag": "0008_approval_minimum_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796386513107,
+      "tag": "0009_receipt_posting_orchestration",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796387207188,
+      "tag": "0010_posting_minimum_grants_and_invalidation",
+      "breakpoints": true
     }
   ]
 }

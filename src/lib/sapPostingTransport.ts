@@ -1,0 +1,73 @@
+import { getSapApis, type SapApi } from './sapApisStore';
+import { fillSapPath, getSapTargetHeaders, parseEndpoint } from './sapTarget';
+import { resolveProxyUrl, resolveProxySecret } from '@/hooks/useSapProxy';
+import { ensureSapConnectionLoaded } from './sapConnection';
+import { logTag } from './sapCallLog';
+import { grnResultDocuments } from './grnPostResult';
+import { postingCommand, postingKind, postingReferences, postingPreflight, type Posting } from './receiptPosting';
+import { readSapConfigured } from './sapConfiguredRead';
+import { findGrnGate, grnGateReadPath } from './grnGateData';
+
+export interface GrnPostResult { ok: boolean; data?: Record<string, unknown>; documents?: Record<string, unknown>[]; error?: string; prepared?: boolean; bookkeepingWarning?: string }
+const message = (e: unknown) => (e as { message?: string })?.message ?? String(e);
+
+/** Existing generic OData transport: unchanged path, headers, body and middleware auth. */
+async function send(api: SapApi, gateId: string, body: Record<string, unknown>): Promise<GrnPostResult> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json', Accept: 'application/json', 'ngrok-skip-browser-warning': 'true',
+    ...getSapTargetHeaders(api), 'x-sap-path': fillSapPath(api.endpoint, { gate_id: gateId }), ...logTag(api.name, 'write'),
+  };
+  const secret = resolveProxySecret(api);
+  if (secret) headers['x-proxy-secret'] = secret;
+  try {
+    const res = await fetch(`${resolveProxyUrl(api)}/api/odata`, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit' });
+    const text = await res.text();
+    let data: unknown = null;
+    try { data = text ? JSON.parse(text) : null; } catch { /* retain non-JSON error behavior */ }
+    if (!res.ok) {
+      const e = (data as { error?: { message?: string; details?: { message?: string }[] } } | null)?.error;
+      return { ok: false, error: e?.details?.[0]?.message || e?.message || `SAP returned ${res.status}` };
+    }
+    const documents = grnResultDocuments(data);
+    return { ok: true, data: documents[0] ?? {}, documents };
+  } catch (e) { return { ok: false, error: message(e) }; }
+}
+export async function prepareSapPosting(api: SapApi, gateId: string, body: Record<string, unknown>): Promise<Posting> {
+  const kind = postingKind(api);
+  if (!kind) throw new Error('Select a configured GRN or SES posting action');
+  return postingCommand(gateId, kind, 'prepare', { api, body });
+}
+export async function executeSapPosting(api: SapApi | null | undefined, gateId: string, body: Record<string, unknown>, prepared?: Posting, automatic = false): Promise<GrnPostResult> {
+  if (!api) return { ok: false, error: 'Posting API is not configured in SAP API Settings.' };
+  try {
+    await ensureSapConnectionLoaded();
+    if (!resolveProxyUrl(api)) return { ok: false, error: 'Middleware URL not set in SAP API Settings.' };
+    const kind = postingKind(api);
+    // Existing cancellation remains on its original transport, not a posting command.
+    if (!kind) return send(api, gateId, body);
+    const job = prepared ?? await prepareSapPosting(api, gateId, body);
+    if (!prepared && job.mode === 'Automatic') return { ok: true, prepared: true };
+    const service = parseEndpoint(api.endpoint)?.servicePath;
+    const reader = getSapApis().find(a => a.status === 'Active' && a.method === 'GET' && /get[ _-]?dmr[ _-]?list/i.test(a.name) && parseEndpoint(a.endpoint)?.servicePath === service);
+    if (!reader || !service) return { ok: false, error: 'Configure an active DMR list read on the posting service to verify duplicate status.' };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    let row: Record<string, unknown> | undefined;
+    try { row = findGrnGate(await readSapConfigured(reader, grnGateReadPath(reader, reader.childKey), controller.signal), gateId, reader.rowKey || 'gate_id'); }
+    finally { clearTimeout(timer); }
+    if (!row) return { ok: false, error: 'Receipt not found in the configured SAP read; no posting sent.' };
+    const blocked = postingPreflight(kind, row, body);
+    if (blocked) return { ok: false, error: blocked };
+    const claimed = await postingCommand(gateId, kind, 'claim', { api, body, automatic });
+    if (!claimed.claim_token) return { ok: false, error: 'No posting reservation returned; no SAP request sent.' };
+    const result = await send(api, gateId, body);
+    const references = result.ok ? postingReferences(result.documents ?? []) : [];
+    try {
+      await postingCommand(gateId, kind, 'finish', { token: claimed.claim_token, documents: references, note: result.ok ? (references.length ? '' : 'SAP response contained no document reference; verify in SAP.') : 'SAP outcome requires verification; automatic retry blocked.' });
+    } catch {
+      result.bookkeepingWarning = 'SAP outcome could not be recorded. Another attempt is blocked; review posting status.';
+    }
+    if (!result.ok) result.error = `${result.error ?? 'Posting failed'}\nVerify the outcome in SAP before retrying; duplicate protection is active.`;
+    return result;
+  } catch (e) { return { ok: false, error: message(e) }; }
+}

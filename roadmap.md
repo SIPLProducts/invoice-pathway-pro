@@ -1,3 +1,7 @@
+# M3 — OCR and SAP validation
+- [x] Reuse OCR for DMR/DSR/DER and compare available SAP PO references without changing contracts; missing/ambiguous comparisons remain unverified, confirmed mismatches and excess quantities block saving, and invoice quantities/amounts are preserved.
+- [x] All 303 frontend tests passed in 43 files (30 M3 tests); signed-in 1111px/390px flows verified three OCR uploads and four intercepted posts each, correction guards, identical requests, rejection retention and successful navigation. Preview build OK, no runtime errors; no live SAP/OCR or database writes. Report in chat only; stop at M3.
+
 # M2 — Dynamic receipt forms
 - [x] Add DMR/DSR/DER selection with confirmed reset and independent form sessions, preserving existing fields and SAP contracts.
 - [x] All 273 frontend tests passed in 41 files (22 new M2 tests); signed-in 1111px/390px checks verified Cancel/confirm switching, configured PO hydration, rejection retention, success navigation and identical DMR/DSR/DER requests. Eight intercepted posts, no live SAP or database writes; preview build OK. Completion report lists exact changed files and verification limits. M2 only; no subsequent milestone started.

@@ -1,0 +1,105 @@
+import { isValidQuantity } from "./quantity";
+
+type Row = Record<string, unknown>;
+export type CheckState = "pass" | "fail" | "unverified";
+export interface ReceiptCheck { label: string; state: CheckState; detail: string }
+const normalize = (key: string) => key.toLowerCase().replace(/[\s_\-./]+/g, "");
+const aliases = {
+  vendor: ["Vendor", "VendorCode"], gst: ["Gst", "Gstin", "GstNumber", "VendorGst", "VendorGstin", "GSTINNumber"],
+  po: ["PoNumber"], item: ["PoItem", "PurchaseOrderItem"],
+  material: ["Material", "MaterialsCode", "MaterialCode"], unit: ["Unit", "Uom"],
+  quantity: ["Quantity", "GoodsReceiptQuantity", "GrQuantity", "Qty"], open: ["OpenQuantity", "OpenQty"],
+} as const;
+
+/** Prefer exact keys, then a unique normalized property; conflicting aliases are unknown. */
+export function receiptReference(row: Row, names: readonly string[]): string | undefined {
+  const values: string[] = [];
+  for (const name of names) {
+    const keys = Object.prototype.hasOwnProperty.call(row, name) ? [name]
+      : Object.keys(row).filter((key) => normalize(key) === normalize(name));
+    if (keys.length > 1) return undefined;
+    const value = keys.length ? row[keys[0]] : undefined;
+    if (value !== undefined && value !== null && String(value).trim() !== "") values.push(String(value).trim());
+  }
+  const unique = [...new Set(values.map((value) => value.toUpperCase()))];
+  return unique.length === 1 ? values[0] : undefined;
+}
+
+export function matchReceiptPoLine(row: Row, lines: Row[], po: string): Row | undefined {
+  const rowPo = receiptReference(row, aliases.po);
+  if (rowPo && rowPo !== po.trim()) return undefined;
+  const item = receiptReference(row, aliases.item);
+  const material = receiptReference(row, aliases.material);
+  if (!item && !material) return undefined;
+  const matches = lines.filter((line) => {
+    const linePo = receiptReference(line, aliases.po);
+    if (linePo && linePo !== po.trim()) return false;
+    if (item && receiptReference(line, aliases.item) !== item) return false;
+    if (material && receiptReference(line, aliases.material) !== material) return false;
+    return true;
+  });
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** Preserve all invoice entries; merge only missing SAP references for unique matches. */
+export function mergeReceiptPoItems<T extends Record<string, string | number | boolean>>(
+  items: T[], lines: Row[], po: string, map: (line: Row) => T,
+): T[] {
+  return items.map((row) => {
+    const match = matchReceiptPoLine(row, lines, po);
+    if (!match) return row;
+    const next = { ...row };
+    for (const [key, value] of Object.entries(map(match))) {
+      // Invoice quantities/amounts must not be replaced by PO defaults, even if missing.
+      if (/quantity|qty|amount|value|rate|tax/i.test(normalize(key)) && !/^open|^poquantity/i.test(normalize(key))) continue;
+      const defaultReference = /^(openqty|openquantity|poquantity)$/.test(normalize(key)) && next[key] === 0;
+      if (defaultReference || next[key] === undefined || String(next[key]).trim() === "") Object.assign(next, { [key]: value });
+    }
+    return next;
+  });
+}
+
+/** Compare decimal strings exactly so repeated fractions neither exceed nor hide a SAP limit. */
+function exceedsOpenQuantity(quantities: string[], limit: string): boolean {
+  const values = [...quantities, limit];
+  const scale = Math.max(...values.map((value) => (value.split(".")[1] ?? "").length));
+  const units = (value: string) => {
+    const [whole, fraction = ""] = value.split(".");
+    return BigInt((whole || "0") + fraction.padEnd(scale, "0"));
+  };
+  return quantities.reduce((sum, quantity) => sum + units(quantity), BigInt(0)) > units(limit);
+}
+
+export function validateReceiptPo(header: Row, items: Row[], lines: Row[], po: string, status: {
+  loading?: boolean; notFound?: boolean; error?: string | null;
+} = {}): ReceiptCheck[] {
+  const unavailable = status.loading ? "Checking SAP…" : status.error ? status.error
+    : status.notFound ? "PO Number not found" : "Use Enter to check the PO";
+  const available = !status.loading && !status.error && !status.notFound && lines.length > 0;
+  const checks: ReceiptCheck[] = [{ label: "PO", state: available ? "pass" : status.notFound ? "fail" : "unverified", detail: available ? `${po}: ${lines.length} SAP line(s)` : unavailable }];
+  for (const key of ["vendor", "gst"] as const) {
+    const entered = receiptReference(header, aliases[key]);
+    const returned = available ? lines.map((line) => receiptReference(line, aliases[key])) : [];
+    const unique = [...new Set(returned.filter((value) => value !== undefined).map((value) => value.toUpperCase()))];
+    const known = entered !== undefined && returned.length > 0 && returned.every((value) => value !== undefined) && unique.length === 1;
+    checks.push({ label: key === "vendor" ? "Vendor" : "GST", state: !known ? "unverified" : entered.toUpperCase() === unique[0] ? "pass" : "fail",
+      detail: !known ? "SAP comparison value or entered value unavailable/ambiguous" : entered.toUpperCase() === unique[0] ? "Matches SAP PO" : `Does not match SAP PO (${returned[0]})` });
+  }
+  const totals = new Map<Row, string[]>();
+  let unknown = !available || items.length === 0;
+  for (const row of items) {
+    const match = available ? matchReceiptPoLine(row, lines, po) : undefined;
+    // The existing create contract gives Quantity precedence over GR display fields.
+    const quantity = aliases.quantity.map((name) => receiptReference(row, [name])).find((value) => value !== undefined);
+    const unit = receiptReference(row, aliases.unit);
+    const sapUnit = match ? receiptReference(match, aliases.unit) : undefined;
+    const limit = match ? receiptReference(match, aliases.open) : undefined;
+    if (!match || !isValidQuantity(quantity) || !isValidQuantity(limit) || !unit || unit !== sapUnit) { unknown = true; continue; }
+    if (quantity !== undefined) totals.set(match, [...(totals.get(match) ?? []), quantity]);
+  }
+  const excess = [...totals].filter(([line, quantities]) => exceedsOpenQuantity(quantities, receiptReference(line, aliases.open) ?? "0"));
+  checks.push({ label: "Quantity", state: excess.length ? "fail" : unknown ? "unverified" : "pass",
+    detail: excess.length ? excess.map(([line, quantities]) => `PO item ${receiptReference(line, aliases.item) ?? receiptReference(line, aliases.material)}: ${quantities.join(" + ")} exceeds open quantity ${receiptReference(line, aliases.open)}`).join("; ")
+      : unknown ? "A unique PO item, matching unit and SAP open quantity are required for comparison" : "Within SAP open quantities" });
+  return checks;
+}

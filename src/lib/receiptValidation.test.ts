@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { matchReceiptPoLine, mergeReceiptPoItems, receiptReference, validateReceiptPo } from "./receiptValidation";
+import { receiptTypeFromState } from "./receiptEntry";
+
+const line = { PoNumber: "00410000810", PoItem: "10", Material: "M1", Unit: "EA", OpenQuantity: "10", Vendor: "V1", GstNumber: "27AAACU0042B1Z5" };
+const header = { vendor: "V1", gst: "27AAACU0042B1Z5" };
+const row = { po_number: line.PoNumber, po_item: "10", materials_code: "M1", uom: "EA", quantity: "2.75" };
+const checks = (items: Record<string, unknown>[] = [row], lines: Record<string, unknown>[] = [line]) => validateReceiptPo(header, items, lines, line.PoNumber);
+const result = (label: string, results = checks()) => results.find((check) => check.label === label)?.state;
+
+describe("M3 SAP reference validation", () => {
+  it("defaults old OCR links to DMR and accepts DSR/DER only", () => {
+    expect(receiptTypeFromState(null)).toBe("DMR");
+    expect(receiptTypeFromState({ receiptType: "DSR" })).toBe("DSR");
+    expect(receiptTypeFromState({ receiptType: "DER" })).toBe("DER");
+    expect(receiptTypeFromState({ receiptType: "other" })).toBe("DMR");
+  });
+  it("matches known vendor and GST values without changing them", () => {
+    expect(result("Vendor")).toBe("pass"); expect(result("GST")).toBe("pass");
+    expect(header.gst).toBe("27AAACU0042B1Z5");
+  });
+  it("fails a known vendor mismatch", () => {
+    expect(result("Vendor", validateReceiptPo({ ...header, vendor: "V2" }, [row], [line], line.PoNumber))).toBe("fail");
+  });
+  it("fails a known GST mismatch", () => {
+    expect(result("GST", validateReceiptPo({ ...header, gst: "OTHER" }, [row], [line], line.PoNumber))).toBe("fail");
+  });
+  it("marks missing SAP vendor and GST values unverified", () => {
+    const { Vendor, GstNumber, ...without } = line;
+    expect(result("Vendor", checks([row], [without]))).toBe("unverified");
+    expect(result("GST", checks([row], [without]))).toBe("unverified");
+  });
+  it("does not guess conflicting vendor, GST or normalized properties", () => {
+    expect(result("Vendor", checks([row], [line, { ...line, Vendor: "V2" }]))).toBe("unverified");
+    expect(result("GST", checks([row], [{ ...line, Gst: "OTHER" }]))).toBe("unverified");
+    expect(receiptReference({ GST_number: "A", gst_number: "B" }, ["GstNumber"])).toBeUndefined();
+  });
+  it("accepts quantity exactly at the SAP open limit and rejects excess", () => {
+    expect(result("Quantity", checks([{ ...row, quantity: "10" }]))).toBe("pass");
+    expect(result("Quantity", checks([{ ...row, quantity: "10.01" }]))).toBe("fail");
+    expect(result("Quantity", checks([{ ...row, quantity: "10.0000000001" }]))).toBe("fail");
+  });
+  it("checks submitted Quantity rather than a screen-only GR quantity default", () => {
+    expect(result("Quantity", checks([{ ...row, quantity: "10.01", goods_receipt_quantity: 0 }]))).toBe("fail");
+  });
+  it("aggregates repeated rows for the same PO item", () => {
+    expect(result("Quantity", checks([{ ...row, quantity: "6" }, { ...row, quantity: "4" }]))).toBe("pass");
+    expect(result("Quantity", checks([{ ...row, quantity: "6" }, { ...row, quantity: "4.01" }]))).toBe("fail");
+  });
+  it("keeps decimal aggregation within an exact 0.3 limit", () => {
+    expect(result("Quantity", checks([{ ...row, quantity: "0.1" }, { ...row, quantity: "0.2" }], [{ ...line, OpenQuantity: "0.3" }]))).toBe("pass");
+  });
+  it("does not treat missing, negative or invalid SAP limits as verified", () => {
+    for (const limit of ["", "-1", "invalid"]) expect(result("Quantity", checks([row], [{ ...line, OpenQuantity: limit }]))).toBe("unverified");
+  });
+  it("requires unique item matching and matching units", () => {
+    expect(result("Quantity", checks([row], [line, { ...line }]))).toBe("unverified");
+    expect(result("Quantity", checks([{ ...row, uom: "KG" }]))).toBe("unverified");
+    expect(matchReceiptPoLine({ ...row, po_item: "20" }, [line], line.PoNumber)).toBeUndefined();
+    expect(matchReceiptPoLine({ ...row, po_number: "OTHER" }, [line], line.PoNumber)).toBeUndefined();
+  });
+  it("rejects invalid receipt quantities without a false pass", () => {
+    expect(result("Quantity", checks([{ ...row, quantity: "-1" }]))).toBe("unverified");
+  });
+  it("distinguishes missing PO, network failure and pending reads", () => {
+    expect(result("PO", validateReceiptPo(header, [row], [], line.PoNumber, { notFound: true }))).toBe("fail");
+    expect(result("PO", validateReceiptPo(header, [row], [line], line.PoNumber, { error: "Network failed" }))).toBe("unverified");
+    expect(result("Vendor", validateReceiptPo(header, [row], [line], line.PoNumber, { loading: true }))).toBe("unverified");
+  });
+  it("merges references without replacing invoice quantity, rate or amount", () => {
+    const invoice = { Material: "M1", Quantity: "2.75", amount: "123.45", rate: "44.89", Unit: "EA" };
+    const merged = mergeReceiptPoItems([invoice], [line], line.PoNumber, () => ({ Material: "M1", Quantity: "10", amount: "999", rate: "99", Unit: "EA", po_item: "10", open_quantity: "10" }));
+    expect(merged[0]).toEqual({ ...invoice, po_item: "10", open_quantity: "10" });
+    expect(invoice).not.toHaveProperty("po_item");
+  });
+  it("leaves ambiguous invoice items untouched", () => {
+    const invoice = { Material: "M1", Quantity: "2" };
+    expect(mergeReceiptPoItems([invoice], [line, { ...line, PoItem: "20" }], line.PoNumber, () => ({ ...invoice, Quantity: "10" }))).toEqual([invoice]);
+  });
+  it("fills SAP open references over empty-form zero defaults without changing entered quantity", () => {
+    expect(mergeReceiptPoItems([{ Material: "M1", Quantity: "2.75", OpenQty: 0 }], [line], line.PoNumber,
+      () => ({ Material: "M1", Quantity: "10", OpenQty: 10 }))[0]).toEqual({ Material: "M1", Quantity: "2.75", OpenQty: 10 });
+  });
+});

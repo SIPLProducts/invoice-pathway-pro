@@ -1,6 +1,7 @@
 import { dmrOcrFields } from "@/lib/dmrEntryForm";
 import { useSapConnection } from "@/lib/sapConnection";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { RECEIPT_TYPES, type ReceiptType } from "@/lib/receiptEntry";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,8 @@ export default function OCRCapture() {
   useSapConnection();
   const navigate = useNavigate();
   const apis = useSapApis();
+  const [receiptType, setReceiptType] = useState<ReceiptType>("DMR");
+  const [busy, setBusy] = useState(false);
 
   // Same API the Create DMR screen uses, so extracted keys match its fields.
   const api = useMemo(
@@ -36,19 +39,29 @@ export default function OCRCapture() {
     <>
       <PageHeader
         title="OCR Invoice Capture"
-        description="Upload or snap the invoice — fields are read automatically and opened in Create New DMR."
+        description={`${receiptType} invoice capture`}
         actions={
-          <Button variant="outline" size="sm" onClick={() => navigate("/dmr/new")}>
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => navigate("/dmr/new", { state: { receiptType } })}>
             <Keyboard className="h-4 w-4" /> Manual Entry
           </Button>
         }
       />
 
+      <div role="radiogroup" aria-label="Receipt type" className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {RECEIPT_TYPES.map((type) => <Button key={type.id} type="button" role="radio"
+          aria-checked={receiptType === type.id} variant={receiptType === type.id ? "default" : "outline"}
+          disabled={busy} className="h-auto min-h-11 justify-start whitespace-normal px-3 py-2 text-left"
+          onClick={() => setReceiptType(type.id)}>
+          <span className="font-semibold">{type.id}</span><span className="text-xs">{type.name}</span>
+        </Button>)}
+      </div>
       <OcrCaptureCard
-        headerFields={headerFields}
-        itemFields={itemFields}
+        key={receiptType}
+        onBusyChange={setBusy}
+        headerFields={api ? headerFields : []}
+        itemFields={api ? itemFields : []}
         onExtracted={({ header, items, confidence, confidenceThreshold, highlightLowConfidence }) =>
-          navigate("/dmr/new", { state: { ocr: { header, items, confidence, confidenceThreshold, highlightLowConfidence } } })
+          navigate("/dmr/new", { state: { receiptType, ocr: { header, items, confidence, confidenceThreshold, highlightLowConfidence } } })
         }
       />
     </>

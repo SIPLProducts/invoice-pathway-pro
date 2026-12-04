@@ -7,6 +7,11 @@ export const RECEIPT_TYPES = [
 export type ReceiptType = typeof RECEIPT_TYPES[number]["id"];
 type Row = Record<string, string | number | boolean>;
 
+export function receiptTypeFromState(state: unknown): ReceiptType {
+  const type = state && typeof state === "object" && "receiptType" in state ? state.receiptType : undefined;
+  return type === "DSR" || type === "DER" ? type : "DMR";
+}
+
 /** Compare form values with configured defaults, not schema arrival or key order. */
 export function receiptEntryDirty(header: Row, items: Row[], headerDefaults: Row, itemDefaults: Row, hasItems: boolean) {
   const changed = (row: Row, defaults: Row) =>

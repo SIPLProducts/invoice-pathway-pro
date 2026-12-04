@@ -5,7 +5,9 @@ import { useSapConnection } from "@/lib/sapConnection";
 import { buildGateCreatePayload, isGateCreate } from "@/lib/gateCreatePayload";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
-import { RECEIPT_TYPES, receiptEntryDirty, receiptSwitchNeedsConfirmation, type ReceiptType } from "@/lib/receiptEntry";
+import { RECEIPT_TYPES, receiptEntryDirty, receiptSwitchNeedsConfirmation, receiptTypeFromState, type ReceiptType } from "@/lib/receiptEntry";
+import { mergeReceiptPoItems, validateReceiptPo, receiptReference } from "@/lib/receiptValidation";
+import { ReceiptValidation } from "@/components/ReceiptValidation";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -63,6 +65,11 @@ const ITEM_ALIASES: Record<string, string[]> = {
 };
 const HEADER_ALIASES: Record<string, string[]> = {
   vendor: ["vendor", "Vendor"],
+  vendorcode: ["Vendor", "vendor"],
+  gst: ["GstNumber", "Gstin", "VendorGst", "VendorGstin"],
+  gstnumber: ["Gst", "Gstin", "VendorGst", "VendorGstin"],
+  gstin: ["Gst", "GstNumber", "VendorGst", "VendorGstin"],
+  vendorgst: ["Gst", "GstNumber", "Gstin", "VendorGstin"],
   vendorname: ["vendor_name", "VendorName"],
   plant: ["Plant"],
 };
@@ -133,7 +140,7 @@ function coerce(v: string, type: FieldDef["type"]): string | number | boolean {
 export default function DMRNew() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [receiptType, setReceiptType] = useState<ReceiptType>("DMR");
+  const [receiptType, setReceiptType] = useState<ReceiptType>(() => receiptTypeFromState(location.state));
   const [switching, setSwitching] = useState(false);
   const state = useRef({ dirty: false, busy: false });
   const switchLock = useRef(false);
@@ -291,7 +298,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const [lowConfidence, setLowConfidence] = useState<string[]>([]);
   const markReviewed = (key: string) => setLowConfidence((keys) => keys.filter((keyName) => keyName !== key));
   useEffect(() => {
-    if (receiptType !== "DMR" || !ocr || ocrApplied || !api) return;
+    if (!ocr || ocrApplied || !api) return;
     setHeader((prev) => {
       const next = { ...prev };
       for (const [k, v] of Object.entries(dmrOcrHeader(ocr.header ?? {}, ocr.items ?? [], headerFields))) {
@@ -309,7 +316,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     ));
     setOcrApplied(true);
     // Drop OCR data from history so refresh/back never re-fills a later blank form.
-    navigate(location.pathname, { replace: true, state: null });
+    navigate(location.pathname, { replace: true, state: { receiptType } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ocr, api, ocrApplied, itemFields.length]);
 
@@ -321,29 +328,40 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const dirty = receiptEntryDirty(header, items, { ...emptyRowFromFields(headerFields), ...PO_DEFAULTS }, emptyRowFromFields(itemFields), itemFields.length > 0);
   useEffect(() => { reportState(dirty, loading); }, [dirty, loading, reportState]);
 
+  const validation = validateReceiptPo(header, items, poLookup.lines, String(header.po_number ?? ""), poLookup);
+
   // Fill Line Items (and Vendor/Plant in header) from the PO lines SAP returns.
   useEffect(() => {
     if (!poLookup.lines.length) return;
     const lines = poLookup.lines.map((l) => mapPoLine(l as Row, itemFields));
-    setItems(lines.map((r) => ({ ...emptyRowFromFields(itemFields), ...r })));
-    const first = poLookup.lines[0] as Row;
+    setItems((current) => ocrApplied
+      ? mergeReceiptPoItems(current, poLookup.lines, String(header.po_number ?? ""), (line) => mapPoLine(line as Row, itemFields))
+      : lines.map((r) => ({ ...emptyRowFromFields(itemFields), ...r })));
     setHeader((h) => {
       const next = { ...h };
       for (const f of headerFields) {
-        const v = lookupAlias(first, f.key, HEADER_ALIASES);
+        const names = [f.key, ...(HEADER_ALIASES[normKey(f.key)] ?? [])];
+        const values = poLookup.lines.map((line) => receiptReference(line, names));
+        const unique = [...new Set(values.filter((value) => value !== undefined))];
+        const v = unique.length === 1 && values.every((value) => value !== undefined) ? unique[0] : undefined;
         if (v === undefined || v === "") continue;
         // Plant always follows the PO; other fields only fill when empty.
         if (f.key.toLowerCase() === "plant" || next[f.key] === "" || next[f.key] === undefined) next[f.key] = v;
       }
       return next;
     });
-    toast.success(`${lines.length} line item(s) filled from PO`);
+    toast.success(ocrApplied ? "Invoice values retained; SAP PO references checked" : `${lines.length} line item(s) filled from PO`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poLookup.lines]);
   const [attempted, setAttempted] = useState(false);
 
   const onSubmit = async () => {
-    if (!api) return;
+    if (!api || loading || poLookup.loading) return;
+    const failures = validation.filter((check) => check.state === "fail");
+    if (failures.length) {
+      toast.error(failures.map((check) => `${check.label}: ${check.detail}`).join(" — "));
+      return;
+    }
     // Validate required fields
     setAttempted(true);
     const invalidQuantity = items.some((row) => invalidQuantityFields(row, itemFields).length > 0)
@@ -435,7 +453,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
               size="sm"
               variant="success"
               onClick={onSubmit}
-              disabled={loading || !api}
+              disabled={loading || poLookup.loading || !api}
             >
               <Send className="h-4 w-4" />
               {loading ? "Submitting…" : `Save ${receiptType}`}
@@ -463,6 +481,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         </div>
       )}
 
+      {api && <ReceiptValidation checks={validation} />}
 
       {!api ? (
         <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">

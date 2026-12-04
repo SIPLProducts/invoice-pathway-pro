@@ -19,6 +19,7 @@ interface ExtractedPayload {
 interface Props {
   headerFields: FieldDef[];
   itemFields: FieldDef[];
+  onBusyChange?: (busy: boolean) => void;
   onExtracted: (data: {
     header: Row;
     items: Row[];
@@ -56,7 +57,7 @@ function coerceForField(value: unknown, type: FieldDef["type"]): string | number
   return String(value);
 }
 
-export function OcrCaptureCard({ headerFields, itemFields, onExtracted }: Props) {
+export function OcrCaptureCard({ headerFields, itemFields, onExtracted, onBusyChange }: Props) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -99,6 +100,7 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted }: Props)
       return;
     }
     setLoading(true);
+    onBusyChange?.(true);
     setSummary(null);
     try {
       const fileBase64 = await fileToBase64(file);
@@ -171,6 +173,7 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted }: Props)
       toast.error(e instanceof Error ? e.message : "OCR failed");
     } finally {
       setLoading(false);
+      onBusyChange?.(false);
     }
   };
 
@@ -234,7 +237,7 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted }: Props)
           <Button
             size="sm"
             onClick={extract}
-            disabled={loading || !file}
+            disabled={loading || !file || (!headerFields.length && !itemFields.length)}
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             {loading ? "Extracting…" : "Extract with AI"}

@@ -1,0 +1,156 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import DMRNew from "@/pages/DMRNew";
+import OCRCapture from "@/pages/OCRCapture";
+import type { SapApi } from "@/lib/sapApisStore";
+
+const mocks = vi.hoisted(() => ({ apis: [] as SapApi[], invoke: vi.fn(), lookup: vi.fn(), submit: vi.fn(), confirm: vi.fn(), success: vi.fn() }));
+vi.mock("@/lib/sapConnection", () => ({ useSapConnection: () => {} }));
+vi.mock("@/lib/sapApisStore", () => ({ GATE_AMOUNT_KEYS: [], useSapApis: () => mocks.apis }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: mocks.invoke } } }));
+vi.mock("@/lib/alerts", () => ({ confirmAction: mocks.confirm, alertSuccess: mocks.success, alertError: vi.fn() }));
+vi.mock("@/hooks/useSapCreate", () => ({ useSapCreate: () => ({ loading: false, proxyConfigured: true, submit: mocks.submit }) }));
+vi.mock("@/hooks/useSapPoLookup", async () => {
+  const { useState, useRef, useCallback } = await import("react");
+  return { useSapPoLookup: () => {
+    const [lines, setLines] = useState<Record<string, string>[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [notFound, setNotFound] = useState(false);
+    const id = useRef(0);
+    const reset = useCallback(() => { id.current++; setLines([]); setLoading(false); setError(null); setNotFound(false); }, []);
+    return { lines, loading, error, notFound, reset, lookup: async (po: string) => {
+      const request = ++id.current; setLines([]); setLoading(true); setError(null); setNotFound(false);
+      try { const rows = await mocks.lookup(po); if (request === id.current) { setLines(rows); setNotFound(!rows.length); } }
+      catch { if (request === id.current) setError("Network failed"); }
+      finally { if (request === id.current) setLoading(false); }
+    } };
+  } };
+});
+const po = "00410000810";
+const sapLine = { PoNumber: po, PoItem: "10", Material: "M1", Unit: "EA", OpenQuantity: "10", Vendor: "V1", GstNumber: "GST1", Plant: "1000" };
+const extracted = { header: { Plant: "1000", po_number: po, Vendor: "V1", GstNumber: "GST1" }, items: [{ Material: "M1", Quantity: "2.75", Unit: "EA" }], confidence: { Vendor: 0.3 }, confidenceThreshold: 0.8, highlightLowConfidence: true };
+function mount(start = "/ocr", state?: unknown) {
+  render(<MemoryRouter initialEntries={[{ pathname: start, state }]}><Routes>
+    <Route path="/ocr" element={<OCRCapture />} /><Route path="/dmr/new" element={<DMRNew />} />
+    <Route path="/dmr/sap-gate-entries" element={<div>Saved</div>} />
+  </Routes></MemoryRouter>);
+}
+async function extract(type: string) {
+  fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${type} `) }));
+  const upload = document.querySelector('input[accept="application/pdf,image/*"]');
+  if (!upload) throw new Error("Upload missing");
+  fireEvent.change(upload, { target: { files: [new File(["invoice"], "invoice.pdf", { type: "application/pdf" })] } });
+  fireEvent.click(screen.getByRole("button", { name: "Extract with AI" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: `Save ${type}` })).toBeInTheDocument());
+}
+async function enter() {
+  fireEvent.click(screen.getByRole("button", { name: "Enter" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Enter" })).not.toBeDisabled());
+}
+beforeEach(() => {
+  mocks.apis = [{ name: "Create DMR", endpoint: "/sap/example/GateHeader", childKey: "_Item", requestHeaderFields: [
+    { key: "Plant", label: "Plant", type: "string", required: true }, { key: "Vendor", label: "Vendor", type: "string" }, { key: "GstNumber", label: "GST", type: "string" },
+  ], requestItemFields: [{ key: "Material", label: "Material", type: "string", required: true }, { key: "Quantity", label: "Quantity", type: "number", required: true }, { key: "Unit", label: "Unit", type: "string" }] } as SapApi];
+  mocks.invoke.mockResolvedValue({ data: extracted, error: null }); mocks.lookup.mockResolvedValue([sapLine]);
+  mocks.submit.mockResolvedValue({ ok: false, error: "Rejected" }); mocks.confirm.mockResolvedValue(true);
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+describe("M3 OCR and validation flows", () => {
+  it("waits for saved API fields before allowing extraction", () => {
+    mocks.apis = []; mount();
+    const upload = document.querySelector('input[accept="application/pdf,image/*"]');
+    if (!upload) throw new Error("Upload missing");
+    fireEvent.change(upload, { target: { files: [new File(["invoice"], "invoice.pdf", { type: "application/pdf" })] } });
+    expect(screen.getByRole("button", { name: "Extract with AI" })).toBeDisabled();
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+  it.each(["DMR", "DSR", "DER"])("%s applies OCR once, retains invoice quantity and sends unchanged SAP keys", async (type) => {
+    mount(); await extract(type);
+    expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue(po);
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
+    expect(document.querySelector('[data-dmr-field="Vendor"]')).toHaveAttribute("data-low-confidence", "true");
+    await enter();
+    expect(mocks.lookup).toHaveBeenCalledWith(po);
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", Vendor: "V1", EntryType: "IN", _Item: [{ Material: "M1", Quantity: 2.75, Unit: "EA", Plant: "1000", OpenQty: 10, PoItem: "10", PoNumber: po, StorageLocation: "" }] });
+    expect(mocks.invoke.mock.calls[0][0]).toBe("ocr-invoice");
+    expect(mocks.invoke.mock.calls[0][1].body).not.toHaveProperty("receiptType");
+  });
+  it.each(["DMR", "DSR", "DER"])("%s blocks vendor/GST mismatches and excess, then saves corrected values", async (type) => {
+    mount(); await extract(type); await enter();
+    const vendor = document.querySelector('[data-dmr-field="Vendor"]');
+    const gst = document.querySelector('[data-dmr-field="GstNumber"]');
+    if (!vendor || !gst) throw new Error("Header controls missing");
+    fireEvent.change(vendor, { target: { value: "V2" } });
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` })); expect(mocks.submit).not.toHaveBeenCalled();
+    fireEvent.change(vendor, { target: { value: "V1" } });
+    expect(vendor).not.toHaveAttribute("data-low-confidence");
+    fireEvent.change(gst, { target: { value: "GST2" } });
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` })); expect(mocks.submit).not.toHaveBeenCalled();
+    fireEvent.change(gst, { target: { value: "GST1" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Quantity" }), { target: { value: "10.01" } });
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` })); expect(mocks.submit).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Quantity" }), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+  });
+  it("allows unverified vendor/GST without inventing SAP values", async () => {
+    const { Vendor, GstNumber, ...without } = sapLine; mocks.lookup.mockResolvedValue([without]);
+    mount(); await extract("DER"); await enter();
+    fireEvent.click(screen.getByRole("button", { name: "Save DER" }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0].Vendor).toBe("V1");
+  });
+  it("preserves configured-field create requests without validation metadata", async () => {
+    mocks.apis[0].endpoint = "/configured/create";
+    mount(); await extract("DSR"); await enter();
+    fireEvent.click(screen.getByRole("button", { name: "Save DSR" }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", Vendor: "V1", GstNumber: "GST1", _Item: [{ Material: "M1", Quantity: 2.75, Unit: "EA" }] });
+  });
+  it("invalidates pending PO results when the PO changes", async () => {
+    let resolve: (lines: typeof sapLine[]) => void = () => {};
+    mocks.lookup.mockReturnValue(new Promise((done) => { resolve = done; }));
+    mount(); await extract("DSR");
+    fireEvent.click(screen.getByRole("button", { name: "Enter" }));
+    expect(screen.getByRole("button", { name: "Save DSR" })).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "OTHER" } });
+    await act(async () => { resolve([sapLine]); });
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
+    expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("OTHER");
+    expect(document.querySelector('[data-validation="Vendor"]')).toHaveTextContent("Unverified");
+  });
+  it("discards extracted values and validation on a confirmed receipt switch", async () => {
+    mount(); await extract("DSR"); await enter();
+    fireEvent.click(screen.getByRole("radio", { name: /^DER / }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save DER" })).toBeInTheDocument());
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("0");
+    expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
+    expect(document.querySelector('[data-validation="PO"]')).toHaveTextContent("Unverified");
+  });
+  it("does not allow switching while OCR extraction is pending", async () => {
+    let resolve: (data: unknown) => void = () => {};
+    mocks.invoke.mockReturnValue(new Promise((done) => { resolve = done; }));
+    mount();
+    const upload = document.querySelector('input[accept="application/pdf,image/*"]');
+    if (!upload) throw new Error("Upload missing");
+    fireEvent.change(upload, { target: { files: [new File(["invoice"], "invoice.pdf", { type: "application/pdf" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Extract with AI" }));
+    expect(screen.getByRole("radio", { name: /^DER / })).toBeDisabled();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
+    await act(async () => { resolve({ data: extracted, error: null }); });
+    expect(screen.getByRole("button", { name: "Save DMR" })).toBeInTheDocument();
+  });
+  it("keeps network errors separate from a missing PO", async () => {
+    mocks.lookup.mockRejectedValue(new Error("Network failed"));
+    mount(); await extract("DMR"); await enter();
+    expect(document.querySelector('[data-validation="PO"]')).toHaveTextContent("Unverified");
+    expect(screen.queryByText("PO Number not found")).not.toBeInTheDocument();
+  });
+});

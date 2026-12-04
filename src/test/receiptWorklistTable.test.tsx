@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SapLiveTable } from '@/components/SapLiveTable';
 import { receiptEditable, receiptMatches } from '@/lib/receiptWorklist';
+import { receiptReportMatches } from '@/lib/receiptReports';
 import type { SapApiSchema } from '@/lib/sapApiSchemas';
 import type { SapApi } from '@/lib/sapApisStore';
 const rows = Array.from({length:60}, (_,i) => ({ GateId: String(i), GateStatus: i%2 ? 'GR POSTED' : 'Open', receipt_type: i%2 ? 'DER' : 'DSR' }));
@@ -20,4 +21,12 @@ it('reports every filtered search match for export, not just the current page', 
 it('hides posted row editing while retaining open row editing', () => {
   render(<MemoryRouter><SapLiveTable api={api} schema={schema} editAllowed={receiptEditable} onEdit={vi.fn()} /></MemoryRouter>);
   expect(screen.getAllByRole('button',{name:/^Edit$/}).length).toBe(12);
+});
+it('exports every posted report match across pages and respects a changed report filter', async () => {
+  const report = vi.fn();
+  const { rerender } = render(<MemoryRouter><SapLiveTable api={api} schema={schema} rowFilter={r => receiptReportMatches(r,'GRN posted')} onDataChange={report} /></MemoryRouter>);
+  await waitFor(() => expect(report.mock.lastCall?.[0].rows).toHaveLength(30));
+  expect(report.mock.lastCall?.[0].rows.at(-1).GateId).toBe('1');
+  rerender(<MemoryRouter><SapLiveTable api={api} schema={schema} rowFilter={r => receiptReportMatches(r,'Cancelled')} onDataChange={report} /></MemoryRouter>);
+  await waitFor(() => expect(report.mock.lastCall?.[0].rows).toHaveLength(0));
 });

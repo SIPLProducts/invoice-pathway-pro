@@ -4,6 +4,9 @@ import { ReceiptHistoryPanel } from "@/components/ReceiptHistoryPanel";
 import { ReceiptApprovalPanel } from "@/components/ReceiptApprovalPanel";
 import { loadReceiptTypes } from "@/lib/receiptHistory";
 import { receiptEditable, receiptMatches, receiptTypeLabel } from "@/lib/receiptWorklist";
+import { canPrintDmr, postedDmrReceipt, receiptReportMatches, type ReceiptReport } from "@/lib/receiptReports";
+import { GrnReceiptPreview } from "@/components/GrnReceiptPreview";
+import type { GrnReceipt } from "@/lib/grnReceipt";
 import { useAuth } from "@/lib/auth";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileActionButton } from "@/components/ui/file-action-button";
@@ -40,8 +43,9 @@ function renderDmrCell(row: Record<string, unknown>, column: ColumnDef) {
   );
 }
 
-export default function SapGateEntries() {
+export default function SapGateEntries({ report }: { report?: ReceiptReport } = {}) {
   const { can } = useAuth();
+  const [printedDmr, setPrintedDmr] = useState<GrnReceipt | null>(null);
   const [types, setTypes] = useState<Record<string,string>>({});
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -65,7 +69,7 @@ export default function SapGateEntries() {
   }, [refreshKey]);
   const rowKey = selectedApi?.rowKey ?? "gate_id";
   const mapRow = useCallback((row: Record<string,unknown>) => ({ ...row, receipt_type: receiptTypeLabel(types[String(getPath(row, rowKey) ?? "")]) }), [types, rowKey]);
-  const rowFilter = useCallback((row: Record<string,unknown>) => receiptMatches(row, typeFilter, statusFilter), [typeFilter, statusFilter]);
+  const rowFilter = useCallback((row: Record<string,unknown>) => receiptMatches(row, typeFilter, statusFilter) && (!report || receiptReportMatches(row, report)), [typeFilter, statusFilter, report]);
   // Build the table schema once per selected API. Rebuilding it on every render
   // gave SapLiveTable new column arrays each time and caused an endless render loop.
   const selectedSchema = useMemo(
@@ -98,19 +102,19 @@ export default function SapGateEntries() {
                 key={refreshKey}
                 api={selectedApi}
                 schema={selectedSchema ?? buildSchemaFromApi(selectedApi)}
-                onEdit={updateApi && can("dmr", "edit") ? (row) => { const { receipt_type: _type, ...sapRow } = row; setEditing({ row: sapRow }); } : undefined}
-                itemUpdateApi={can("dmr", "edit") ? itemUpdateApi ?? undefined : undefined}
+                onEdit={!report && updateApi && can("dmr", "edit") ? (row) => { const { receipt_type: _type, ...sapRow } = row; setEditing({ row: sapRow }); } : undefined}
+                itemUpdateApi={!report && can("dmr", "edit") ? itemUpdateApi ?? undefined : undefined}
                 onItemSaved={() => setRefreshKey((k) => k + 1)}
                 onDataChange={onDataChange}
                 selectable
                 mapRow={mapRow}
                 rowFilter={rowFilter}
                 editAllowed={receiptEditable}
-                renderActions={row => <div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button><Button variant="outline" size="sm" onClick={() => setApprovalGate(String(getPath(row,rowKey) ?? ''))}>Approval</Button></div>}
+                renderActions={row => <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button>{!report && <Button variant="outline" size="sm" onClick={() => setApprovalGate(String(getPath(row,rowKey) ?? ''))}>Approval</Button>}{canPrintDmr(row) && <Button variant="export" size="sm" onClick={() => setPrintedDmr(postedDmrReceipt(row, String(getPath(row,rowKey) ?? ''), childKey))}>Print DMR</Button>}</div>}
                 rowClassName={dmrRowStatusClass}
                 renderCell={renderDmrCell}
               />
-              {updateNeedsConfig && (
+              {!report && updateNeedsConfig && (
                 <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs text-foreground">
                   <div className="font-semibold">
                     Update API found ("{updateNeedsConfig.name}") but the{" "}
@@ -131,7 +135,7 @@ export default function SapGateEntries() {
                   </div>
                 </div>
               )}
-              {itemUpdateNeedsConfig && (
+              {!report && itemUpdateNeedsConfig && (
                 <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs text-foreground">
                   <div className="font-semibold">
                     Item-update API found ("{itemUpdateNeedsConfig.name}") but the{" "}
@@ -153,7 +157,7 @@ export default function SapGateEntries() {
                   </div>
                 </div>
               )}
-              {!updateApi && !updateNeedsConfig && (
+              {!report && !updateApi && !updateNeedsConfig && (
                 <div className="rounded-md border border-dashed bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                   Tip: configure an Active API with an{" "}
                   <code className="font-mono">Update Endpoint</code> (e.g.{" "}
@@ -178,8 +182,8 @@ export default function SapGateEntries() {
   return (
     <>
       <PageHeader
-        title="All DMR"
-        description="Live gate entries from SAP — view and edit headers and line items."
+        title={report ? `${report} report` : "All DMR"}
+        description={report ? undefined : "Live gate entries from SAP — view and edit headers and line items."}
         actions={
           <div className="flex flex-col items-start gap-1 sm:items-end">
             <div className="flex flex-wrap items-center gap-2">
@@ -187,9 +191,10 @@ export default function SapGateEntries() {
                 variant="pdf"
                 label="Download PDF"
                 icon={<FileDown aria-hidden="true" />}
-                disabled={data.selected.length !== 1}
-                title={data.selected.length === 1 ? "Download the selected DMR as PDF" : "Select one DMR to enable PDF download"}
+                disabled={report ? data.rows.length === 0 : data.selected.length !== 1}
+                title={report ? "Download filtered report as PDF" : data.selected.length === 1 ? "Download the selected DMR as PDF" : "Select one DMR to enable PDF download"}
                 onAction={async () => {
+                  if (report) { await exportDmrPdf(data.rows, data.columns, childKey, data.childColumns, logoUrl); return; }
                   const row = data.selected[0];
                   if (!row) throw new Error("Select one DMR first.");
                   await exportDmrPdf([row], data.columns, childKey, data.childColumns, logoUrl);
@@ -206,9 +211,9 @@ export default function SapGateEntries() {
                 onError={(error) => toast.error("Could not create Excel", { description: String(error) })}
               />
             </div>
-            <p className="text-xs text-muted-foreground" aria-live="polite">
+            {!report && <p className="text-xs text-muted-foreground" aria-live="polite">
               {data.selected.length === 1 ? "One DMR selected · PDF ready" : "Select one DMR for PDF · Excel downloads the listed records"}
-            </p>
+            </p>}
           </div>
         }
       />
@@ -217,6 +222,7 @@ export default function SapGateEntries() {
         <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger aria-label="SAP status filter" className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["All","Open","GR Posted","SES Posted","Cancelled"].map(v => <SelectItem key={v} value={v}>{v === "All" ? "All SAP statuses" : v}</SelectItem>)}</SelectContent></Select>
       </div>
       {body}
+      {printedDmr && <GrnReceiptPreview receipt={printedDmr} kind="DMR" onClose={() => setPrintedDmr(null)} />}
       {history && <ReceiptHistoryPanel gateId={String(getPath(history, rowKey) ?? "")} status={String(getPath(history, "gate_status") ?? "")} onClose={() => setHistory(null)} />}
       {approvalGate && <ReceiptApprovalPanel gateId={approvalGate} onClose={() => setApprovalGate(null)} />}
     </>

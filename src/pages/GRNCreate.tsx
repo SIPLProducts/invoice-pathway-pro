@@ -102,6 +102,8 @@ const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-s
 
 
 export default function GRNCreate() {
+  const [fullDetails, setFullDetails] = useState(false);
+  const reviewColumns = fullDetails ? COLUMNS : COLUMNS.filter(column => ["matText", "material", "item", "qty", "eun", "sloc", "serial", "plant", "purchaseOrder", "poItem"].includes(column.key));
   const [receipt, setReceipt] = useState<GrnReceipt | null>(null);
   const [h, setH] = useState(initialHeader);
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
@@ -394,6 +396,7 @@ export default function GRNCreate() {
       <div className={`mt-4 ${cardCls}`}>
         <div className={`${stripCls} flex items-center justify-between py-1.5`}>
           <h3 className="font-display text-sm font-semibold">Items <span className="text-xs font-normal opacity-80">({rows.length})</span></h3>
+          <label className="flex items-center gap-2 text-xs"><Checkbox checked={fullDetails} onCheckedChange={value => setFullDetails(value === true)} aria-label="Full item details" />Full item details</label>
           {!isDisplay && <div className="flex gap-2">
             <Button variant="secondary" size="sm" className="h-7" onClick={() => setRows((r) => [...r, emptyRow()])}><Plus className="h-4 w-4" />Add Line</Button>
             <Button variant="destructiveOutline" size="sm" className="h-7" disabled={selected === null}
@@ -407,7 +410,7 @@ export default function GRNCreate() {
             <thead>
               <tr className="border-b bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
                 <th className="sticky left-0 z-10 bg-muted px-3 py-2 font-medium">Line</th>
-                {COLUMNS.map((c) => <th key={c.key} className={`whitespace-nowrap px-2 py-2 font-medium ${c.w ?? ""}`}>{c.label}</th>)}
+                {reviewColumns.map((c) => <th key={c.key} className={`whitespace-nowrap px-2 py-2 font-medium ${c.w ?? ""}`}>{c.label}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -418,7 +421,7 @@ export default function GRNCreate() {
                       aria-label={`Select line ${i + 1}`} aria-pressed={selected === i} title={`Select line ${i + 1}`}
                       className={`h-7 w-9 rounded-md border text-xs font-semibold ${selected === i ? "border-primary text-primary" : ""}`}>{i + 1}</button>
                   </td>
-                  {COLUMNS.map((c) => (
+                  {reviewColumns.map((c) => (
                     <td key={c.key} className="px-1 py-1">
                       {c.type === "check" ? (
                         <div className="flex justify-center"><Checkbox disabled={isDisplay} checked={!!r[c.key]} onCheckedChange={(v) => setCell(i, c.key, !!v)} aria-label={`${c.label} for line ${i + 1}`} /></div>
@@ -437,7 +440,7 @@ export default function GRNCreate() {
           </table>
         </div>
       </div>
-      {rows.length > 0 && (() => {
+      {fullDetails && rows.length > 0 && (() => {
         const di = Math.min(selected ?? 0, rows.length - 1);
         const r = rows[di];
         const v = (k: string) => String(r[k] ?? "");

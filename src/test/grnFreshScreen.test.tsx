@@ -28,6 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 async function populate() {
+  fireEvent.click(screen.getByRole("checkbox", { name: "Full item details" }));
   fireEvent.change(screen.getByRole("textbox", { name: "DMR No" }), { target: { value: "2008260015" } });
   fireEvent.keyDown(screen.getByRole("textbox", { name: "DMR No" }), { key: "Enter" });
   await waitFor(() => expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("7"));

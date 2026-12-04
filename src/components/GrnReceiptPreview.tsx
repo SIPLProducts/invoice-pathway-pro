@@ -4,25 +4,26 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { GrnReceipt } from "@/lib/grnReceipt";
 
-export function GrnReceiptPreview({ receipt, onClose }: { receipt: GrnReceipt; onClose: () => void }) {
+export function GrnReceiptPreview({ receipt, onClose, kind = "GRN" }: { receipt: GrnReceipt; onClose: () => void; kind?: "GRN" | "DMR" }) {
   const f = receipt.fields;
+  const title = kind === "DMR" ? "Daily Material Receipt" : "Goods Receipt Note";
   const field = (label: string, value: string) => <><strong>{label}: </strong><span>{value}</span></>;
   return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
     <DialogContent className="grn-print-dialog max-w-[min(960px,calc(100vw-1rem))] gap-0 overflow-hidden p-0" aria-describedby={undefined}>
       <div className="grn-print-toolbar flex flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3 pr-12">
-        <div><DialogTitle className="text-base">Goods Receipt Note</DialogTitle><p className="mt-1 text-xs text-muted-foreground">{receipt.references.join(", ")}</p></div>
+        <div><DialogTitle className="text-base">{title}</DialogTitle><p className="mt-1 text-xs text-muted-foreground">{receipt.references.join(", ")}</p></div>
         <div className="flex gap-2">
           <Button variant="export" size="sm" onClick={() => window.print()}><Printer className="h-4 w-4" />Print</Button>
           <Button variant="outline" size="sm" onClick={onClose}><X className="h-4 w-4" />Cancel</Button>
         </div>
       </div>
       <div className="grn-print-scroll">
-        <article className="grn-receipt" aria-label="Printable Goods Receipt Note">
+        <article className="grn-receipt" aria-label={`Printable ${title}`}>
           <header className="grn-receipt-brand">
             <img src={logo} alt="Rithwik" />
             <div><h1>RITHWIK PROJECTS PRIVATE LIMITED</h1><p>Reg. Office – PLOT NO. 37&amp;39, NAVODAYA COLONY,<br />ROAD NO. 2, BANJARA HILLS<br />HYDERABAD – 500034.</p></div>
           </header>
-          <h2 className="grn-receipt-title">GOODS RECEIPT NOTE</h2>
+          <h2 className="grn-receipt-title">{title.toUpperCase()}</h2>
           <table className="grn-receipt-header"><tbody>
             <tr><td>{field("Posting Date", f.postingDate)}</td><td>{field("Doc. Date", f.documentDate)}<br />{field("GR No.", receipt.references.join(", "))}</td></tr>
             <tr><td colSpan={2}>{field("Name of Project", f.project)}</td></tr>
@@ -43,7 +44,7 @@ export function GrnReceiptPreview({ receipt, onClose }: { receipt: GrnReceipt; o
           <footer className="grn-receipt-footer">
             <p className="grn-certification">Certified that the material has been received and tallied with the description / specification of PO and subject to be accepted based on QC confirmation.</p>
             <div className="grn-signatures">{["Prepared By", "Inspected By", "Stores Incharge", "Approved By"].map((label) => <div key={label}><strong>{label}</strong><span>Date:</span><span>Signature:</span></div>)}</div>
-            <p className="grn-system-note">System Generated GRN</p>
+            <p className="grn-system-note">System Generated {kind}</p>
           </footer>
         </article>
       </div>

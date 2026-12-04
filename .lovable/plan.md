@@ -18,6 +18,14 @@ Preserve every saved SAP API name, endpoint, payload, authentication setting, in
 - Recent stored call logs include both successful requests and failures, including requests without an HTTP status and SAP HTTP 400/500 responses. These logs alone do not prove a present outage or its cause, and may include earlier simulated verification.
 - Inventory found **39 frontend test files, two middleware test files and three server-function test files**. Tests have not been executed for M1. Current build/runtime error logs are unavailable; no clean-build claim is made. The project working tree was unchanged before creating this assessment plan.
 
+### Source-assessment findings to include in the M1 report
+
+- **Live versus sample data:** the main DMR list is SAP-backed, but the routed DMR detail page uses fixtures and falls back to the first document for an unmatched identifier (`src/App.tsx:48–52`, `src/pages/DMRDetail.tsx:2,24`). New DMR Save Draft has no handler; SES maintenance callbacks update local React state (`src/pages/DMRNew.tsx:389–403`, `src/pages/SESCreate.tsx:22–28,90–94`). Do not treat these as proven persistent transaction workflows.
+- **Authorization:** GRN/SES routes are view-permission gated, while middleware uses an optional shared secret rather than user-role checks (`src/App.tsx:54–56`, `middleware/src/server.js:81–110`). The shared proxy secret is cached in browser storage (`src/lib/sapConnection.ts:20–39`). Actual external exposure and deployed secret enforcement are unverified.
+- **Authentication and CSRF:** source defaults to cookie-free Basic Auth unless cookies are explicitly enabled. CSRF-protected stateless writes nevertheless forward temporary SAP cookies received during the token fetch (`middleware/src/sapClient.js:35–43,352–378,419–431`). The README describes a different default. Token-fetch error/missing-token handling and optional stateful cache isolation require assessment; no specific runtime failure is established.
+- **Deployment:** Nginx, systemd and PM2 templates exist, but templates alone do not prove deployed TLS, restricted origins, mandatory proxy protection or SAP account privileges (`middleware/deploy/nginx-dmr.conf`, `middleware/deploy/dmr-sap-middleware.service`, `middleware/ecosystem.config.js`). Preserve them unchanged.
+- **Reconstruction:** root npm and Bun lockfiles coexist, and database migrations are split between Cloud and Drizzle directories. Drizzle's schema source is blank. A reproducible fresh installation has not been demonstrated; do not upgrade dependencies or rewrite migration history to resolve this during M1.
+
 ## Assessment work
 
 ### 1. Application and DMR functionality

@@ -102,10 +102,18 @@ describe("configured GRN JSON by actual line count", () => {
     const body = { PostingDate: "2026-12-01", StorageLocations: "10:ST00,20:ST00,30:ST00" };
     const saved = { ...automatic, requestMultiplePayloadJson: JSON.stringify(body) };
     const refreshed = JSON.parse(JSON.stringify(refreshGrnPostConfig(saved, api))) as SapApi;
-    expect(refreshed.requestMultiplePayloadJson).toBe(saved.requestMultiplePayloadJson);
-    expect(resolveGrnRequest(refreshed, "2026-12-03", [{ item: "10" }, { item: "20", serial: "ENTERED" }, { item: "30" }, { item: "40" }])).toEqual({
-      PostingDate: "2026-12-01", StorageLocations: "10:ST00,20:ST00,30:ST00,40:ST00",
+    expect(refreshed.requestMultiplePayloadJson).toBe(GRN_REQUEST_EXAMPLES.multiple);
+    expect(resolveGrnRequest(refreshed, "2026-12-03", [{ item: "10" }, { item: "20", serial: "ENTERED" }, { item: "30" }, { item: "40", unloadingPoint: "GATE4", qty: "7.25" }])).toEqual({
+      PostingDate: "2026-11-30", DocumentDate: "2026-11-28", DeliveryNote: "INV-2026-0456", ReceivedBy: "RAMESH",
+      StorageLocations: "10:ST00,20:ST00,30:ST00,40:ST00", UnloadingPoints: "10:GATE1,20:GATE1,30:GATE2,40:GATE4", Quantities: "10:50,20:30,30:12.5,40:7.25",
     });
+  });
+  it("posts the corrected single and multiple seven-field templates using actual line count", () => {
+    const saved = { ...automatic, requestSinglePayloadJson: '{"PostingDate":"2026-12-30","StorageLocations":"10:ST00"}', requestMultiplePayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"10:ST00,20:ST00,30:ST00"}' };
+    const refreshed = refreshGrnPostConfig(saved, api);
+    expect(resolveGrnRequest(refreshed, "2026-12-07", [{ item: "10", serial: "IGNORED" }])).toEqual(JSON.parse(GRN_REQUEST_EXAMPLES.single));
+    expect(resolveGrnRequest(refreshed, "2026-12-07", [{ item: "10" }, { item: "20" }, { item: "30" }])).toEqual(JSON.parse(GRN_REQUEST_EXAMPLES.multiple));
+    expect(resolveGrnRequest(refreshed, "", [{ item: "10", qty: "15.75", unloadingPoint: "ACTUAL", sloc: "ACTUAL" }])).toMatchObject({ Quantities: "10:15.75", UnloadingPoints: "10:ACTUAL", StorageLocations: "10:ACTUAL" });
   });
   it("keeps serial mapping enabled when the selected template explicitly includes an empty Serials field", () => {
     const body = { PostingDate: "2026-12-30", StorageLocations: "10:ST00", Serials: "" };

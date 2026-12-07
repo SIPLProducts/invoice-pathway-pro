@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SapApi } from "./sapApisStore";
 import { refreshGrnPostConfig } from "./grnPostConfig";
 import { fillSapPath } from "./sapTarget";
+import { GRN_REQUEST_EXAMPLES } from "./grnRequest";
 
 const current: SapApi = {
   name: "Post Mat Doc Against DMR", description: "Gate-ID post", method: "POST", auth: "Basic", status: "Active", tag: "Proxy", type: "action",
@@ -38,4 +39,35 @@ it("refreshes request metadata without overwriting custom service URLs or templa
   expect(next.endpoint).toBe(saved.endpoint);
   expect(next.requestHeaderFields?.map(field => field.key)).toEqual(["PostingDate", "DocumentDate", "DeliveryNote", "ReceivedBy", "StorageLocations", "UnloadingPoints", "Quantities"]);
   expect(next.requestPayloadJson).toBe(saved.requestPayloadJson); expect(next.middleware).toEqual(saved.middleware);
+});
+
+describe("seven-field saved line-count template correction", () => {
+  const oldSingle = JSON.stringify({ PostingDate: "2026-12-30", StorageLocations: "10:ST00" });
+  const oldMultiple = JSON.stringify({ StorageLocations: "10:ST00,20:ST00,30:ST00", PostingDate: "2026-12-01" });
+  const saved: SapApi = { ...current, requestPayloadSource: "by-line-count", requestSinglePayloadJson: oldSingle, requestMultiplePayloadJson: oldMultiple, middleware: { url: "/api" } };
+  it("corrects both stored templates even with already-current fields and CSRF", () => {
+    const next = refreshGrnPostConfig(saved, current);
+    expect(JSON.parse(next.requestSinglePayloadJson ?? "{}")).toEqual({ PostingDate: "2026-11-30", DocumentDate: "2026-11-28", DeliveryNote: "INV-2026-0456", ReceivedBy: "RAMESH", StorageLocations: "10:ST00", UnloadingPoints: "10:GATE1", Quantities: "10:50" });
+    expect(JSON.parse(next.requestMultiplePayloadJson ?? "{}")).toEqual({ PostingDate: "2026-11-30", DocumentDate: "2026-11-28", DeliveryNote: "INV-2026-0456", ReceivedBy: "RAMESH", StorageLocations: "10:ST00,20:ST00,30:ST00", UnloadingPoints: "10:GATE1,20:GATE1,30:GATE2", Quantities: "10:50,20:30,30:12.5" });
+    expect(next.requestPayloadSource).toBe("by-line-count");
+    expect(next.endpoint).toBe(saved.endpoint);
+    expect(next.middleware).toEqual(saved.middleware);
+    expect(refreshGrnPostConfig(next, current)).toBe(next);
+  });
+  it("corrects each known old template independently without replacing custom JSON", () => {
+    const custom = '{"PostingDate":"2026-12-07","StorageLocations":"10:CUSTOM"}';
+    const next = refreshGrnPostConfig({ ...saved, requestMultiplePayloadJson: custom }, current);
+    expect(next.requestSinglePayloadJson).toBe(GRN_REQUEST_EXAMPLES.single);
+    expect(next.requestMultiplePayloadJson).toBe(custom);
+    expect(refreshGrnPostConfig({ ...saved, requestSinglePayloadJson: custom }, current).requestSinglePayloadJson).toBe(custom);
+  });
+  it("preserves later edits, extra fields, invalid JSON and explicit mode", () => {
+    for (const text of [GRN_REQUEST_EXAMPLES.single.replace("RAMESH", "OTHER"), oldSingle.replace('"10:ST00"', '"10:ST01"'), '{', JSON.stringify({ ...JSON.parse(oldSingle), Serials: "" })]) {
+      expect(refreshGrnPostConfig({ ...saved, requestSinglePayloadJson: text }, current).requestSinglePayloadJson).toBe(text);
+    }
+    const explicit = { ...saved, requestPayloadSource: "configured" as const, requestPayloadJson: oldSingle };
+    expect(refreshGrnPostConfig(explicit, current)).toBe(explicit);
+    const unrelated = { ...saved, name: "Cancel Mat Doc Against DMR" };
+    expect(refreshGrnPostConfig(unrelated, current)).toBe(unrelated);
+  });
 });

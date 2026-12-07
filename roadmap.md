@@ -1,3 +1,7 @@
+# Correct configured GRN JSON by line count
+- [x] Correct the two verified old templates through the existing settings refresh, using the supplied single/multiple seven-field examples and preserving custom settings.
+- [x] 416 tests passed in 53 files; real signed-in single/multiple settings saved/reloaded and confirmed in Cloud. Desktop/phone Check, Prepare and one intercepted Post per template verified all seven fields, fractional quantities, returned receipt and reset; no runtime errors. Build OK; no live SAP writes or schema changes. Changed files: grnPostConfig.ts, grnPostConfig.test.ts, grnRequest.test.ts, roadmap.md and the archived plan. Live SAP acceptance remains unverified.
+
 # Create DMR SAP field mappings
 - [x] Extend explicit header/item mappings verified against the configured SAP XML metadata, excluding generated IDs/audit/status/unsupported fields; preserve endpoints and unrelated actions.
 - [x] 412 tests passed in 53 files (65 focused tests); signed-in desktop/phone intercepted Create → All DMR → Change/Display verified invoice, ROAD transport, LR, weights, charges and totals with one request and no runtime errors. Build OK; all SAP/database writes intercepted. No schema or saved configuration changes; live SAP persistence remains unverified. Report files and limitations in chat.

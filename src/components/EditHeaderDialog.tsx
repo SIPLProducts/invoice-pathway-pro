@@ -19,10 +19,13 @@ import { toast } from "sonner";
 import { getPath } from "@/lib/getPath";
 import { buildChangedPayload } from "@/lib/changedPayload";
 import { Loader2, Save, AlertCircle } from "lucide-react";
+import { DmrHeaderFields } from "@/components/DmrHeaderFields";
+import { dmrHeaderModel } from "@/lib/dmrHeader";
 
 interface Props {
   api: SapApi;
   row: Record<string, unknown>;
+  headerFields?: FieldDef[];
   onClose: () => void;
   onSaved?: () => void;
 }
@@ -69,15 +72,16 @@ function effectiveType(field: FieldDef, liveValue: unknown): FieldDef["type"] {
   return field.type;
 }
 
-export function EditHeaderDialog({ api, row, onClose, onSaved }: Props) {
-  const fields = useMemo(() => deriveFields(api, row), [api, row]);
+export function EditHeaderDialog({ api, row, headerFields, onClose, onSaved }: Props) {
+  const model = useMemo(() => headerFields ? dmrHeaderModel(headerFields, row, deriveFields(api, row), api.keyField ?? api.rowKey) : null, [api, row, headerFields]);
+  const fields = useMemo(() => model?.editableFields ?? deriveFields(api, row), [model, api, row]);
   const { submit, loading, proxyConfigured, updateConfigured } = useSapUpdate(api);
 
   const initial = useMemo(() => {
     const o: Record<string, string> = {};
-    fields.forEach((f) => { const v = getPath(row, f.key); o[f.key] = toInputValue(v, effectiveType(f, v)); });
+    fields.forEach((f) => { const v = getPath(row, f.key); o[f.key] = model && v !== null && v !== undefined ? String(v) : toInputValue(v, effectiveType(f, v)); });
     return o;
-  }, [fields, row]);
+  }, [fields, row, model]);
 
   const [values, setValues] = useState<Record<string, string>>(initial);
 
@@ -128,7 +132,7 @@ export function EditHeaderDialog({ api, row, onClose, onSaved }: Props) {
     const body = changed;
     if (!changedCount || !receiptEditable(row)) return;
 
-    const result = await submit(row, body);
+    const result = await submit(row, body, model ? { headerFields: fields } : undefined);
     if (!result.ok) {
       void alertError("Update failed", result.error);
       return;
@@ -141,7 +145,7 @@ export function EditHeaderDialog({ api, row, onClose, onSaved }: Props) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-6xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit header — {previewKey || "(no key)"}</DialogTitle>
           <DialogDescription>
@@ -181,7 +185,7 @@ export function EditHeaderDialog({ api, row, onClose, onSaved }: Props) {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {model ? <DmrHeaderFields model={model} values={values} onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))} /> : <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {fields.map((f) => {
             const isKey = f.key === keyField;
             const t = effectiveType(f, getPath(row, f.key));
@@ -207,7 +211,7 @@ export function EditHeaderDialog({ api, row, onClose, onSaved }: Props) {
               </div>
             );
           })}
-        </div>
+        </div>}
 
         <div className="rounded-md border bg-muted/40 p-2 text-xs">
           {changedCount ? (

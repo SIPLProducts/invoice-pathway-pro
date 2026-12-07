@@ -1,3 +1,8 @@
+# Saved DMR header consistency
+- [x] Compare actual Create fields and returned All DMR data; keep SAP contracts unchanged.
+- [x] Share Create header grouping and returned-value mappings in Change and real read-only Display; preserve update eligibility and item behavior.
+- [x] Full regression suite: 384 tests passed; live saved Gate and desktop/phone views verified. Final save/readback check intercepted SAP and history writes. An earlier interception missed one SAP PATCH; its three changed values were restored and verified, with no receipt-history insertion. Report files and limitations in chat.
+
 # M7 — GRN, cancellation and print
 - [x] Simplify GRN item review with optional full details; existing cancellation endpoint/body, confirmation, success reset and history unchanged.
 - [x] Add classified posted DMR printing from All DMR using the existing paper/snapshot helpers; real All receipts, GRN pending, GRN posted and Cancelled reports reuse the live SAP table, filters, history and PDF/Excel exports. DSR print format deferred; no schema, authentication, middleware or SAP contract changes.

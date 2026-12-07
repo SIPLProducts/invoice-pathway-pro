@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { dmrCreateApi } from "@/lib/dmrHeader";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ReceiptHistoryPanel } from "@/components/ReceiptHistoryPanel";
 import { ReceiptApprovalPanel } from "@/components/ReceiptApprovalPanel";
@@ -60,7 +61,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
     childColumns?: ColumnDef[];
   }>({ rows: [], selected: [], columns: [] });
   const onDataChange = useCallback((d: typeof data) => setData(d), []);
-  const { selectedApi, updateApi, updateNeedsConfig, itemUpdateApi, itemUpdateNeedsConfig } = useGateApis();
+  const { apis, selectedApi, updateApi, updateNeedsConfig, itemUpdateApi, itemUpdateNeedsConfig } = useGateApis();
 
   useEffect(() => {
     let cancelled = false;
@@ -110,7 +111,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
                 mapRow={mapRow}
                 rowFilter={rowFilter}
                 editAllowed={receiptEditable}
-                renderActions={row => <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button>{!report && <Button variant="outline" size="sm" onClick={() => setApprovalGate(String(getPath(row,rowKey) ?? ''))}>Approval</Button>}{canPrintDmr(row) && <Button variant="export" size="sm" onClick={() => setPrintedDmr(postedDmrReceipt(row, String(getPath(row,rowKey) ?? ''), childKey))}>Print DMR</Button>}</div>}
+                renderActions={row => <div className="flex flex-wrap gap-2">{!report && getPath(row, rowKey) !== undefined && <Button variant="outline" size="sm" asChild><Link to={`/dmr/${encodeURIComponent(String(getPath(row, rowKey)))}`}>Display</Link></Button>}<Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button>{!report && <Button variant="outline" size="sm" onClick={() => setApprovalGate(String(getPath(row,rowKey) ?? ''))}>Approval</Button>}{canPrintDmr(row) && <Button variant="export" size="sm" onClick={() => setPrintedDmr(postedDmrReceipt(row, String(getPath(row,rowKey) ?? ''), childKey))}>Print DMR</Button>}</div>}
                 rowClassName={dmrRowStatusClass}
                 renderCell={renderDmrCell}
               />
@@ -172,6 +173,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
                 <EditHeaderDialog
                   api={updateApi}
                   row={editing.row}
+                  headerFields={dmrCreateApi(apis)?.requestHeaderFields ?? selectedApi.requestHeaderFields ?? []}
                   onClose={() => setEditing(null)}
                   onSaved={() => setRefreshKey((k) => k + 1)}
                 />

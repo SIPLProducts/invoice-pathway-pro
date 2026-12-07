@@ -12,13 +12,15 @@ import { useGateApis } from "@/hooks/useGateApis";
 import { useSapProxy } from "@/hooks/useSapProxy";
 import { buildSchemaFromApi, mergeColumnsWithData } from "@/lib/sapApiSchemas";
 import { getPath } from "@/lib/getPath";
+import { dmrCreateApi, dmrHeaderModel } from "@/lib/dmrHeader";
+import { DmrHeaderFields } from "@/components/DmrHeaderFields";
 
 type Row = Record<string, unknown>;
 const show = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : String(v));
 const norm = (v: unknown) => String(v ?? "").trim().replace(/^0+(?=.)/, "").toLowerCase();
 
 export default function DMRUpdate() {
-  const { selectedApi, updateApi, itemUpdateApi } = useGateApis();
+  const { apis, selectedApi, updateApi, itemUpdateApi } = useGateApis();
   const schema = useMemo(() => (selectedApi ? buildSchemaFromApi(selectedApi) : null), [selectedApi]);
   const proxy = useSapProxy<Row>(selectedApi, schema ?? { proxyPath: "", columns: [] } as never);
   const [gateId, setGateId] = useState("");
@@ -43,6 +45,8 @@ export default function DMRUpdate() {
   };
 
   const items = found && schema?.childKey ? ((getPath(found, schema.childKey) as Row[]) ?? []) : [];
+  const createHeaderFields = dmrCreateApi(apis)?.requestHeaderFields ?? selectedApi?.requestHeaderFields ?? [];
+  const headerModel = useMemo(() => found ? dmrHeaderModel(createHeaderFields, found, [], keyPath, schema?.childKey) : null, [createHeaderFields, found, keyPath, schema?.childKey]);
   // Show every field SAP returns (header + item), not only the configured ones.
   const viewSchema = useMemo(() => {
     if (!schema || !found) return schema;
@@ -90,13 +94,8 @@ export default function DMRUpdate() {
                     <Pencil className="h-4 w-4" /> Edit & Update in SAP
                   </Button> : <span className="text-xs text-muted-foreground">Locked — posted in SAP</span>}
                 </CardHeader>
-                <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {(viewSchema ?? schema).columns.map((c) => (
-                    <div key={c.path}>
-                      <div className="text-xs text-muted-foreground">{c.header}</div>
-                      <div className="text-sm font-medium">{show(getPath(found, c.path))}</div>
-                    </div>
-                  ))}
+                <CardContent>
+                  {headerModel && <DmrHeaderFields model={headerModel} />}
                   {!updateApi && <div className="col-span-full text-xs text-muted-foreground">No Update Header API configured in SAP Settings.</div>}
                 </CardContent>
               </Card>
@@ -112,7 +111,7 @@ export default function DMRUpdate() {
             </>
           )}
           {editing && found && updateApi && (
-            <EditHeaderDialog api={updateApi} row={found} onClose={() => setEditing(false)} onSaved={() => proxy.refresh()} />
+            <EditHeaderDialog api={updateApi} row={found} headerFields={createHeaderFields} onClose={() => setEditing(false)} onSaved={() => proxy.refresh()} />
           )}
         </div>
       )}

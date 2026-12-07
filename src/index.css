@@ -584,6 +584,9 @@ table :is(td, th):is(.py-3, .py-4, .p-4) { padding-block: .5rem; }
   border-bottom-color: hsl(var(--border));
   background-image: none;
 }
+.dmr-saved-fields .portal-input[readonly] {
+  background-image: none !important;
+}
 .file-action-label { grid-area: 1 / 1; transition: opacity 150ms ease; }
 .file-action-button:is(.button-outline, .button-ghost)[data-state="success"] .file-action-state-icon { color: hsl(var(--success)); animation: file-action-success 360ms cubic-bezier(.2,.8,.2,1); }
 .file-action-button:is(.button-outline, .button-ghost)[data-state="error"] .file-action-state-icon { color: hsl(var(--destructive)); }

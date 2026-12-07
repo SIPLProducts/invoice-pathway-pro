@@ -5,8 +5,8 @@ import { useGrnPoSearch } from "@/hooks/useGrnPoSearch";
 
 const mocks = vi.hoisted(() => ({ post: vi.fn(), prepare: vi.fn(), refresh: vi.fn(), success: vi.fn(), confirm: vi.fn(), read: vi.fn(), error: vi.fn(), proxyError: null as null | { message: string } }));
 const dmrApi = { name: "Get DMR List", endpoint: "/sap/service/GateHeader", rowKey: "gate_id", status: "Active" };
-const postApi = { name: "Post Mat Doc Against DMR", endpoint: "GateHeader('{gate_id}')/postGoodsReceipt", status: "Active", requestPayloadSource: "configured", requestPayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"10:ST00"}' };
-const cancelApi = { name: "Cancel Mat Doc Against DMR", endpoint: "GateHeader('{gate_id}')/cancelGoodsReceipt", status: "Active" };
+const postApi = { method: "POST", name: "Post Mat Doc Against DMR", endpoint: "GateHeader('{gate_id}')/postGoodsReceipt", status: "Active", requestPayloadSource: "configured", requestPayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"10:ST00"}' };
+const cancelApi = { method: "POST", name: "Cancel Mat Doc Against DMR", endpoint: "GateHeader('{gate_id}')/cancelGoodsReceipt", status: "Active" };
 const poApi = { name: "Get GRN Gate IDs By PO Number", endpoint: "/sap/service/Items?$filter=PoNumber eq '{po_number}'", method: "GET", rowKey: "GateId", status: "Active" };
 const gate = { gate_id: "2008260015", gate_status: "NEW", po_number: "4700000181", vendor_name: "Supplier", _Item: [{ item_no: "10", quantity: "7", accepted_quantity: "7", material: "MAT1", unit: "EA", storage_location: "ST00" }] };
 vi.mock("@/lib/sapApisStore", () => ({ getSapApis: () => [] }));
@@ -20,6 +20,7 @@ vi.mock('@/lib/receiptHistory', () => ({ recordReceiptEvent: vi.fn().mockResolve
 vi.mock("@/components/GrnReceiptPreview", () => ({ GrnReceiptPreview: ({ receipt, onClose }: { receipt: { fields: { gate: string }; items: { acceptedQty: string }[] }; onClose: () => void }) => <div role="dialog" aria-label="Receipt"><span>{receipt.fields.gate}</span><span>{receipt.items[0].acceptedQty}</span><button onClick={onClose}>Close receipt</button></div> }));
 beforeEach(() => {
   vi.clearAllMocks(); mocks.proxyError = null;
+  postApi.requestPayloadSource = "configured";
   mocks.post.mockResolvedValue({ ok: true, documents: [{ material_doc: "5000001234", material_doc_year: "2026" }] });
   mocks.prepare.mockResolvedValue({ ok: true, prepared: true });
   mocks.confirm.mockResolvedValue(true); mocks.success.mockResolvedValue(undefined);
@@ -213,5 +214,49 @@ describe("GRN automatic single-Gate selection", () => {
     expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "Qty in UnE for line 1" })).toHaveValue("");
+  });
+});
+
+
+describe("updated screen GRN posting", () => {
+  async function fillUpdated() {
+    postApi.requestPayloadSource = "screen";
+    mocks.read.mockResolvedValue([{ ...gate, _Item: [
+      { item_no: "10", quantity: "7", storage_location: "ST00" },
+      { item_no: "20", quantity: "30", storage_location: "ST00" },
+      { item_no: "30", quantity: "12.5", storage_location: "ST00" },
+    ] }]);
+    render(<GRNCreate />); await populate();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "General" }), { button: 0, ctrlKey: false });
+    fireEvent.change(screen.getByLabelText("Posting Date"), { target: { value: "2026-11-30" } });
+    fireEvent.change(screen.getByLabelText("Document Date"), { target: { value: "2026-11-28" } });
+    fireEvent.change(screen.getByLabelText("Delivery Note"), { target: { value: "INV-2026-0456" } });
+    fireEvent.change(screen.getByLabelText("Received By"), { target: { value: "RAMESH" } });
+    fireEvent.change(screen.getByLabelText("Qty in UnE for line 1"), { target: { value: "50" } });
+    for (let line = 1; line <= 3; line++) fireEvent.change(screen.getByLabelText(`Unloading Point for line ${line}`), { target: { value: line === 3 ? "GATE2" : "GATE1" } });
+  }
+  it.each(["Post", "Prepare posting"])("%s sends exactly the updated seven-field payload", async command => {
+    await fillUpdated();
+    fireEvent.click(screen.getByRole("button", { name: command }));
+    const target = command === "Post" ? mocks.post : mocks.prepare;
+    await waitFor(() => expect(target).toHaveBeenCalledExactlyOnceWith("2008260015", {
+      PostingDate: "2026-11-30", DocumentDate: "2026-11-28", DeliveryNote: "INV-2026-0456", ReceivedBy: "RAMESH",
+      StorageLocations: "10:ST00,20:ST00,30:ST00", UnloadingPoints: "10:GATE1,20:GATE1,30:GATE2", Quantities: "10:50,20:30,30:12.5",
+    }));
+    if (command === "Prepare posting") expect(mocks.post).not.toHaveBeenCalled();
+  });
+  it("Check and Post reject the same missing receiver and zero quantity", async () => {
+    await fillUpdated();
+    fireEvent.change(screen.getByLabelText("Received By"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Qty in UnE for line 3"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    await waitFor(() => expect(mocks.error).toHaveBeenCalled());
+    const check = mocks.error.mock.calls[0][1];
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledTimes(2));
+    expect(mocks.error.mock.calls[1][1]).toBe(check);
+    expect(check).toContain("Received By is required."); expect(check).toContain("Valid positive Quantity — line 3.");
+    expect(mocks.post).not.toHaveBeenCalled(); expect(mocks.prepare).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Received By")).toHaveAttribute("aria-invalid", "true");
   });
 });

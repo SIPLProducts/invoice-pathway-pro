@@ -16,7 +16,7 @@ describe("Gate-ID posting configuration", () => {
   it("migrates saved PO-based settings while preserving connection settings", () => {
     const old = { ...current, endpoint: current.endpoint.replace("GateHeader('{gate_id}')", "GateHeader") + "ByPo", scripts: { csrfFetch: false, authUser: "TEST_USER" }, middleware: { url: "/api" } };
     const next = refreshGrnPostConfig(old, current);
-    expect(next.endpoint).toBe(current.endpoint);
+    expect(next.endpoint).toBe(old.endpoint);
     expect(next.scripts).toEqual({ csrfFetch: true, authUser: "TEST_USER" });
     expect(next.middleware).toEqual({ url: "/api" });
     expect(refreshGrnPostConfig(next, current)).toBe(next);
@@ -30,4 +30,12 @@ describe("Gate-ID posting configuration", () => {
     const cancel = { ...current, name: "Cancel Mat Doc Against DMR" };
     expect(refreshGrnPostConfig(cancel, current)).toBe(cancel);
   });
+});
+it("refreshes request metadata without overwriting custom service URLs or templates", () => {
+  const saved = { ...current, endpoint: "/sap/custom/GateHeader('{gate_id}')/postGoodsReceipt", requestPayloadJson: '{"Custom":true}', requestPayloadSource: "configured" as const, middleware: { url: "/api" } };
+  const revised = { ...current, requestHeaderFields: ["PostingDate", "DocumentDate", "DeliveryNote", "ReceivedBy", "StorageLocations", "UnloadingPoints", "Quantities"].map(key => ({ key, label: key, type: "string" as const })) };
+  const next = refreshGrnPostConfig(saved, revised);
+  expect(next.endpoint).toBe(saved.endpoint);
+  expect(next.requestHeaderFields?.map(field => field.key)).toEqual(["PostingDate", "DocumentDate", "DeliveryNote", "ReceivedBy", "StorageLocations", "UnloadingPoints", "Quantities"]);
+  expect(next.requestPayloadJson).toBe(saved.requestPayloadJson); expect(next.middleware).toEqual(saved.middleware);
 });

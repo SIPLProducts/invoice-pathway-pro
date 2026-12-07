@@ -1,3 +1,7 @@
+# Material-document posting payload
+- [x] Add seven-field GRN request and shared Check/Post validation; preserve custom JSON, SAP endpoints, cancellation and SES.
+- [x] 402 regression tests passed in 52 files; final 20 posting-screen tests passed. Signed-in test-user desktop/phone checks verified receiver validation, exact seven-field preparation and one intercepted SAP POST, claim/finish, returned document and fresh reset; no runtime errors. No schema changes; request metadata refreshed through existing settings, custom JSON and URLs preserved. Live SAP acceptance remains unverified.
+
 # Saved DMR header consistency
 - [x] Compare actual Create fields and returned All DMR data; keep SAP contracts unchanged.
 - [x] Share Create header grouping and returned-value mappings in Change and real read-only Display; preserve update eligibility and item behavior.

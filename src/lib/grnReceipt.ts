@@ -32,8 +32,8 @@ export function receiptDate(value: string): string {
 export function canPreviewGrnReceipt(ok: boolean, action: string, documents: RecordRow[]): boolean {
   return ok && canWriteGrn(action) && !action.startsWith("A04") && documents.some((doc) => Boolean(read(doc, "material_doc")));
 }
-function requestedStorage(request: RecordRow, item: string) {
-  const values = read(request, "StorageLocations").split(",").map((part) => part.trim().split(":"));
+function requestedItemValue(request: RecordRow, item: string, field: string) {
+  const values = read(request, field).split(",").map((part) => part.trim().split(":"));
   const matches = values.filter(([key]) => key === item);
   return matches.length === 1 ? matches[0][1] ?? "" : "";
 }
@@ -53,12 +53,12 @@ export function buildGrnReceipt(input: GrnReceiptInput): GrnReceipt {
     references,
     fields: {
       postingDate: receiptDate(read(authoritative, "posting_date") || read(request, "PostingDate")),
-      documentDate: receiptDate(read(authoritative, "document_date") || read(dmr, "invoice_date") || read(header, "docDate")),
+      documentDate: receiptDate(read(authoritative, "document_date") || read(request, "DocumentDate") || read(dmr, "invoice_date") || read(header, "docDate")),
       project: read(authoritative, "project_name") || read(dmr, "project_name", "plant_name"),
       vendor: read(authoritative, "vendor_name") || read(dmr, "vendor_name") || read(header, "vendorName"),
       gst: read(dmr, "gst", "gstin", "gst_number", "vendor_gst"),
       vendorAddress: read(dmr, "vendor_address"),
-      invoice: read(dmr, "invoice_no", "invoice_number", "reference_doc") || read(header, "deliveryNote"),
+      invoice: read(request, "DeliveryNote") || read(dmr, "invoice_no", "invoice_number", "reference_doc") || read(header, "deliveryNote"),
       po: read(dmr, "po_number") || read(header, "poNumber"),
       gate: datePair(read(dmr, "security_gate_entry_no", "gate_id") || input.gateId, read(dmr, "gate_date")),
       dmr: datePair(read(dmr, "dmr_no", "dmr_number"), read(dmr, "dmr_date")),
@@ -76,8 +76,8 @@ export function buildGrnReceipt(input: GrnReceiptInput): GrnReceipt {
         description: read(source, "material_desc", "materials_description") || read(row, "matText"),
         unit: read(source, "unit", "uom") || read(row, "eun"),
         invoiceQty: read(source, "invoice_quantity"),
-        acceptedQty: read(source, "accepted_quantity", "goods_receipt_quantity"),
-        storage: requestedStorage(request, input.itemPrefixes?.[index] ?? item) || read(source, "storage_location") || read(row, "sloc"),
+        acceptedQty: requestedItemValue(request, input.itemPrefixes?.[index] ?? item, "Quantities") || read(source, "accepted_quantity", "goods_receipt_quantity"),
+        storage: requestedItemValue(request, input.itemPrefixes?.[index] ?? item, "StorageLocations") || read(source, "storage_location") || read(row, "sloc"),
         remarks: read(source, "remarks") || read(row, "itemText"),
       };
     }),

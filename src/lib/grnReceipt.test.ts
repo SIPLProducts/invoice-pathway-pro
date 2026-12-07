@@ -45,3 +45,12 @@ describe("posted GRN receipt", () => {
     expect(receipt.items.map((item) => item.storage)).toEqual(["ST01", "ST02"]);
   });
 });
+it("prints submitted document date, delivery note and fractional posted quantity separately from invoice quantity", () => {
+  const receipt = buildGrnReceipt({ ...input, request: { DocumentDate: "2026-11-28", DeliveryNote: "INV-2026-0456", Quantities: "10:12.5", StorageLocations: "10:ST00" } });
+  expect(receipt.fields.documentDate).toBe("28-11-2026"); expect(receipt.fields.invoice).toBe("INV-2026-0456");
+  expect(receipt.items[0]).toMatchObject({ invoiceQty: "12", acceptedQty: "12.5" });
+});
+it("keeps quantity and storage aligned for out-of-order sequentially numbered receipts", () => {
+  const receipt = buildGrnReceipt({ ...input, rows: [{ item: "90" }, { item: "10" }], itemPrefixes: ["1", "2"], request: { StorageLocations: "1:ST01,2:ST02", Quantities: "1:12.5,2:50" } });
+  expect(receipt.items.map(item => [item.storage, item.acceptedQty])).toEqual([["ST01", "12.5"], ["ST02", "50"]]);
+});

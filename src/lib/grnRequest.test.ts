@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SapApi } from "./sapApisStore";
-import { countGrnItemLines, GRN_REQUEST_EXAMPLES, parseGrnRequest, resolveGrnRequest, usesConfiguredGrnRequest, validateGrnRequestConfig } from "./grnRequest";
+import { countGrnItemLines, GRN_REQUEST_EXAMPLES, grnRequestPreflight, parseGrnRequest, resolveGrnRequest, usesConfiguredGrnRequest, validateGrnRequestConfig } from "./grnRequest";
 import { refreshGrnPostConfig } from "./grnPostConfig";
 
 const api: SapApi = {
@@ -22,7 +22,7 @@ describe("exact configured GRN request", () => {
   });
   it("keeps screen mode as the fallback and leaves identifiers unchanged", () => {
     const rows = [{ item: "20", sloc: "ST01", serial: "SN2" }];
-    expect(resolveGrnRequest({ ...api, requestPayloadSource: undefined }, "2026-12-02", rows)).toEqual({ PostingDate: "2026-12-02", StorageLocations: "20:ST01", Serials: "20:SN2" });
+    expect(resolveGrnRequest({ ...api, requestPayloadSource: undefined }, "2026-12-02", rows)).toEqual({ PostingDate: "2026-12-02", DocumentDate: "", DeliveryNote: "", ReceivedBy: "", StorageLocations: "20:ST01", UnloadingPoints: "20:", Quantities: "20:" });
     expect(rows[0].item).toBe("20");
   });
   it("explicit screen mode ignores a retained configured JSON", () => {
@@ -42,7 +42,7 @@ describe("exact configured GRN request", () => {
 });
 
 describe("configured GRN JSON by actual line count", () => {
-  const automatic: SapApi = { ...api, requestPayloadSource: "by-line-count", requestSinglePayloadJson: GRN_REQUEST_EXAMPLES.single, requestMultiplePayloadJson: GRN_REQUEST_EXAMPLES.multiple };
+  const automatic: SapApi = { ...api, requestPayloadSource: "by-line-count", requestSinglePayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"1:ST00","Serials":"1:SN0000101"}', requestMultiplePayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"1:ST00,2:ST00,3:ST00","Serials":"1:SN0000101,2:SN0000201,3:SN0000301"}' };
   it("uses entered single serial and location while preserving posting date", () => {
     expect(resolveGrnRequest(automatic, "2026-12-02", [{ item: "10", sloc: "OTHER", serial: "ENTERED" }])).toEqual({ PostingDate: "2026-12-01", StorageLocations: "1:OTHER", Serials: "1:ENTERED" });
   });
@@ -82,8 +82,8 @@ describe("configured GRN JSON by actual line count", () => {
   it("preserves both JSON objects and mode through refresh/export/import", () => {
     const refreshed: SapApi = JSON.parse(JSON.stringify(refreshGrnPostConfig({ ...automatic, endpoint: "old" }, api)));
     expect(refreshed.requestPayloadSource).toBe("by-line-count");
-    expect(refreshed.requestSinglePayloadJson).toBe(GRN_REQUEST_EXAMPLES.single);
-    expect(refreshed.requestMultiplePayloadJson).toBe(GRN_REQUEST_EXAMPLES.multiple);
+    expect(refreshed.requestSinglePayloadJson).toBe(automatic.requestSinglePayloadJson);
+    expect(refreshed.requestMultiplePayloadJson).toBe(automatic.requestMultiplePayloadJson);
   });
   it("requires a missing location when no common default exists", () => {
     const api = { ...automatic, requestMultiplePayloadJson: '{"StorageLocations":"1:ST00,2:ST01"}' };
@@ -110,5 +110,34 @@ describe("configured GRN JSON by actual line count", () => {
   it("keeps serial mapping enabled when the selected template explicitly includes an empty Serials field", () => {
     const body = { PostingDate: "2026-12-30", StorageLocations: "10:ST00", Serials: "" };
     expect(resolveGrnRequest({ ...automatic, requestSinglePayloadJson: JSON.stringify(body) }, "", [{ item: "10" }])).toEqual({ ...body, Serials: "10:' ' " });
+  });
+});
+
+describe("updated GRN requests and shared preflight", () => {
+  const header = { docDate: "2026-11-28", deliveryNote: "INV-2026-0456", receivedBy: "RAMESH" };
+  const rows = [{ item: "10", sloc: "ST00", unloadingPoint: "GATE1", qty: "50" }, { item: "20", sloc: "ST00", unloadingPoint: "GATE1", qty: "30" }, { item: "30", sloc: "ST00", unloadingPoint: "GATE2", qty: "12.5" }];
+  const screen = { ...api, requestPayloadSource: "screen" as const };
+  it("builds the same exact new example in screen and configured modes", () => {
+    const expected = JSON.parse(GRN_REQUEST_EXAMPLES.multiple);
+    expect(grnRequestPreflight(screen, "2026-11-30", rows, header)).toMatchObject({ body: expected, issues: [], fields: [], headers: [] });
+    expect(resolveGrnRequest({ ...api, requestPayloadJson: GRN_REQUEST_EXAMPLES.multiple }, "OTHER", [], {})).toEqual(expected);
+  });
+  it("maps all three automatic fields using original out-of-order SAP numbers", () => {
+    const automatic = { ...api, requestPayloadSource: "by-line-count" as const, requestMultiplePayloadJson: GRN_REQUEST_EXAMPLES.multiple };
+    expect(resolveGrnRequest(automatic, "", [rows[2], rows[0]])).toEqual({ ...JSON.parse(GRN_REQUEST_EXAMPLES.multiple), StorageLocations: "30:ST00,10:ST00", UnloadingPoints: "30:GATE2,10:GATE1", Quantities: "30:12.5,10:50" });
+  });
+  it("uses one common sequential prefix for every automatic per-item field", () => {
+    const template = { ...JSON.parse(GRN_REQUEST_EXAMPLES.multiple), StorageLocations: "1:ST00,2:ST00,3:ST00" };
+    const automatic = { ...api, requestPayloadSource: "by-line-count" as const, requestMultiplePayloadJson: JSON.stringify(template) };
+    expect(resolveGrnRequest(automatic, "", [rows[2], rows[0]])).toMatchObject({ StorageLocations: "1:ST00,2:ST00", UnloadingPoints: "1:GATE2,2:GATE1", Quantities: "1:12.5,2:50" });
+  });
+  it("rejects missing receiver and unloading point before preparing or posting", () => {
+    const result = grnRequestPreflight(screen, "2026-11-30", [{ ...rows[0], unloadingPoint: "" }], { ...header, receivedBy: "" });
+    expect(result.headers).toEqual(["receivedBy"]);
+    expect(result.fields).toEqual([{ row: 0, field: "unloadingPoint" }]);
+    expect(result.issues).toEqual(["Received By is required.", "Unloading Point — line 1."]);
+  });
+  it("rejects duplicate items without altering input", () => {
+    expect(grnRequestPreflight(screen, "2026-11-30", [rows[0], rows[0]], header).issues).toContain("Item numbers must be unique and must not contain commas or colons.");
   });
 });

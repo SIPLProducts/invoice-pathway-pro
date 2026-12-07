@@ -2,8 +2,8 @@ import type { SapApi } from "./sapApisStore";
 import { getPath } from "./getPath";
 import { fillSapPath } from "./sapTarget";
 import { canWriteGrn, isGrnDisplay } from "./grnActions";
-import { countGrnItemLines, resolveGrnRequest, usesConfiguredGrnRequest } from "./grnRequest";
-import { missingGrnInputs } from "./grnPostPayload";
+import { grnRequestPreflight } from "./grnRequest";
+import type { GrnPostHeader } from "./grnPostPayload";
 
 export const GRN_PO_GATE_API = "Get GRN Gate IDs By PO Number";
 export const GRN_PO_GATE_CONFIG: SapApi = {
@@ -33,7 +33,7 @@ export function singleGrnGate(ids: string[]): string | undefined {
   return ids.length === 1 ? ids[0] : undefined;
 }
 
-export function checkGrnSelection(input: { gateId: string; action: string; postApi: SapApi | null; cancelApi: SapApi | null; date: string; rows: Record<string, string | boolean>[] }): string[] {
+export function checkGrnSelection(input: { gateId: string; action: string; postApi: SapApi | null; cancelApi: SapApi | null; date: string; rows: Record<string, string | boolean>[]; header?: GrnPostHeader }): string[] {
   const issues: string[] = [];
   if (!input.gateId.trim()) issues.push("Select a DMR No first.");
   if (!isGrnDisplay(input.action) && !canWriteGrn(input.action)) issues.push("Select an Action first.");
@@ -41,12 +41,7 @@ export function checkGrnSelection(input: { gateId: string; action: string; postA
   const api = input.action === "A04 Cancel" ? input.cancelApi : input.postApi;
   if (canWriteGrn(input.action) && (!api || api.status !== "Active" || api.method !== "POST" || !api.endpoint.includes("{gate_id}"))) issues.push("Configure an active POST API with a DMR No placeholder for the selected action.");
   if (input.action === "A01 Goods Receipt") {
-    if (!countGrnItemLines(input.rows)) issues.push("Select a DMR No with item lines.");
-    if (!usesConfiguredGrnRequest(api) && missingGrnInputs(input.rows).length) issues.push("Enter the required item numbers and storage locations.");
-    try {
-      const body = resolveGrnRequest(api, input.date, input.rows);
-      if (!usesConfiguredGrnRequest(api) && !body.PostingDate) issues.push("Posting Date is required.");
-    } catch (e) { issues.push(e instanceof Error ? e.message : String(e)); }
+    issues.push(...grnRequestPreflight(api, input.date, input.rows, input.header).issues);
   }
   return [...new Set(issues)];
 }

@@ -6,6 +6,13 @@
 - Change DMR builds its header display from read columns; its editor independently uses update fields rather than Create's grouped header layout.
 - The separate DMR detail page currently reads sample records and falls back to the first sample when the requested ID is absent.
 
+## Create request versus All DMR response
+- Create's actual header allowlist is `Plant`, `GateDate`, `GateTime`, `Vendor`, `VendorName`, `VehicleNo`, `DriverName`, `EntryType`.
+- Its `_Item` allowlist is `Material`, `MaterialDesc`, `OpenQty`, `Plant`, `PoItem`, `PoNumber`, `Quantity`, `StorageLocation`, `Unit`.
+- Settings list additional request fields, but the GateHeader create branch does not include them. Therefore visible invoice, transport, LR, weights and amount entries are not evidence those values were saved to SAP.
+- The live All DMR read returns additional invoice, transport, LR, vehicle, weight, receipt and amount properties. Use these returned values wherever present.
+- Middleware forwards the Create response unchanged. No recent actual Create response was available for inspection; do not claim its exact field set is verified or perform a live create solely to inspect it.
+
 ## Requested result
 1. **Matching headers:** Show the same header labels, grouping and order as Create DMR in Change and Display, including document details, transport, vehicle date/time pairs, weights and amount fields. Preserve additional returned SAP fields separately.
 2. **Actual saved values:** Populate headers from the selected SAP DMR using exact matches first, unique normalized matches second, and explicit verified aliases for differently named fields. Preserve zero values, dates, identifiers and original SAP property names; never guess ambiguous matches.
@@ -30,3 +37,4 @@
 - Run relevant form, header-update, payload and DMR-screen regression tests.
 - Verify the real saved Gate **1000260001** in Change and Display on desktop and phone; use intercepted requests for any save tests, with no live SAP writes.
 - Report changed files, test results and any field SAP does not return in chat only.
+- Include the verified Create request versus All DMR response comparison in the completion report; do not treat configured request-field lists as proof of the actual outgoing body.

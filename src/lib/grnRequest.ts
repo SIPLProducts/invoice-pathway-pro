@@ -1,5 +1,5 @@
 import type { SapApi } from "./sapApisStore";
-import { localSapDate } from "./sesPostRequest";
+import { getPath } from "./getPath";
 import { buildGrnPostPayload, buildGrnSerials, grnText, missingGrnInputs, validGrnQuantity, type GrnInputIssue, type GrnPostHeader } from "./grnPostPayload";
 
 export const GRN_POST_API = "Post Mat Doc Against DMR";
@@ -16,12 +16,15 @@ export function usesConfiguredGrnRequest(api: SapApi | null | undefined): boolea
   return api?.name === GRN_POST_API && (api.requestPayloadSource === "configured" || api.requestPayloadSource === "by-line-count");
 }
 
-/** Reserved dynamic requests must be prepared again after the local date changes. */
-export function grnPostingDateIssue(api: SapApi, body: Record<string, unknown>): string | null {
+/** Reserved dynamic requests must still match the freshly read DMR received date. */
+export function grnPostingDateIssue(api: SapApi, body: Record<string, unknown>, dmr?: Record<string, unknown>): string | null {
   const exact = usesConfiguredGrnRequest(api) && !usesLineCountGrnRequest(api);
-  return !exact && Object.prototype.hasOwnProperty.call(body, "PostingDate") && body.PostingDate !== localSapDate()
-    ? "GRN Posting Date is no longer today. Prepare the request again before posting."
-    : null;
+  if (exact || !Object.prototype.hasOwnProperty.call(body, "PostingDate")) return null;
+  if (typeof body.PostingDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.PostingDate)) return "DMR Received Date is required for Posting Date.";
+  if (dmr && body.PostingDate !== String(getPath(dmr, "received_date") ?? "").trim().slice(0, 10)) {
+    return "Posting Date does not match the DMR Received Date. Reload the DMR and prepare the request again before posting.";
+  }
+  return null;
 }
 
 export function countGrnItemLines(rows: Parameters<typeof buildGrnPostPayload>[1]): number {
@@ -103,7 +106,6 @@ export function resolveGrnRequest(api: SapApi | null | undefined, date: string, 
 export function grnRequestPreflight(api: SapApi | null | undefined, date: string, rows: GrnRows, header: GrnPostHeader = {}): { body?: Record<string, unknown>; issues: string[]; fields: GrnInputIssue[]; headers: string[] } {
   const automatic = usesLineCountGrnRequest(api);
   const configured = usesConfiguredGrnRequest(api) && !automatic;
-  if (!configured) date = localSapDate();
   // Automatic mode requires only the values its selected template sends.
   let template: Record<string, unknown> | undefined;
   if (automatic && api) { try { template = parseGrnLineRequest(api, countGrnItemLines(rows) === 1 ? "single" : "multiple"); } catch { template = undefined; } }

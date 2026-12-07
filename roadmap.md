@@ -1,3 +1,7 @@
+# GRN DMR received posting date
+- [x] Map Posting Date from selected DMR Received Date; preserve invoice Document Date, exact JSON and SES.
+- [x] 116 focused tests passed; signed-in desktop/phone selection and one intercepted post each confirmed ReceivedDate and invoice date, with no runtime errors or live SAP writes. Preview build OK. Full suite: 441 passed, two unrelated SES tests failed and reproduced independently; SES code unchanged. No database or saved settings changes.
+
 # Selected security fixes
 - [x] Remove the public administrator bootstrap and source-embedded password; existing accounts remain unchanged.
 - [ ] Confirm restrictions before changing access grants and SAP connection requirements.

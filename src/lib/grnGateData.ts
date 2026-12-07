@@ -27,7 +27,7 @@ export function findGrnGate(rows: Record<string, unknown>[], id: string, key = "
   return rows.find((row) => text(row, key) === id);
 }
 
-/** Selection maps only available DMR data, never a posting action or posting date. */
+/** Selection maps only available DMR data, never a posting action. */
 export function grnDataFromGate(dmr: Record<string, unknown>, childKey: string | undefined, emptyRow: () => GrnGateRow) {
   const value = childKey ? getPath(dmr, childKey) : undefined;
   const items = Array.isArray(value) ? value.filter((item): item is Record<string, unknown> =>
@@ -40,7 +40,7 @@ export function grnDataFromGate(dmr: Record<string, unknown>, childKey: string |
       poNumber: text(dmr, "po_number", "reference_doc") || text(items[0] || {}, "po_number"),
       vendorName: text(dmr, "vendor_name"), deliveryNote: text(dmr, "invoice_no"),
       headerText: text(dmr, "remarks"), docDate: text(dmr, "invoice_date").slice(0, 10),
-      receivedBy: text(dmr, "received_by"),
+      receivedBy: text(dmr, "received_by"), postDate: text(dmr, "received_date").slice(0, 10),
     },
     rows: items.length ? items.map((item) => ({
       ...emptyRow(), material: text(item, "material"), matText: text(item, "material_desc"), qty: text(item, "quantity"),

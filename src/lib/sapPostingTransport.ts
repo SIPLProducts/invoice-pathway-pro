@@ -64,7 +64,7 @@ export async function executeSapPosting(api: SapApi | null | undefined, gateId: 
     if (!row) return { ok: false, error: 'Receipt not found in the configured SAP read; no posting sent.' };
     const blocked = postingPreflight(kind, row, body);
     if (blocked) return { ok: false, error: blocked };
-    const freshDateIssue = kind === 'GRN' ? grnPostingDateIssue(api, body) : null;
+    const freshDateIssue = kind === 'GRN' ? grnPostingDateIssue(api, body, row) : null;
     if (freshDateIssue) return { ok: false, error: freshDateIssue };
     const claimed = await postingCommand(gateId, kind, 'claim', { api, body, automatic });
     if (!claimed.claim_token) return { ok: false, error: 'No posting reservation returned; no SAP request sent.' };

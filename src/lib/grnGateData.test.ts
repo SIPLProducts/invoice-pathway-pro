@@ -15,8 +15,13 @@ describe("GRN selected Gate mapping", () => {
     expect(result.rows[0]).toMatchObject({ item: "10", qty: "2.50", sloc: "ST00", plant: "1000" });
     expect(result.rows[1]).toMatchObject({ item: "20", qty: "4" });
     expect(gate).toEqual(original);
-    expect(result.header).not.toHaveProperty("postDate");
+    expect(result.header.postDate).toBe("");
     expect(result.header).not.toHaveProperty("action");
+  });
+  it("uses ReceivedDate only for posting, not invoice or Gate date", () => {
+    expect(grnDataFromGate({ ReceivedDate: "2026-12-02", InvoiceDate: "2026-11-28", GateDate: "2026-12-07" }, "_Item", () => ({})).header.postDate).toBe("2026-12-02");
+    expect(grnDataFromGate({ received_date: "2026-12-03", GateDate: "2026-12-07" }, "_Item", () => ({})).header.postDate).toBe("2026-12-03");
+    expect(grnDataFromGate({ InvoiceDate: "2026-11-28", GateDate: "2026-12-07" }, "_Item", () => ({})).header.postDate).toBe("");
   });
   it("uses invoice date only, even when the Gate date differs", () => {
     expect(grnDataFromGate({ InvoiceDate: "2026-11-28", GateDate: "2026-12-07" }, "_Item", () => ({})).header.docDate).toBe("2026-11-28");

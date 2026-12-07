@@ -8,7 +8,7 @@ const dmrApi = { name: "Get DMR List", endpoint: "/sap/service/GateHeader", rowK
 const postApi = { method: "POST", name: "Post Mat Doc Against DMR", endpoint: "GateHeader('{gate_id}')/postGoodsReceipt", status: "Active", requestPayloadSource: "configured", requestPayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"10:ST00"}' };
 const cancelApi = { method: "POST", name: "Cancel Mat Doc Against DMR", endpoint: "GateHeader('{gate_id}')/cancelGoodsReceipt", status: "Active" };
 const poApi = { name: "Get GRN Gate IDs By PO Number", endpoint: "/sap/service/Items?$filter=PoNumber eq '{po_number}'", method: "GET", rowKey: "GateId", status: "Active" };
-const gate = { gate_id: "2008260015", gate_status: "NEW", po_number: "4700000181", vendor_name: "Supplier", _Item: [{ item_no: "10", quantity: "7", accepted_quantity: "7", material: "MAT1", unit: "EA", storage_location: "ST00" }] };
+const gate = { received_date: "2026-12-02", gate_id: "2008260015", gate_status: "NEW", po_number: "4700000181", vendor_name: "Supplier", _Item: [{ item_no: "10", quantity: "7", accepted_quantity: "7", material: "MAT1", unit: "EA", storage_location: "ST00" }] };
 vi.mock("@/lib/sapApisStore", () => ({ getSapApis: () => [] }));
 vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ selectedApi: dmrApi, apis: [dmrApi, postApi, cancelApi, poApi] }) }));
 vi.mock("@/hooks/useSapProxy", () => ({ useSapProxy: () => ({ rows: [gate], loading: false, error: mocks.proxyError, refresh: mocks.refresh }) }));
@@ -157,7 +157,7 @@ describe("GRN automatic single-Gate selection", () => {
     expect(screen.getByRole("textbox", { name: "DMR No" })).toHaveValue(gate.gate_id);
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("410000810");
     expect(screen.getAllByRole("combobox")[0]).toHaveValue("A01 Goods Receipt");
-    expect(date).toHaveValue("2026-12-07");
+    expect(date).toHaveValue("2026-12-02");
     expect(decodeURIComponent(mocks.read.mock.calls[0][1])).toContain("PoNumber eq '410000810'");
     expect(new URL(mocks.read.mock.calls[1][1], "https://example.com").searchParams.get("$expand")).toBe("_Item");
     expect(mocks.post).not.toHaveBeenCalled();
@@ -239,7 +239,7 @@ describe("updated screen GRN posting", () => {
     fireEvent.click(screen.getByRole("button", { name: command }));
     const target = command === "Post" ? mocks.post : mocks.prepare;
     await waitFor(() => expect(target).toHaveBeenCalledExactlyOnceWith("2008260015", {
-      PostingDate: "2026-12-07", DocumentDate: "2026-11-28", DeliveryNote: "INV-2026-0456", ReceivedBy: "RAMESH",
+      PostingDate: "2026-12-02", DocumentDate: "2026-11-28", DeliveryNote: "INV-2026-0456", ReceivedBy: "RAMESH",
       StorageLocations: "10:ST00,20:ST00,30:ST00", UnloadingPoints: "10:GATE1,20:GATE1,30:GATE2", Quantities: "10:50,20:30,30:12.5",
     }));
     if (command === "Prepare posting") expect(mocks.post).not.toHaveBeenCalled();
@@ -258,11 +258,21 @@ describe("updated screen GRN posting", () => {
     expect(mocks.post).not.toHaveBeenCalled(); expect(mocks.prepare).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Received By")).toHaveAttribute("aria-invalid", "true");
   });
-  it("refreshes PostingDate after midnight while confirmation is open", async () => {
+  it("keeps DMR ReceivedDate after midnight while confirmation is open", async () => {
     await fillUpdated();
     mocks.confirm.mockImplementationOnce(async () => { vi.setSystemTime(new Date(2026, 11, 8, 0, 1)); return true; });
     fireEvent.click(screen.getByRole("button", { name: "Post" }));
-    await waitFor(() => expect(mocks.post).toHaveBeenCalledWith("2008260015", expect.objectContaining({ PostingDate: "2026-12-08", DocumentDate: "2026-11-28" })));
+    await waitFor(() => expect(mocks.post).toHaveBeenCalledWith("2008260015", expect.objectContaining({ PostingDate: "2026-12-02", DocumentDate: "2026-11-28" })));
+  });
+  it("blocks Check, Prepare and Post when the DMR lacks ReceivedDate", async () => {
+    postApi.requestPayloadSource = "screen";
+    mocks.read.mockResolvedValue([{ ...gate, received_date: "", GateDate: "2026-12-07", InvoiceDate: "2026-11-28", InvoiceNo: "INV-45", ReceivedBy: "RAMESH", UnloadingLocation: "GATE1" }]);
+    render(<GRNCreate />); await populate();
+    for (const name of ["Check", "Prepare posting", "Post"]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      await waitFor(() => expect(mocks.error.mock.calls.at(-1)?.[1]).toContain("Posting Date is required."));
+    }
+    expect(mocks.post).not.toHaveBeenCalled(); expect(mocks.prepare).not.toHaveBeenCalled();
   });
   it("blocks Check, Prepare and Post when the DMR lacks its invoice date and number", async () => {
     postApi.requestPayloadSource = "screen";

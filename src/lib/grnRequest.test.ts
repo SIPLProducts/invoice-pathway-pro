@@ -77,7 +77,7 @@ describe("configured GRN JSON by actual line count", () => {
   });
   it("highlights the missing fields for the selected template", () => {
     const result = grnRequestPreflight(automatic, "", [{}, { item: "10" }], {});
-    expect(result.headers).toEqual(["docDate", "deliveryNote", "receivedBy"]);
+    expect(result.headers).toEqual(["postDate", "docDate", "deliveryNote", "receivedBy"]);
     expect(result.fields).toEqual([{ row: 1, field: "sloc" }, { row: 1, field: "unloadingPoint" }, { row: 1, field: "qty" }]);
   });
   it("requires only what an older template sends and keeps its numbering and serials", () => {
@@ -121,7 +121,7 @@ describe("updated GRN requests and shared preflight", () => {
   const screen = { ...api, requestPayloadSource: "screen" as const };
   it("builds the same exact new example in screen and configured modes", () => {
     const expected = JSON.parse(GRN_REQUEST_EXAMPLES.multiple);
-    expect(grnRequestPreflight(screen, "2026-11-30", rows, header)).toMatchObject({ body: { ...expected, PostingDate: "2026-12-07" }, issues: [], fields: [], headers: [] });
+    expect(grnRequestPreflight(screen, "2026-11-30", rows, header)).toMatchObject({ body: expected, issues: [], fields: [], headers: [] });
     expect(resolveGrnRequest({ ...api, requestPayloadJson: GRN_REQUEST_EXAMPLES.multiple }, "OTHER", [], {})).toEqual(expected);
   });
   it("maps all three automatic fields using original out-of-order SAP numbers", () => {

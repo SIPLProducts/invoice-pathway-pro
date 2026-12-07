@@ -1,3 +1,7 @@
+# Create DMR SAP field mappings
+- [x] Extend explicit header/item mappings verified against the configured SAP XML metadata, excluding generated IDs/audit/status/unsupported fields; preserve endpoints and unrelated actions.
+- [x] 412 tests passed in 53 files (65 focused tests); signed-in desktop/phone intercepted Create → All DMR → Change/Display verified invoice, ROAD transport, LR, weights, charges and totals with one request and no runtime errors. Build OK; all SAP/database writes intercepted. No schema or saved configuration changes; live SAP persistence remains unverified. Report files and limitations in chat.
+
 # Material-document posting payload
 - [x] Add seven-field GRN request and shared Check/Post validation; preserve custom JSON, SAP endpoints, cancellation and SES.
 - [x] 402 regression tests passed in 52 files; final 20 posting-screen tests passed. Signed-in test-user desktop/phone checks verified receiver validation, exact seven-field preparation and one intercepted SAP POST, claim/finish, returned document and fresh reset; no runtime errors. No schema changes; request metadata refreshed through existing settings, custom JSON and URLs preserved. Live SAP acceptance remains unverified.
@@ -119,7 +123,7 @@
 - [x] Arrange the eight requested rows, remove the separate PO card, and keep whole-DMR weights out of duplicate item inputs.
 - [x] Transfer scanned PO identifiers into the row-2 lookup, preserve PO/OBD actions, and retain configured SAP write mappings.
 - [x] All 180 tests and preview build passed. Signed-in desktop/phone checks verified eight rows, readable PO input, whole-DMR weights, PO/OBD lookup and empty-result retention. Uploaded a synthetic invoice through intercepted OCR: scanned PO preserved leading zeros, Enter loaded PO items and retained invoice/weights, and an intercepted SAP rejection retained values. No live SAP writes or real AI extraction calls.
-- [ ] SAP mapping for document weights and GST awaits a supported header contract; these values remain screen-only.
+- [x] Document weights now map to metadata-verified SAP header properties through the Create DMR update above. GST has no property in the configured GateHeader metadata and remains unsent; adding it requires a SAP-supported field.
 - Changed files: `src/pages/DMRNew.tsx`, `src/pages/OCRCapture.tsx`, `src/lib/dmrEntryForm.ts`, `src/lib/dmrEntryForm.test.ts`, `AGENTS.md`, `roadmap.md`, and the approved plan archived as `.lovable/plan/new-dmr-entry-field-arrangement-and-po-lookup-2026-12-03.md` (replacing `.lovable/plan.md`).
 
 # PO count placement and readable search text

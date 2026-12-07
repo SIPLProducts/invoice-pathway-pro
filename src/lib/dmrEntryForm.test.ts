@@ -26,8 +26,8 @@ describe("whole-DMR weights", () => {
     expect(fields.headerFields.find((field) => field.key === "gross_weight")?.type).toBe("number");
     expect(fields.itemFields).toEqual([]);
   });
-  it("does not invent SAP properties for display-only header weights or GST", () => {
-    expect(buildGateCreatePayload({ gross_weight: 100, net_weight: 80, gst: "GST123" }, [])).toEqual({ EntryType: "IN", _Item: [] });
+  it("sends metadata-supported header weights but never invents a GST property", () => {
+    expect(buildGateCreatePayload({ gross_weight: 100, net_weight: 80, gst: "GST123" }, [])).toEqual({ EntryType: "IN", GrossWeight: 100, NetWeight: 80, _Item: [] });
   });
 });
 

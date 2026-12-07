@@ -390,9 +390,11 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     const childKey = api.childKey ?? "_Item";
     // Send only the fields configured on the API, with the values typed on screen.
     const gate = isGateCreate(api.endpoint, childKey);
-    // GateHeader create: send exactly the Postman-proven body. Other APIs: configured fields.
+    // GateHeader uses verified SAP keys, including entered header values and totals.
+    // Other APIs retain their configured request contract.
+    const hasInvoiceAmounts = amountFields.length > 0 || itemFields.some((field) => ["invoice_value", "amount", "rate"].includes(field.key));
     const body: Record<string, unknown> = gate
-      ? buildGateCreatePayload(header, items, childKey)
+      ? buildGateCreatePayload(hasInvoiceAmounts ? { ...header, TotalInvoiceValue: totalInvoiceValue, TotalAmount: totalAmount } : header, items, childKey)
       : pickConfigured(header, headerFieldsRaw);
     if (!gate && itemFields.length) {
       body[childKey] = items.map((row) => pickConfigured(row, itemFields));

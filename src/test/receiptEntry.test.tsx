@@ -75,6 +75,27 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M2 receipt forms", () => {
+  it("sends entered invoice, transport, weights and calculated totals in GateHeader creation", async () => {
+    const configured = api();
+    configured.requestHeaderFields?.push(
+      { key: "invoice_no", label: "Invoice", type: "string" },
+      { key: "invoice_date", label: "Invoice Date", type: "date" },
+      { key: "mode_of_transport", label: "Transport", type: "string" },
+    );
+    configured.requestItemFields?.push({ key: "invoice_value", label: "Invoice Value", type: "number" });
+    mocks.apis = [configured];
+    mount(); fill();
+    fireEvent.change(screen.getByRole("textbox", { name: "DC/Invoice Number" }), { target: { value: "INV-2026-0456" } });
+    fireEvent.change(screen.getByLabelText("Gross Weight"), { target: { value: "100.125" } });
+    fireEvent.change(screen.getByLabelText("Invoice Value"), { target: { value: "125.50" } });
+    fireEvent.click(screen.getByRole("combobox", { name: "Mode of Transport" }));
+    fireEvent.click(await screen.findByRole("option", { name: /^ROAD$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toMatchObject({ InvoiceNo: "INV-2026-0456", TransportType: "ROAD", GrossWeight: 100.125, TotalInvoiceValue: 125.5, TotalAmount: 125.5 });
+    expect(mocks.submit.mock.calls[0][0]._Item[0]).not.toHaveProperty("invoice_value");
+    expect(mocks.submit.mock.calls[0][0]).not.toHaveProperty("GateId");
+  });
   it.each(["ROAD", "WATER", "AIR", "SEA WATER"])("submits selected transport %s under the configured key", async (mode) => {
     const configured = api("/configured/create");
     configured.requestHeaderFields?.push({ key: "ModeOfTransport", label: "Transport", type: "string" });
@@ -165,11 +186,11 @@ describe("M2 receipt forms", () => {
     expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
     expect(screen.getByRole("textbox", { name: "Material" })).toHaveValue("M1");
   });
-  it.each(["DMR", "DSR", "DER"] as const)("%s sends the unchanged deep-insert body with IN fallback", async (type) => {
+  it.each(["DMR", "DSR", "DER"] as const)("%s preserves base deep-insert fields and includes supported header weights", async (type) => {
     mount(); await choose(type); fill();
     fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
-    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", EntryType: "IN", _Item: [{ Material: "M1", Plant: "1000", Quantity: 2.75, StorageLocation: "", Unit: "EA" }] });
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", EntryType: "IN", GrossWeight: 0, NetWeight: 0, _Item: [{ Material: "M1", Plant: "1000", Quantity: 2.75, StorageLocation: "", Unit: "EA" }] });
     expect(mocks.submit.mock.calls[0][1]).toEqual({ headerFields: [], itemFields: [], childKey: "_Item" });
   });
   it.each(["DMR", "DSR", "DER"] as const)("%s preserves configured-field requests and EntryType", async (type) => {
@@ -184,7 +205,7 @@ describe("M2 receipt forms", () => {
     mount(); await choose(type); fill();
     fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
-    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", EntryType: "CUSTOM", _Item: [{ Material: "M1", Plant: "1000", Quantity: 2.75, StorageLocation: "", Unit: "EA" }] });
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", EntryType: "CUSTOM", GrossWeight: 0, NetWeight: 0, _Item: [{ Material: "M1", Plant: "1000", Quantity: 2.75, StorageLocation: "", Unit: "EA" }] });
   });
   it("discards pending OCR on a switch made before API settings arrive", async () => {
     mocks.apis = [];

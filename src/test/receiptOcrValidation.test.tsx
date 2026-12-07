@@ -78,7 +78,7 @@ describe("M3 OCR and validation flows", () => {
     expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
     fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
-    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", Vendor: "V1", EntryType: "IN", _Item: [{ Material: "M1", Quantity: 2.75, Unit: "EA", Plant: "1000", OpenQty: 10, PoItem: "10", PoNumber: po, StorageLocation: "" }] });
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", Vendor: "V1", EntryType: "IN", GrossWeight: 0, NetWeight: 0, _Item: [{ Material: "M1", Quantity: 2.75, Unit: "EA", Plant: "1000", OpenQty: 10, PoItem: "10", PoNumber: po, StorageLocation: "" }] });
     expect(mocks.invoke.mock.calls[0][0]).toBe("ocr-invoice");
     expect(mocks.invoke.mock.calls[0][1].body).not.toHaveProperty("receiptType");
   });

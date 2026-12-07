@@ -1,5 +1,6 @@
 import { recordReceiptEvent } from "@/lib/receiptHistory";
-import { dmrEntryFields, dmrEntryItems, dmrOcrHeader, isDmrHeaderWeight } from "@/lib/dmrEntryForm";
+import { dmrEntryFields, dmrEntryItems, dmrOcrHeader, isDmrHeaderWeight, isTransportModeField, TRANSPORT_MODES } from "@/lib/dmrEntryForm";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { vehicleDateTimePair, updateVehicleDateTime } from "@/lib/dmrVehicleDateTime";
 import { DmrVehicleDateTimeField } from "@/components/DmrVehicleDateTimeField";
 import { useSapConnection } from "@/lib/sapConnection";
@@ -706,6 +707,26 @@ function FieldInput({
     ? <p id={confidenceId} className="mt-1 whitespace-normal text-[11px] font-medium text-warning">Low OCR confidence — review this value.</p>
     : null;
   const confidenceClass = lowConfidence ? "border-warning bg-warning/10" : "";
+
+  if (isTransportModeField(field.key)) {
+    const selected = String(v);
+    const legacyValue = selected !== "" && !TRANSPORT_MODES.some((mode) => mode === selected);
+    return <><Select value={selected} onValueChange={onChange}>
+      <SelectTrigger
+        data-dmr-field={field.key}
+        data-filled={selected !== ""}
+        data-low-confidence={lowConfidence || undefined}
+        aria-label={field.label || field.key}
+        aria-invalid={invalid}
+        aria-describedby={describedBy}
+        className={`${base} ${confidenceClass}`}
+      ><SelectValue placeholder="Select the mode" /></SelectTrigger>
+      <SelectContent>
+        {legacyValue && <SelectItem value={selected} disabled>{selected}</SelectItem>}
+        {TRANSPORT_MODES.map((mode) => <SelectItem key={mode} value={mode}>{mode}</SelectItem>)}
+      </SelectContent>
+    </Select>{error}{confidenceWarning}</>;
+  }
 
   if (quantity) {
     return <><QuantityInput

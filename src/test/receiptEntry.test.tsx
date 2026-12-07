@@ -75,6 +75,28 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M2 receipt forms", () => {
+  it.each(["ROAD", "WATER", "AIR", "SEA WATER"])("submits selected transport %s under the configured key", async (mode) => {
+    const configured = api("/configured/create");
+    configured.requestHeaderFields?.push({ key: "ModeOfTransport", label: "Transport", type: "string" });
+    mocks.apis = [configured];
+    mount(); fill();
+    fireEvent.click(screen.getByRole("combobox", { name: "Mode of Transport" }));
+    fireEvent.click(await screen.findByRole("option", { name: new RegExp(`^${mode}$`) }));
+    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toMatchObject({ ModeOfTransport: mode });
+    expect(mocks.submit.mock.calls[0][0]).not.toHaveProperty("mode_of_transport");
+  });
+  it("retains an existing OCR transport value until a new mode is selected", async () => {
+    const configured = api("/configured/create");
+    configured.requestHeaderFields?.push({ key: "ModeOfTransport", label: "Transport", type: "string" });
+    mocks.apis = [configured];
+    mount({ header: { ModeOfTransport: "Rail" }, items: [] });
+    fill();
+    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
+    await waitFor(() => expect(mocks.error).toHaveBeenCalled());
+    expect(mocks.submit.mock.calls[0][0]).toMatchObject({ ModeOfTransport: "Rail" });
+  });
   it("defaults to DMR and switches clean forms without confirmation", async () => {
     mount();
     expect(screen.getByRole("radio", { name: /^DMR / })).toHaveAttribute("aria-checked", "true");

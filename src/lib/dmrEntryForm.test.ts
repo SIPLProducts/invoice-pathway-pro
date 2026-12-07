@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { dmrEntryFields, dmrEntryItems, dmrOcrFields, dmrOcrHeader } from "./dmrEntryForm";
+import { dmrEntryFields, dmrEntryItems, dmrOcrFields, dmrOcrHeader, isTransportModeField, TRANSPORT_MODES } from "./dmrEntryForm";
 import { buildGateCreatePayload } from "./gateCreatePayload";
+
+describe("transport modes", () => {
+  it("provides exactly the requested transport values in order", () => {
+    expect(TRANSPORT_MODES).toEqual(["ROAD", "WATER", "AIR", "SEA WATER"]);
+  });
+  it("recognizes configured transport keys without changing unrelated fields", () => {
+    expect(isTransportModeField("mode_of_transport")).toBe(true);
+    expect(isTransportModeField("ModeOfTransport")).toBe(true);
+    expect(isTransportModeField("transporter_name")).toBe(false);
+    expect(dmrEntryFields([{ key: "ModeOfTransport", label: "Transport", type: "string", required: true }], []).headerFields.find((field) => isTransportModeField(field.key))).toMatchObject({ key: "ModeOfTransport", required: true });
+  });
+});
 
 describe("whole-DMR weights", () => {
   it("keeps Gross Weight and Net Weight once in the header, not on each item", () => {

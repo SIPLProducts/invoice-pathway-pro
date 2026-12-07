@@ -2,6 +2,8 @@ import type { FieldDef } from "./sapApisStore";
 
 type Row = Record<string, string | number | boolean>;
 const normalize = (key: string) => key.toLowerCase().replace(/[\s_\-./]+/g, "");
+export const TRANSPORT_MODES = ["ROAD", "WATER", "AIR", "SEA WATER"] as const;
+export const isTransportModeField = (key: string) => normalize(key) === "modeoftransport";
 const weightKeys = new Set(["grossweight", "netweight"]);
 export const isDmrHeaderWeight = (key: string) => weightKeys.has(normalize(key));
 

@@ -3,13 +3,13 @@ import { fillSapPath, getSapTargetHeaders, parseEndpoint } from './sapTarget';
 import { resolveProxyUrl, resolveProxySecret } from '@/hooks/useSapProxy';
 import { ensureSapConnectionLoaded } from './sapConnection';
 import { logTag } from './sapCallLog';
-import { grnResultDocuments } from './grnPostResult';
+import { grnResultDocuments, sapResponseText } from './grnPostResult';
 import { postingCommand, postingKind, postingReferences, postingPreflight, type Posting } from './receiptPosting';
 import { readSapConfigured } from './sapConfiguredRead';
 import { findGrnGate, grnGateReadPath } from './grnGateData';
 import { grnPostingDateIssue } from './grnRequest';
 
-export interface GrnPostResult { ok: boolean; data?: Record<string, unknown>; documents?: Record<string, unknown>[]; error?: string; prepared?: boolean; bookkeepingWarning?: string }
+export interface GrnPostResult { ok: boolean; data?: Record<string, unknown>; documents?: Record<string, unknown>[]; error?: string; prepared?: boolean; bookkeepingWarning?: string; httpStatus?: number; responseText?: string }
 const message = (e: unknown) => (e as { message?: string })?.message ?? String(e);
 
 /** Existing generic OData transport: unchanged path, headers, body and middleware auth. */
@@ -25,12 +25,13 @@ async function send(api: SapApi, gateId: string, body: Record<string, unknown>):
     const text = await res.text();
     let data: unknown = null;
     try { data = text ? JSON.parse(text) : null; } catch { /* retain non-JSON error behavior */ }
+    const response = { httpStatus: res.status, responseText: sapResponseText(data ?? text) };
     if (!res.ok) {
       const e = (data as { error?: { message?: string; details?: { message?: string }[] } } | null)?.error;
-      return { ok: false, error: e?.details?.[0]?.message || e?.message || `SAP returned ${res.status}` };
+      return { ok: false, error: e?.details?.[0]?.message || e?.message || `SAP returned ${res.status}`, ...response };
     }
     const documents = grnResultDocuments(data);
-    return { ok: true, data: documents[0] ?? {}, documents };
+    return { ok: true, data: documents[0] ?? {}, documents, ...response };
   } catch (e) { return { ok: false, error: message(e) }; }
 }
 export async function prepareSapPosting(api: SapApi, gateId: string, body: Record<string, unknown>): Promise<Posting> {

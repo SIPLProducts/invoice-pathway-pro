@@ -1,5 +1,18 @@
 import { getPath } from "./getPath";
 
+/** Keep the returned body readable, without exposing credential properties. */
+export function sapResponseText(data: unknown): string {
+  return JSON.stringify(data, (key, value) => /password|secret|authorization|cookie|token|api[-_]?key/i.test(key) ? '[redacted]' : value, 2) ?? '';
+}
+
+export function sapResponseDetails(result: { error?: string; httpStatus?: number; responseText?: string }, details: { label: string; value: string; newGroup?: boolean }[] = []) {
+  return [...details,
+    ...(result.error ? [{ label: 'Message', value: result.error }] : []),
+    ...(result.httpStatus ? [{ label: 'HTTP status', value: String(result.httpStatus) }] : []),
+    ...(result.responseText ? [{ label: 'SAP response', value: result.responseText, newGroup: true }] : []),
+  ];
+}
+
 export function grnResultDocuments(data: unknown): Record<string, unknown>[] {
   if (!data || typeof data !== "object") return [];
   const value = (data as Record<string, unknown>).value;

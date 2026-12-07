@@ -21,6 +21,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 describe('M6 existing SAP transport with reservations', () => {
+  it('returns the complete wrapped SAP rejection with its HTTP status and preserves duplicate protection', async () => {
+    const response = { error: { message: 'No material document returned', sapBody: { error: { code: 'SABP_BEHV/100', target: '$Parameter/_it', innererror: { timestamp: '20261207080359' } } } } };
+    mocks.fetch.mockResolvedValue(new Response(JSON.stringify(response), { status: 400 }));
+    const result = await executeSapPosting(api, 'G1', body);
+    expect(result.httpStatus).toBe(400);
+    expect(JSON.parse(result.responseText ?? '')).toEqual(response);
+    expect(result.error).toContain('No material document returned');
+    expect(mocks.rpc).toHaveBeenLastCalledWith('receipt_posting_command', expect.objectContaining({ _action: 'finish', _documents: [] }));
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
   it('prepares without sending any SAP request', async () => {
     await prepareSapPosting(api, 'G1', body);
     expect(mocks.fetch).not.toHaveBeenCalled();

@@ -1,3 +1,8 @@
+# SAP posting response and DMR 2007260067
+- [x] Show returned SAP status/body in SweetAlert for GRN posting, cancellation and approval posting; preserve duplicate protection and redact credential properties.
+- [x] Verified live SAP GateStatus blank and specific material-document read empty for 2007260067; recorded authorized reconciliation through existing review controls to NeedsPreparation with verification note. No live SAP writes or schema changes.
+- [x] 432 tests passed in 54 files; signed-in desktop/phone intercepted HTTP 400 verified full SAP code/target/nested diagnostics, safe text rendering, retained DMR and exactly one request. Preview build OK. Live DMR invoice date is 2026-12-11 and quantities are 400/600; no values changed.
+
 # GRN current date and invoice-only values
 - [x] Apply the user's clarification that DeliveryNote means Invoice No, with invoice-only document date, current local posting date and dynamic selected item data.
 - [x] 430 tests passed in 54 files, including midnight rollover, stale preparation/automatic reservation blocking and invoice-only mapping. Signed-in desktop/phone checks verified DMR prefill, missing invoice/receiver blocking, Prepare, one intercepted single-item Post and one intercepted two-item Post with the exact seven fields, result/reset and no runtime errors. Preview build OK; no live SAP writes, schema or saved configuration changes.

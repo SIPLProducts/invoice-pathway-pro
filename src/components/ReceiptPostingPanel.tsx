@@ -12,7 +12,8 @@ import { recordReceiptEvent } from '@/lib/receiptHistory';
 import { receiptDocumentSummary } from '@/lib/receiptWorklist';
 import type { Approval } from '@/lib/receiptApprovals';
 import { toast } from 'sonner';
-import { grnResultDetails } from '@/lib/grnPostResult';
+import { grnResultDetails, sapResponseDetails } from '@/lib/grnPostResult';
+import { alertError, alertSuccess } from '@/lib/alerts';
 
 export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; approval: Approval | null }) {
   const { can } = useAuth();
@@ -38,11 +39,11 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
     setBusy(true);
     try {
       const result = await executeSapPosting(api, gateId, job.request_body as Record<string, unknown>, job, automatic);
-      if (!result.ok) toast.error(result.error);
+      if (!result.ok) await alertError(`${job.kind} posting failed`, sapResponseDetails(result));
       else {
         const documents = result.documents ?? [];
         await recordReceiptEvent(gateId, job.kind === 'GRN' ? 'grn_posted' : 'ses_posted', receiptDocumentSummary(documents));
-        toast.success(`${job.kind} posted`);
+        await alertSuccess(`${job.kind} posted`, sapResponseDetails(result, grnResultDetails(documents, gateId)));
       }
       if (result.bookkeepingWarning) toast.warning(result.bookkeepingWarning);
       await load();

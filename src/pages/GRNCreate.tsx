@@ -17,7 +17,7 @@ import { useSapGrnPost } from "@/hooks/useSapGrnPost";
 import { type GrnInputIssue } from "@/lib/grnPostPayload";
 import { countGrnItemLines, grnRequestPreflight, usesLineCountGrnRequest } from "@/lib/grnRequest";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
-import { grnResultDetails } from "@/lib/grnPostResult";
+import { grnResultDetails, sapResponseDetails } from "@/lib/grnPostResult";
 import { GRN_ACTIONS, canWriteGrn, isGrnDisplay, grnMovementForAction } from "@/lib/grnActions";
 import { useGrnPoSearch } from "@/hooks/useGrnPoSearch";
 import { GRN_PO_GATE_API, checkGrnSelection, singleGrnGate, uniqueGrnGateIds } from "@/lib/grnPoSearch";
@@ -214,10 +214,10 @@ export default function GRNCreate() {
       if (prepareOnly) return;
       if (!(await confirmAction(`Cancel GRN for Gate ${id}?`, [{ label: "DMR No", value: id }, { label: "Action", value: "Reverse the material document in SAP" }], "Yes, cancel", "danger"))) return;
       const r = await grnCancel.post(id, {});
-      if (!r.ok) { await alertError("Cancel failed", r.error); return; }
+      if (!r.ok) { await alertError("Cancel failed", sapResponseDetails(r)); return; }
       await recordReceiptEvent(id, "grn_cancelled", receiptDocumentSummary(r.documents ?? (r.data ? [r.data] : [])));
       resetAfterSuccess();
-      await alertSuccess("GRN cancelled", grnResultDetails(r.documents ?? (r.data ? [r.data] : []), id, true));
+      await alertSuccess("GRN cancelled", sapResponseDetails(r, grnResultDetails(r.documents ?? (r.data ? [r.data] : []), id, true)));
       return;
     }
     const itemCount = countGrnItemLines(rows);
@@ -236,7 +236,7 @@ export default function GRNCreate() {
     body = fresh.body;
     setH(previous => ({ ...previous, postDate: localSapDate() }));
     const r = prepareOnly ? await grnPost.prepare(id, body) : await grnPost.post(id, body);
-    if (!r.ok) { await alertError("Post failed", r.error); return; }
+    if (!r.ok) { await alertError("Post failed", sapResponseDetails(r)); return; }
     if (r.prepared) { await alertSuccess("GRN request prepared", "No SAP write sent. Posting is available with final approval."); return; }
     if (r.bookkeepingWarning) await alertError("Posting status needs review", r.bookkeepingWarning);
     const documents = r.documents ?? (r.data ? [r.data] : []);
@@ -246,7 +246,7 @@ export default function GRNCreate() {
         itemPrefixes: usesLineCountGrnRequest(postApi) ? String(body.StorageLocations).split(",").map((entry) => entry.split(":")[0] ?? "") : undefined,
       }) : null;
     resetAfterSuccess();
-    await alertSuccess("GRN posted", grnResultDetails(documents, id));
+    await alertSuccess("GRN posted", sapResponseDetails(r, grnResultDetails(documents, id)));
     if (printed) setReceipt(printed);
   };
   const set = (k: keyof typeof h, v: string | boolean) => {

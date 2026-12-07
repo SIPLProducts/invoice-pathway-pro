@@ -1,3 +1,7 @@
+# Concise SAP alerts
+- [x] Show HTTP status and original SAP error code/message without raw JSON; keep retry safety and successful document identifiers.
+- [x] 438 regression tests passed in 54 files; signed-in desktop/phone intercepted HTTP 400 verified the three requested details, no raw diagnostics, retained DMR and exactly one intercepted request. Preview build OK; no live SAP writes, database or middleware changes.
+
 # SAP posting response and DMR 2007260067
 - [x] Show returned SAP status/body in SweetAlert for GRN posting, cancellation and approval posting; preserve duplicate protection and redact credential properties.
 - [x] Verified live SAP GateStatus blank and specific material-document read empty for 2007260067; recorded authorized reconciliation through existing review controls to NeedsPreparation with verification note. No live SAP writes or schema changes.

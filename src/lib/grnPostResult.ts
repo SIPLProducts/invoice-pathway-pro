@@ -6,10 +6,28 @@ export function sapResponseText(data: unknown): string {
 }
 
 export function sapResponseDetails(result: { error?: string; httpStatus?: number; responseText?: string }, details: { label: string; value: string; newGroup?: boolean }[] = []) {
+  const record = (value: unknown): Record<string, unknown> | undefined =>
+    value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+  const text = (value: unknown): string => typeof value === 'string' ? value.trim() : '';
+  const findError = (value: unknown, depth = 0): Record<string, unknown> | undefined => {
+    const body = record(value);
+    if (!body || depth > 8) return undefined;
+    const error = record(body.error);
+    // Prefer the original SAP error over the middleware's generic wrapper.
+    return findError(error?.sapBody ?? body.sapBody, depth + 1) ?? error;
+  };
+  let error: Record<string, unknown> | undefined;
+  try { error = findError(JSON.parse(result.responseText ?? '')); } catch { /* Use the existing error for non-JSON responses. */ }
+  const warning = 'Verify the outcome in SAP before retrying; duplicate protection is active.';
+  const fallback = (result.error ?? '').replace(warning, '').trim();
+  const message = text(error?.message) || text(record(error?.message)?.value) || fallback;
+  const code = text(error?.code);
+  if (!message && !code) return details;
   return [...details,
-    ...(result.error ? [{ label: 'Message', value: result.error }] : []),
     ...(result.httpStatus ? [{ label: 'HTTP status', value: String(result.httpStatus) }] : []),
-    ...(result.responseText ? [{ label: 'SAP response', value: result.responseText, newGroup: true }] : []),
+    ...(code ? [{ label: 'Error code', value: code }] : []),
+    ...(message ? [{ label: 'Error message', value: message }] : []),
+    ...(result.error?.includes(warning) ? [{ label: 'Retry safety', value: warning }] : []),
   ];
 }
 

@@ -5,10 +5,6 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-const MASTER_EMAIL = "masteradmin@sharviinfotech.com";
-const MASTER_PASSWORD = "Vision@2026";
-const MASTER_SAP_ID = "sharvi";
-
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
 function json(body: unknown, status = 200) {
@@ -16,45 +12,6 @@ function json(body: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
-}
-
-async function ensureMaster() {
-  const { data: existing } = await admin
-    .from("profiles")
-    .select("id")
-    .eq("email", MASTER_EMAIL)
-    .maybeSingle();
-  if (existing) return { seeded: false };
-
-  const { data: roleRow } = await admin.from("roles").select("id").eq("is_master", true).maybeSingle();
-  if (!roleRow) return { seeded: false, error: "master role missing" };
-
-  // find or create the auth user
-  let userId: string | null = null;
-  const { data: created, error: createErr } = await admin.auth.admin.createUser({
-    email: MASTER_EMAIL,
-    password: MASTER_PASSWORD,
-    email_confirm: true,
-    user_metadata: { name: "Sharvi Master Admin" },
-  });
-  if (createErr) {
-    const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    userId = list?.users.find((u) => u.email?.toLowerCase() === MASTER_EMAIL)?.id ?? null;
-    if (userId) await admin.auth.admin.updateUserById(userId, { password: MASTER_PASSWORD });
-  } else {
-    userId = created.user?.id ?? null;
-  }
-  if (!userId) return { seeded: false, error: createErr?.message ?? "could not create master" };
-
-  await admin.from("profiles").insert({
-    id: userId,
-    sap_user_id: MASTER_SAP_ID,
-    name: "Sharvi Master Admin",
-    email: MASTER_EMAIL,
-    status: "active",
-  });
-  await admin.from("user_roles").insert({ user_id: userId, role_id: roleRow.id, plant_id: null });
-  return { seeded: true };
 }
 
 async function getCaller(req: Request) {
@@ -97,13 +54,11 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action ?? "");
 
-    if (action === "seed_master") {
-      const result = await ensureMaster();
-      return json({ ok: true, ...result });
-    }
-
     const caller = await getCaller(req);
     if (!caller) return json({ error: "Not authenticated" }, 401);
+
+    // Initial administrators are provisioned privately, never through a public action.
+    if (action === "seed_master") return json({ error: "Administrator bootstrap is disabled" }, 410);
 
     if (action === "create_user") {
       if (!(await callerCan(caller.id, "create"))) return json({ error: "Not allowed" }, 403);

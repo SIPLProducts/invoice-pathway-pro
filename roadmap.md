@@ -1,3 +1,10 @@
+# Selected security fixes
+- [x] Remove the public administrator bootstrap and source-embedded password; existing accounts remain unchanged.
+- [ ] Confirm restrictions before changing access grants and SAP connection requirements.
+- [ ] Fix and test the selected access policies, privilege escalation paths and middleware guards after confirmation.
+- [x] Deploy administrator bootstrap removal; two regression tests passed and deployed anonymous/signed-in requests returned 401/410. Marked only that selected finding fixed; preview build OK.
+- [ ] Remaining 11 selected findings await confirmation for access/connection restrictions and existing administrator password rotation by the account owner; no database, SAP or existing account changes made.
+
 # Concise SAP alerts
 - [x] Show HTTP status and original SAP error code/message without raw JSON; keep retry safety and successful document identifiers.
 - [x] 438 regression tests passed in 54 files; signed-in desktop/phone intercepted HTTP 400 verified the three requested details, no raw diagnostics, retained DMR and exactly one intercepted request. Preview build OK; no live SAP writes, database or middleware changes.

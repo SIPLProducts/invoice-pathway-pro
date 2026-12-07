@@ -44,42 +44,40 @@ export function validateGrnRequestConfig(api: SapApi): void {
 type GrnRows = Parameters<typeof buildGrnPostPayload>[1];
 const textValue = (value: unknown) => value == null ? "" : String(value).trim();
 
-/** Automatic templates set numbering/default locations and opt into serial mapping by including Serials. */
-export function buildAutomaticGrnRequest(template: Record<string, unknown>, rows: GrnRows): Record<string, unknown> {
+const has = (template: Record<string, unknown>, key: string) => Object.prototype.hasOwnProperty.call(template, key);
+
+/** Automatic templates decide which fields are sent and their numbering; every value comes from the screen/DMR. */
+export function buildAutomaticGrnRequest(template: Record<string, unknown>, rows: GrnRows, date = "", header: GrnPostHeader = {}): Record<string, unknown> {
   const items = rows.filter((row) => textValue(row.item));
-  const locations = textValue(template.StorageLocations).split(",").filter(Boolean).map((entry) => {
+  const prefixes = textValue(template.StorageLocations).split(",").filter(Boolean).map((entry) => {
     const colon = entry.indexOf(":");
     if (colon < 1) throw new Error("StorageLocations must contain item:location entries.");
-    return [entry.slice(0, colon).trim(), entry.slice(colon + 1).trim()] as const;
+    return entry.slice(0, colon).trim();
   });
-  const sequential = locations.length > 0 && locations.every(([key], index) => key === String(index + 1));
-  const defaults = [...new Set(locations.map(([, location]) => location).filter(Boolean))];
-  const mapped = items.map((row, index) => {
-    const item = sequential ? String(index + 1) : textValue(row.item);
-    const matches = locations.filter(([key]) => key === item);
-    const fallback = matches.length === 1 ? matches[0]?.[1] : "";
-    const sloc = textValue(row.sloc) || textValue(row.storageLocation) || fallback || (defaults.length === 1 ? defaults[0] : "");
-    if (!sloc) throw new Error(`Storage Location is required — line ${index + 1}.`);
-    return { ...row, item, sloc };
-  });
-  const body = buildGrnPostPayload(textValue(template.PostingDate), mapped);
-  const mapField = (key: "UnloadingPoints" | "Quantities", field: "unloadingPoint" | "qty") => {
-    const entries = textValue(template[key]).split(",").filter(Boolean).map(entry => {
-      const colon = entry.indexOf(":");
-      if (colon < 1) throw new Error(`${key} must contain item:value entries.`);
-      return [entry.slice(0, colon).trim(), entry.slice(colon + 1).trim()];
-    });
-    return mapped.map((row, index) => {
-      const matches = entries.filter(([prefix]) => prefix === row.item);
-      const value = textValue(row[field]) || (matches.length === 1 ? matches[0]?.[1] : "") || "";
-      if (!value || (field === "qty" ? !validGrnQuantity(value) : /[:,]/.test(value))) throw new Error(`${field === "qty" ? "Valid positive Quantity" : "Unloading Point"} is required — line ${index + 1}.`);
-      return `${row.item}:${value}`;
-    }).join(",");
+  const sequential = prefixes.length > 0 && prefixes.every((key, index) => key === String(index + 1));
+  const mapped = items.map((row, index) => ({ ...row, item: sequential ? String(index + 1) : textValue(row.item), sloc: textValue(row.sloc) || textValue(row.storageLocation) }));
+  const headerValue = (key: string, label: string, value: string) => {
+    if (!has(template, key)) return {};
+    if (!value) throw new Error(`${label} is required.`);
+    return { [key]: value };
   };
-  return { ...template, StorageLocations: body.StorageLocations,
-    ...(Object.prototype.hasOwnProperty.call(template, "Serials") ? { Serials: buildGrnSerials(mapped) } : {}),
-    ...(Object.prototype.hasOwnProperty.call(template, "UnloadingPoints") ? { UnloadingPoints: mapField("UnloadingPoints", "unloadingPoint") } : {}),
-    ...(Object.prototype.hasOwnProperty.call(template, "Quantities") ? { Quantities: mapField("Quantities", "qty") } : {}),
+  const itemValues = (key: string, label: string, field: "sloc" | "unloadingPoint" | "qty") => {
+    if (!has(template, key)) return {};
+    return { [key]: mapped.map((row, index) => {
+      const value = textValue(row[field]);
+      if (!value || /[:,]/.test(value) || (field === "qty" && !validGrnQuantity(value))) throw new Error(`${label} is required — line ${index + 1}.`);
+      return `${row.item}:${value}`;
+    }).join(",") };
+  };
+  return { ...template,
+    ...headerValue("PostingDate", "Posting Date", textValue(date).slice(0, 10)),
+    ...headerValue("DocumentDate", "Document Date", textValue(header.docDate).slice(0, 10)),
+    ...headerValue("DeliveryNote", "Delivery Note", textValue(header.deliveryNote)),
+    ...headerValue("ReceivedBy", "Received By", textValue(header.receivedBy)),
+    ...itemValues("StorageLocations", "Storage Location", "sloc"),
+    ...(has(template, "Serials") ? { Serials: buildGrnSerials(mapped) } : {}),
+    ...itemValues("UnloadingPoints", "Unloading Point", "unloadingPoint"),
+    ...itemValues("Quantities", "Valid positive Quantity", "qty"),
   };
 }
 
@@ -88,23 +86,30 @@ export function resolveGrnRequest(api: SapApi | null | undefined, date: string, 
   if (api && usesLineCountGrnRequest(api)) {
     const count = countGrnItemLines(rows);
     if (!count) throw new Error("No item lines found. Select a Gate ID with items before posting.");
-    return buildAutomaticGrnRequest(parseGrnLineRequest(api, count === 1 ? "single" : "multiple"), rows);
+    return buildAutomaticGrnRequest(parseGrnLineRequest(api, count === 1 ? "single" : "multiple"), rows, date, header);
   }
   return usesConfiguredGrnRequest(api) ? parseGrnRequest(api?.requestPayloadJson) : buildGrnPostPayload(date, rows, header);
 }
 
 export function grnRequestPreflight(api: SapApi | null | undefined, date: string, rows: GrnRows, header: GrnPostHeader = {}): { body?: Record<string, unknown>; issues: string[]; fields: GrnInputIssue[]; headers: string[] } {
-  const configured = usesConfiguredGrnRequest(api);
-  const fields = configured ? [] : missingGrnInputs(rows);
-  const headers = configured ? [] : [!date && "postDate", !grnText(header.docDate) && "docDate", !grnText(header.deliveryNote) && "deliveryNote", !grnText(header.receivedBy) && "receivedBy"].filter((key): key is string => Boolean(key));
+  const automatic = usesLineCountGrnRequest(api);
+  const configured = usesConfiguredGrnRequest(api) && !automatic;
+  // Automatic mode requires only the values its selected template sends.
+  let template: Record<string, unknown> | undefined;
+  if (automatic && api) { try { template = parseGrnLineRequest(api, countGrnItemLines(rows) === 1 ? "single" : "multiple"); } catch { template = undefined; } }
+  const sent = (key: string) => !automatic || (!!template && has(template, key));
+  const itemKeys = { sloc: "StorageLocations", unloadingPoint: "UnloadingPoints", qty: "Quantities" };
+  const fields = configured ? [] : missingGrnInputs(rows).filter(issue => automatic ? Boolean(grnText(rows[issue.row].item)) && issue.field !== "item" && sent(itemKeys[issue.field]) : true);
+  const headers = configured ? [] : [!date && sent("PostingDate") && "postDate", !grnText(header.docDate) && sent("DocumentDate") && "docDate", !grnText(header.deliveryNote) && sent("DeliveryNote") && "deliveryNote", !grnText(header.receivedBy) && sent("ReceivedBy") && "receivedBy"].filter((key): key is string => Boolean(key));
   const labels: Record<string, string> = { item: "Item No.", sloc: "Storage Location", unloadingPoint: "Unloading Point", qty: "Valid positive Quantity", postDate: "Posting Date", docDate: "Document Date", deliveryNote: "Delivery Note", receivedBy: "Received By" };
   const issues = [...headers.map(key => `${labels[key]} is required.`), ...fields.map(issue => `${labels[issue.field]} — line ${issue.row + 1}.`)];
   if (!countGrnItemLines(rows)) issues.push("Select a DMR No with item lines.");
   if (!configured) {
-    const items = rows.map(row => grnText(row.item));
+    const items = (automatic ? rows.filter(row => grnText(row.item)) : rows).map(row => grnText(row.item));
     if (new Set(items).size !== items.length || items.some(item => /[:,]/.test(item))) issues.push("Item numbers must be unique and must not contain commas or colons.");
     if (rows.some(row => /[:,]/.test(grnText(row.sloc) || grnText(row.storageLocation)))) issues.push("Storage locations must not contain commas or colons.");
   }
+  if (automatic && issues.length) return { issues, fields, headers };
   try {
     const body = resolveGrnRequest(api, date, rows, header);
     return { body, issues, fields, headers };

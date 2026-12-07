@@ -3,7 +3,7 @@ import { GRN_PO_GATE_CONFIG, grnPoSearchPath, uniqueGrnGateIds, singleGrnGate, c
 import type { SapApi } from "./sapApisStore";
 
 const postApi = { ...GRN_PO_GATE_CONFIG, name: "Post Mat Doc Against DMR", method: "POST", endpoint: "/sap/service/0001/GateHeader('{gate_id}')/postGoodsReceipt", requestPayloadSource: "by-line-count", requestSinglePayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"10:ST00","Serials":"10:SN0000101"}', requestMultiplePayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"10:ST00,20:ST00,30:ST00","Serials":"10:SN0000101,20:SN0000201,30:SN0000301"}' } as SapApi;
-const valid = { gateId: "2007260011", action: "A01 Goods Receipt", postApi, cancelApi: { ...postApi, name: "Cancel" }, date: "2026-12-02", rows: [{ item: "10", qty: "1" }] };
+const valid = { gateId: "2007260011", action: "A01 Goods Receipt", postApi, cancelApi: { ...postApi, name: "Cancel" }, date: "2026-12-02", rows: [{ item: "10", qty: "1", sloc: "RM01" }] };
 describe("GRN PO Search", () => {
   it("selects exactly one distinct Gate even when several item rows match PO 410000810", () => {
     const rows = ["10", "20"].map((ItemNo) => ({ GateId: "TEST_GATE", PoNumber: "410000810", ItemNo }));
@@ -60,7 +60,7 @@ describe("read-only GRN Check", () => {
   });
   it("uses multiple JSON only for multiple nonblank item numbers", () => {
     const api = { ...postApi, requestMultiplePayloadJson: "invalid" };
-    expect(checkGrnSelection({ ...valid, postApi: api, rows: [{ item: "10" }, { item: "" }] })).toEqual([]);
+    expect(checkGrnSelection({ ...valid, postApi: api, rows: [{ item: "10", sloc: "RM01" }, { item: "" }] })).toEqual([]);
     expect(checkGrnSelection({ ...valid, postApi: api, rows: [{ item: "10" }, { item: "20" }] }).join()).toContain("Multiple line items");
   });
   it("detects invalid single JSON and empty item rows", () => {
@@ -75,8 +75,8 @@ describe("read-only GRN Check", () => {
     expect(checkGrnSelection({ ...valid, action: "A03 Display", postApi: null, cancelApi: null, rows: [] })).toEqual([]);
   });
   it("Check accepts four items with blank serials and rejects unresolved locations", () => {
-    const rows = ["10", "20", "30", "40"].map((item) => ({ item, serial: "" }));
+    const rows = ["10", "20", "30", "40"].map((item) => ({ item, serial: "", sloc: "RM01" }));
     expect(checkGrnSelection({ ...valid, rows })).toEqual([]);
-    expect(checkGrnSelection({ ...valid, rows, postApi: { ...postApi, requestMultiplePayloadJson: '{"StorageLocations":"10:ST00,20:ST01"}' } }).join()).toContain("Storage Location is required — line 3");
+    expect(checkGrnSelection({ ...valid, rows: rows.map((row, index) => index === 2 ? { ...row, sloc: "" } : row) }).join()).toContain("Storage Location — line 3");
   });
 });

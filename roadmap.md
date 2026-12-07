@@ -296,3 +296,8 @@
 - [x] Improve SES Create-button contrast without changing its action.
 - [x] Apply bottom-only focus, orange empty fields and red existing required-field errors across screens.
 - [x] All 86 tests passed; automatic preview build OK. Signed-in live All DMR search and actual XLSX/PDF date readback passed. SES field transitions passed at desktop/phone sizes in light/dark; Create text contrast measured at least 4.84:1 at rest and 5.81:1 on hover. GRN, administration, API-settings and signed-out login validation and reduced-motion checks passed without live SAP writes.
+
+## Dynamic GRN posting values
+- [x] Line-count templates decide only which fields are sent and their numbering; posting date, document date, delivery note, receiver, storage locations, unloading points and quantities come from the screen/DMR, and a missing value blocks Check, Prepare and Post instead of sending the sample.
+- [x] Selecting a DMR prefills document date (invoice date, else gate date), received by and unloading point from SAP.
+- [x] 418 tests passed; signed-in preview check with simulated SAP sent one request with the screen/DMR values. Live SAP acceptance not verified.

@@ -42,23 +42,51 @@ describe("exact configured GRN request", () => {
 });
 
 describe("configured GRN JSON by actual line count", () => {
-  const automatic: SapApi = { ...api, requestPayloadSource: "by-line-count", requestSinglePayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"1:ST00","Serials":"1:SN0000101"}', requestMultiplePayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"1:ST00,2:ST00,3:ST00","Serials":"1:SN0000101,2:SN0000201,3:SN0000301"}' };
-  it("uses entered single serial and location while preserving posting date", () => {
-    expect(resolveGrnRequest(automatic, "2026-12-02", [{ item: "10", sloc: "OTHER", serial: "ENTERED" }])).toEqual({ PostingDate: "2026-12-01", StorageLocations: "1:OTHER", Serials: "1:ENTERED" });
+  const legacy = { requestSinglePayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"1:ST00","Serials":"1:SN0000101"}', requestMultiplePayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"1:ST00,2:ST00,3:ST00","Serials":"1:SN0000101,2:SN0000201,3:SN0000301"}' };
+  const automatic: SapApi = { ...api, requestPayloadSource: "by-line-count", requestSinglePayloadJson: GRN_REQUEST_EXAMPLES.single, requestMultiplePayloadJson: GRN_REQUEST_EXAMPLES.multiple };
+  const header = { docDate: "2026-12-05", deliveryNote: "DC/INV-007", receivedBy: "SUNIL" };
+  const line = (item: string, qty = "200") => ({ item, sloc: "RM01", unloadingPoint: "DOCK2", qty });
+
+  it("sends the screen and DMR values for Gate 2007260066 instead of the saved sample values", () => {
+    const body = resolveGrnRequest(automatic, "2026-12-07", [line("10")], header);
+    expect(body).toEqual({ PostingDate: "2026-12-07", DocumentDate: "2026-12-05", DeliveryNote: "DC/INV-007", ReceivedBy: "SUNIL", StorageLocations: "10:RM01", UnloadingPoints: "10:DOCK2", Quantities: "10:200" });
+    expect(Object.keys(body)).toEqual(Object.keys(JSON.parse(GRN_REQUEST_EXAMPLES.single)));
   });
-  it("sends four items from a three-entry template using entered or blank serials", () => {
-    const rows = [{ item: "10", serial: "SN-A" }, { item: "20" }, { item: "30", serial: "SN-C" }, { item: "40", serial: " " }];
+  it("maps every actual line, beyond the three sample entries, in SAP order", () => {
+    const rows = [line("40", "7.25"), line("10", "1"), line("20", "2"), line("30", "3")];
     const original = structuredClone(rows);
-    expect(resolveGrnRequest(automatic, "", rows)).toEqual({ PostingDate: "2026-12-01", StorageLocations: "1:ST00,2:ST00,3:ST00,4:ST00", Serials: "1:SN-A,2:' ',3:SN-C,4:' ' " });
+    expect(resolveGrnRequest(automatic, "2026-12-07", rows, header)).toEqual({ PostingDate: "2026-12-07", DocumentDate: "2026-12-05", DeliveryNote: "DC/INV-007", ReceivedBy: "SUNIL",
+      StorageLocations: "40:RM01,10:RM01,20:RM01,30:RM01", UnloadingPoints: "40:DOCK2,10:DOCK2,20:DOCK2,30:DOCK2", Quantities: "40:7.25,10:1,20:2,30:3" });
     expect(rows).toEqual(original);
   });
-  it("sends only two mappings for two actual items", () => {
-    expect(resolveGrnRequest(automatic, "", [{ item: "10" }, { item: "20" }])).toEqual({ PostingDate: "2026-12-01", StorageLocations: "1:ST00,2:ST00", Serials: "1:' ',2:' ' " });
+  it.each([
+    ["Posting Date", "", header, line("10")],
+    ["Document Date", "2026-12-07", { ...header, docDate: "" }, line("10")],
+    ["Delivery Note", "2026-12-07", { ...header, deliveryNote: " " }, line("10")],
+    ["Received By", "2026-12-07", { ...header, receivedBy: "" }, line("10")],
+    ["Storage Location", "2026-12-07", header, { ...line("10"), sloc: "" }],
+    ["Unloading Point", "2026-12-07", header, { ...line("10"), unloadingPoint: "" }],
+    ["Valid positive Quantity", "2026-12-07", header, line("10", "0")],
+  ])("blocks a missing %s instead of sending the sample value", (label, date, head, row) => {
+    expect(() => resolveGrnRequest(automatic, date, [row], head)).toThrow(label);
+    const result = grnRequestPreflight(automatic, date, [row], head);
+    expect(result.body).toBeUndefined();
+    expect(result.issues.join(" ")).toContain(label);
+  });
+  it("highlights the missing fields for the selected template", () => {
+    const result = grnRequestPreflight(automatic, "", [{}, { item: "10" }], {});
+    expect(result.headers).toEqual(["postDate", "docDate", "deliveryNote", "receivedBy"]);
+    expect(result.fields).toEqual([{ row: 1, field: "sloc" }, { row: 1, field: "unloadingPoint" }, { row: 1, field: "qty" }]);
+  });
+  it("requires only what an older template sends and keeps its numbering and serials", () => {
+    const old = { ...automatic, ...legacy };
+    const rows = [{ item: "90", sloc: "A1", serial: "SN-A" }, { item: "80", sloc: "B1" }];
+    expect(grnRequestPreflight(old, "2026-12-07", rows, {})).toMatchObject({ issues: [], body: { PostingDate: "2026-12-07", StorageLocations: "1:A1,2:B1", Serials: "1:SN-A,2:' ' " } });
   });
   it("ignores placeholder rows when selecting the single payload", () => {
-    const rows = [{}, { item: "  " }, { item: "20" }, { item: null }];
+    const rows = [{}, { item: "  " }, line("20"), { item: null }];
     expect(countGrnItemLines(rows)).toBe(1);
-    expect(resolveGrnRequest(automatic, "", rows)).toEqual({ PostingDate: "2026-12-01", StorageLocations: "1:ST00", Serials: "1:' ' " });
+    expect(resolveGrnRequest(automatic, "2026-12-07", rows, header).Quantities).toBe("20:200");
   });
   it("blocks posting when only placeholders exist", () => {
     expect(() => resolveGrnRequest(automatic, "", [{ item: "" }, {}])).toThrow("No item lines found");
@@ -73,51 +101,15 @@ describe("configured GRN JSON by actual line count", () => {
     expect(() => validateGrnRequestConfig(automatic)).not.toThrow();
     expect(() => validateGrnRequestConfig({ ...automatic, requestMultiplePayloadJson: '{' })).toThrow("Multiple line items");
   });
-  it("uses original identifiers for SAP-item templates", () => {
-    const rows = [{ item: "90" }, { item: "80" }];
-    const body = { PostingDate: "2026-12-01", StorageLocations: "10:ST00,20:ST00", Serials: "10:SN1,20:SN2" };
-    expect(resolveGrnRequest({ ...automatic, requestMultiplePayloadJson: JSON.stringify(body) }, "", rows)).toEqual({ ...body, StorageLocations: "90:ST00,80:ST00", Serials: "90:' ',80:' ' " });
-    expect(rows.map((row) => row.item)).toEqual(["90", "80"]);
-  });
   it("preserves both JSON objects and mode through refresh/export/import", () => {
     const refreshed: SapApi = JSON.parse(JSON.stringify(refreshGrnPostConfig({ ...automatic, endpoint: "old" }, api)));
     expect(refreshed.requestPayloadSource).toBe("by-line-count");
     expect(refreshed.requestSinglePayloadJson).toBe(automatic.requestSinglePayloadJson);
     expect(refreshed.requestMultiplePayloadJson).toBe(automatic.requestMultiplePayloadJson);
   });
-  it("requires a missing location when no common default exists", () => {
-    const api = { ...automatic, requestMultiplePayloadJson: '{"StorageLocations":"1:ST00,2:ST01"}' };
-    expect(() => resolveGrnRequest(api, "", [{ item: "10" }, { item: "20" }, { item: "30" }])).toThrow("Storage Location is required — line 3");
-    expect(resolveGrnRequest(api, "", [{ item: "10" }, { item: "20" }, { item: "30", sloc: "ST02" }]).StorageLocations).toBe("1:ST00,2:ST01,3:ST02");
-  });
-  it("preserves additional properties and their types", () => {
-    const body = { StorageLocations: "1:ST00", PostingDate: "2026-12-01", Flag: false, Count: 0, Nested: { value: null } };
-    expect(resolveGrnRequest({ ...automatic, requestSinglePayloadJson: JSON.stringify(body) }, "", [{ item: "10" }])).toEqual(body);
-  });
-  it("sends only the single-line screenshot properties even when a serial was entered", () => {
-    const body = { PostingDate: "2026-12-30", StorageLocations: "10:ST00" };
-    expect(resolveGrnRequest({ ...automatic, requestSinglePayloadJson: JSON.stringify(body) }, "2026-12-03", [{ item: "10", serial: "ENTERED" }])).toEqual(body);
-  });
-  it("expands the multiple-line screenshot to all four items without adding Serials", () => {
-    const body = { PostingDate: "2026-12-01", StorageLocations: "10:ST00,20:ST00,30:ST00" };
-    const saved = { ...automatic, requestMultiplePayloadJson: JSON.stringify(body) };
-    const refreshed = JSON.parse(JSON.stringify(refreshGrnPostConfig(saved, api))) as SapApi;
-    expect(refreshed.requestMultiplePayloadJson).toBe(GRN_REQUEST_EXAMPLES.multiple);
-    expect(resolveGrnRequest(refreshed, "2026-12-03", [{ item: "10" }, { item: "20", serial: "ENTERED" }, { item: "30" }, { item: "40", unloadingPoint: "GATE4", qty: "7.25" }])).toEqual({
-      PostingDate: "2026-11-30", DocumentDate: "2026-11-28", DeliveryNote: "INV-2026-0456", ReceivedBy: "RAMESH",
-      StorageLocations: "10:ST00,20:ST00,30:ST00,40:ST00", UnloadingPoints: "10:GATE1,20:GATE1,30:GATE2,40:GATE4", Quantities: "10:50,20:30,30:12.5,40:7.25",
-    });
-  });
-  it("posts the corrected single and multiple seven-field templates using actual line count", () => {
-    const saved = { ...automatic, requestSinglePayloadJson: '{"PostingDate":"2026-12-30","StorageLocations":"10:ST00"}', requestMultiplePayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"10:ST00,20:ST00,30:ST00"}' };
-    const refreshed = refreshGrnPostConfig(saved, api);
-    expect(resolveGrnRequest(refreshed, "2026-12-07", [{ item: "10", serial: "IGNORED" }])).toEqual(JSON.parse(GRN_REQUEST_EXAMPLES.single));
-    expect(resolveGrnRequest(refreshed, "2026-12-07", [{ item: "10" }, { item: "20" }, { item: "30" }])).toEqual(JSON.parse(GRN_REQUEST_EXAMPLES.multiple));
-    expect(resolveGrnRequest(refreshed, "", [{ item: "10", qty: "15.75", unloadingPoint: "ACTUAL", sloc: "ACTUAL" }])).toMatchObject({ Quantities: "10:15.75", UnloadingPoints: "10:ACTUAL", StorageLocations: "10:ACTUAL" });
-  });
-  it("keeps serial mapping enabled when the selected template explicitly includes an empty Serials field", () => {
-    const body = { PostingDate: "2026-12-30", StorageLocations: "10:ST00", Serials: "" };
-    expect(resolveGrnRequest({ ...automatic, requestSinglePayloadJson: JSON.stringify(body) }, "", [{ item: "10" }])).toEqual({ ...body, Serials: "10:' ' " });
+  it("preserves additional template properties and their types", () => {
+    const body = { StorageLocations: "10:ST00", Flag: false, Count: 0, Nested: { value: null } };
+    expect(resolveGrnRequest({ ...automatic, requestSinglePayloadJson: JSON.stringify(body) }, "", [line("10")])).toEqual({ ...body, StorageLocations: "10:RM01" });
   });
 });
 
@@ -132,12 +124,12 @@ describe("updated GRN requests and shared preflight", () => {
   });
   it("maps all three automatic fields using original out-of-order SAP numbers", () => {
     const automatic = { ...api, requestPayloadSource: "by-line-count" as const, requestMultiplePayloadJson: GRN_REQUEST_EXAMPLES.multiple };
-    expect(resolveGrnRequest(automatic, "", [rows[2], rows[0]])).toEqual({ ...JSON.parse(GRN_REQUEST_EXAMPLES.multiple), StorageLocations: "30:ST00,10:ST00", UnloadingPoints: "30:GATE2,10:GATE1", Quantities: "30:12.5,10:50" });
+    expect(resolveGrnRequest(automatic, "2026-11-30", [rows[2], rows[0]], header)).toEqual({ ...JSON.parse(GRN_REQUEST_EXAMPLES.multiple), StorageLocations: "30:ST00,10:ST00", UnloadingPoints: "30:GATE2,10:GATE1", Quantities: "30:12.5,10:50" });
   });
   it("uses one common sequential prefix for every automatic per-item field", () => {
     const template = { ...JSON.parse(GRN_REQUEST_EXAMPLES.multiple), StorageLocations: "1:ST00,2:ST00,3:ST00" };
     const automatic = { ...api, requestPayloadSource: "by-line-count" as const, requestMultiplePayloadJson: JSON.stringify(template) };
-    expect(resolveGrnRequest(automatic, "", [rows[2], rows[0]])).toMatchObject({ StorageLocations: "1:ST00,2:ST00", UnloadingPoints: "1:GATE2,2:GATE1", Quantities: "1:12.5,2:50" });
+    expect(resolveGrnRequest(automatic, "2026-11-30", [rows[2], rows[0]], header)).toMatchObject({ StorageLocations: "1:ST00,2:ST00", UnloadingPoints: "1:GATE2,2:GATE1", Quantities: "1:12.5,2:50" });
   });
   it("rejects missing receiver and unloading point before preparing or posting", () => {
     const result = grnRequestPreflight(screen, "2026-11-30", [{ ...rows[0], unloadingPoint: "" }], { ...header, receivedBy: "" });

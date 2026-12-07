@@ -7,6 +7,7 @@ import { grnResultDocuments } from './grnPostResult';
 import { postingCommand, postingKind, postingReferences, postingPreflight, type Posting } from './receiptPosting';
 import { readSapConfigured } from './sapConfiguredRead';
 import { findGrnGate, grnGateReadPath } from './grnGateData';
+import { grnPostingDateIssue } from './grnRequest';
 
 export interface GrnPostResult { ok: boolean; data?: Record<string, unknown>; documents?: Record<string, unknown>[]; error?: string; prepared?: boolean; bookkeepingWarning?: string }
 const message = (e: unknown) => (e as { message?: string })?.message ?? String(e);
@@ -35,6 +36,8 @@ async function send(api: SapApi, gateId: string, body: Record<string, unknown>):
 export async function prepareSapPosting(api: SapApi, gateId: string, body: Record<string, unknown>): Promise<Posting> {
   const kind = postingKind(api);
   if (!kind) throw new Error('Select a configured GRN or SES posting action');
+  const dateIssue = kind === 'GRN' ? grnPostingDateIssue(api, body) : null;
+  if (dateIssue) throw new Error(dateIssue);
   return postingCommand(gateId, kind, 'prepare', { api, body });
 }
 export async function executeSapPosting(api: SapApi | null | undefined, gateId: string, body: Record<string, unknown>, prepared?: Posting, automatic = false): Promise<GrnPostResult> {
@@ -45,6 +48,8 @@ export async function executeSapPosting(api: SapApi | null | undefined, gateId: 
     const kind = postingKind(api);
     // Existing cancellation remains on its original transport, not a posting command.
     if (!kind) return send(api, gateId, body);
+    const dateIssue = kind === 'GRN' ? grnPostingDateIssue(api, body) : null;
+    if (dateIssue) return { ok: false, error: dateIssue };
     const job = prepared ?? await prepareSapPosting(api, gateId, body);
     if (!prepared && job.mode === 'Automatic') return { ok: true, prepared: true };
     const service = parseEndpoint(api.endpoint)?.servicePath;
@@ -58,6 +63,8 @@ export async function executeSapPosting(api: SapApi | null | undefined, gateId: 
     if (!row) return { ok: false, error: 'Receipt not found in the configured SAP read; no posting sent.' };
     const blocked = postingPreflight(kind, row, body);
     if (blocked) return { ok: false, error: blocked };
+    const freshDateIssue = kind === 'GRN' ? grnPostingDateIssue(api, body) : null;
+    if (freshDateIssue) return { ok: false, error: freshDateIssue };
     const claimed = await postingCommand(gateId, kind, 'claim', { api, body, automatic });
     if (!claimed.claim_token) return { ok: false, error: 'No posting reservation returned; no SAP request sent.' };
     const result = await send(api, gateId, body);

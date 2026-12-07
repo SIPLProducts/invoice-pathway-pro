@@ -27,6 +27,7 @@ import { dmrRowStatusTone } from "@/lib/dmrRowStatus";
 import { buildGrnReceipt, canPreviewGrnReceipt, type GrnReceipt } from "@/lib/grnReceipt";
 import { GrnReceiptPreview } from "@/components/GrnReceiptPreview";
 import { findGrnGate, grnDataFromGate, grnGateReadPath } from "@/lib/grnGateData";
+import { localSapDate } from "@/lib/sesPostRequest";
 
 type Row = Record<string, string | boolean>;
 
@@ -81,7 +82,7 @@ const COLUMNS: { key: string; label: string; type?: "check" | "select"; options?
 
 const initialHeader = () => ({
   action: "", ref: "R01 Purchase Order", poNumber: "", poItem: "", plant: "", movementType: "101",
-  docDate: new Date().toISOString().slice(0, 10), postDate: new Date().toISOString().slice(0, 10), slip: "1 Individual Slip", printSlip: false, deliveryNote: "", billOfLading: "",
+  docDate: "", postDate: localSapDate(), slip: "1 Individual Slip", printSlip: false, deliveryNote: "", billOfLading: "",
   slipNo: "", headerText: "", supplier: "", vendor: "", vendorName: "", postalCode: "", city: "",
   purchasingGroup: "", orderedBy: "", receivedBy: "",
 });
@@ -107,6 +108,12 @@ export default function GRNCreate() {
   const reviewColumns = fullDetails ? COLUMNS : COLUMNS.filter(column => ["matText", "material", "item", "qty", "eun", "sloc", "unloadingPoint", "serial", "plant", "purchaseOrder", "poItem"].includes(column.key));
   const [receipt, setReceipt] = useState<GrnReceipt | null>(null);
   const [h, setH] = useState(initialHeader);
+  useEffect(() => {
+    const refreshDate = () => setH(previous => previous.postDate === localSapDate() ? previous : { ...previous, postDate: localSapDate() });
+    const timer = window.setInterval(refreshDate, 60000);
+    window.addEventListener("focus", refreshDate);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refreshDate); };
+  }, []);
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
   const [missingInputs, setMissingInputs] = useState<GrnInputIssue[]>([]);
   const [missingPostDate, setMissingPostDate] = useState(false);
@@ -150,7 +157,7 @@ export default function GRNCreate() {
     setGateLoading(false); setGateError(""); setGateId(""); setSelectedDmr(null);
     setSelected(null); setMissingInputs([]); setMissingPostDate(false); setMissingHeaders([]); setRows([emptyRow()]);
     setH((previous) => ({ ...initialHeader(), action: previous.action, ref: previous.ref,
-      movementType: previous.movementType, postDate: previous.postDate, poNumber: po }));
+      movementType: previous.movementType, poNumber: po }));
   };
   const resetScreen = () => {
     gateRequest.current?.abort();
@@ -195,6 +202,7 @@ export default function GRNCreate() {
     if (onlyGate) await pickGate(onlyGate);
   };
   const onCheck = async () => {
+    setH(previous => ({ ...previous, postDate: localSapDate() }));
     const issues = checkGrnSelection({ gateId, action: h.action, postApi, cancelApi, date: h.postDate, rows, header: h });
     if (issues.length) { await alertError("Check found issues", issues.join("\n")); return; }
     await alertSuccess("Check completed", isDisplay ? "Display is read-only. No SAP write was sent." : "No errors found. No SAP write was sent.");
@@ -221,8 +229,12 @@ export default function GRNCreate() {
       await alertError("Posting details required", preflight.issues.join("\n"));
       return;
     }
-    const body = preflight.body;
+    let body = preflight.body;
     if (!(await confirmAction(prepareOnly ? "Prepare GRN posting?" : "Post GRN?", [{ label: "DMR No", value: id }, { label: "Line item count", value: String(itemCount) }], "Yes", "success", "No"))) return;
+    const fresh = grnRequestPreflight(postApi, localSapDate(), rows, h);
+    if (fresh.issues.length || !fresh.body) { await alertError("Posting details required", fresh.issues.join("\n")); return; }
+    body = fresh.body;
+    setH(previous => ({ ...previous, postDate: localSapDate() }));
     const r = prepareOnly ? await grnPost.prepare(id, body) : await grnPost.post(id, body);
     if (!r.ok) { await alertError("Post failed", r.error); return; }
     if (r.prepared) { await alertSuccess("GRN request prepared", "No SAP write sent. Posting is available with final approval."); return; }
@@ -245,7 +257,7 @@ export default function GRNCreate() {
       clearSelectedGate(String(v));
       return;
     }
-    if (k === "postDate") setMissingPostDate(false);
+    if (k === "postDate") return;
     setMissingHeaders(keys => keys.filter(key => key !== k));
     setH((p) => ({ ...p, [k]: v, ...(k === "action" && typeof v === "string" ? { movementType: grnMovementForAction(v, p.movementType) } : {}) }));
   };
@@ -310,7 +322,7 @@ export default function GRNCreate() {
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <div className="space-y-2">
                 <Field label="Document Date"><Input aria-label="Document Date" aria-invalid={missingHeaders.includes("docDate")} readOnly={isDisplay} type="date" value={h.docDate} onChange={(e) => set("docDate", e.target.value)} /></Field>
-                <Field label="Posting Date"><div><Input aria-label="Posting Date" aria-invalid={missingPostDate} aria-describedby={missingPostDate ? "grn-post-date-error" : undefined} readOnly={isDisplay} type="date" value={h.postDate} onChange={(e) => set("postDate", e.target.value)} />{missingPostDate && <p id="grn-post-date-error" className="text-xs text-destructive">Posting Date is required.</p>}</div></Field>
+                <Field label="Posting Date"><div><Input aria-label="Posting Date" aria-invalid={missingPostDate} aria-describedby={missingPostDate ? "grn-post-date-error" : undefined} readOnly type="date" value={h.postDate} />{missingPostDate && <p id="grn-post-date-error" className="text-xs text-destructive">Posting Date is required.</p>}</div></Field>
                 <div className="grid grid-cols-[100px_1fr] items-center gap-3">
                   <div className="flex items-center justify-end gap-2">
                     <Printer className="h-4 w-4 text-muted-foreground" />

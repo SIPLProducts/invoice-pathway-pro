@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), fetch: vi.fn(), read: vi.fn() }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: mocks.rpc } }));
 vi.mock('@/lib/sapConnection', () => ({ ensureSapConnectionLoaded: vi.fn().mockResolvedValue(true) }));
@@ -14,10 +14,12 @@ const body = { PostingDate: '2026-12-04', StorageLocations: '10:ST00' };
 const job: Posting = { id: 'J1', gate_id: 'G1', mode: 'Manual', kind: 'GRN', request_body: body, state: 'Prepared', claim_token: 'token', api_name: api.name, endpoint: api.endpoint, approval_round: 1, claimed_by: 'U1', created_by: 'U1', created_at: '2026-12-04', updated_at: '2026-12-04', documents: [], review_note: '' };
 beforeEach(() => {
   vi.clearAllMocks(); vi.stubGlobal('fetch', mocks.fetch);
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 4, 12));
   mocks.read.mockResolvedValue([{ gate_id: 'G1', gate_status: 'OPEN' }]);
   mocks.rpc.mockImplementation((_name, args) => Promise.resolve({ error: null, data: { ...job, state: args._action === 'claim' ? 'InFlight' : 'Prepared' } }));
   mocks.fetch.mockResolvedValue(new Response(JSON.stringify({ value: [{ MaterialDoc: '500001', MaterialDocYear: '2026' }] }), { status: 200 }));
 });
+afterEach(() => vi.useRealTimers());
 describe('M6 existing SAP transport with reservations', () => {
   it('prepares without sending any SAP request', async () => {
     await prepareSapPosting(api, 'G1', body);
@@ -66,5 +68,28 @@ describe('M6 existing SAP transport with reservations', () => {
     const result = await executeSapPosting(api, 'G1', body);
     expect(result.ok).toBe(true); expect(result.bookkeepingWarning).toContain('Another attempt is blocked');
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+  it('blocks a stale automatic reservation without changing its body or claiming', async () => {
+    vi.setSystemTime(new Date(2026, 11, 7, 13, 17));
+    const original = structuredClone(body);
+    const result = await executeSapPosting(api, 'G1', body, { ...job, mode: 'Automatic' }, true);
+    expect(result.error).toContain('Prepare the request again');
+    expect(body).toEqual(original); expect(mocks.rpc).not.toHaveBeenCalled(); expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+  it('blocks stale preparation before saving a reservation', async () => {
+    vi.setSystemTime(new Date(2026, 11, 7, 13, 17));
+    await expect(prepareSapPosting(api, 'G1', body)).rejects.toThrow('no longer today');
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it('rechecks midnight rollover during the fresh SAP read before claiming', async () => {
+    mocks.read.mockImplementationOnce(async () => { vi.setSystemTime(new Date(2026, 11, 5, 0, 1)); return [{ gate_id: 'G1', gate_status: 'OPEN' }]; });
+    expect((await executeSapPosting(api, 'G1', body, job)).error).toContain('no longer today');
+    expect(mocks.rpc).not.toHaveBeenCalled(); expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+  it('preserves exact configured JSON mode even with an earlier date', async () => {
+    vi.setSystemTime(new Date(2026, 11, 7, 13, 17));
+    const exact = { ...api, name: 'Post Mat Doc Against DMR', requestPayloadSource: 'configured' as const };
+    expect((await executeSapPosting(exact, 'G1', body)).ok).toBe(true);
+    expect(mocks.fetch).toHaveBeenCalledWith('/test-proxy/api/odata', expect.objectContaining({ body: JSON.stringify(body) }));
   });
 });

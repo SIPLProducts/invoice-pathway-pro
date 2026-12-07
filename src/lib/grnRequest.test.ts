@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SapApi } from "./sapApisStore";
 import { countGrnItemLines, GRN_REQUEST_EXAMPLES, grnRequestPreflight, parseGrnRequest, resolveGrnRequest, usesConfiguredGrnRequest, validateGrnRequestConfig } from "./grnRequest";
 import { refreshGrnPostConfig } from "./grnPostConfig";
+
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 11, 7, 13, 17)); });
+afterEach(() => vi.useRealTimers());
 
 const api: SapApi = {
   name: "Post Mat Doc Against DMR", description: "", endpoint: "GateHeader('{gate_id}')/postGoodsReceipt",
@@ -60,7 +63,6 @@ describe("configured GRN JSON by actual line count", () => {
     expect(rows).toEqual(original);
   });
   it.each([
-    ["Posting Date", "", header, line("10")],
     ["Document Date", "2026-12-07", { ...header, docDate: "" }, line("10")],
     ["Delivery Note", "2026-12-07", { ...header, deliveryNote: " " }, line("10")],
     ["Received By", "2026-12-07", { ...header, receivedBy: "" }, line("10")],
@@ -75,7 +77,7 @@ describe("configured GRN JSON by actual line count", () => {
   });
   it("highlights the missing fields for the selected template", () => {
     const result = grnRequestPreflight(automatic, "", [{}, { item: "10" }], {});
-    expect(result.headers).toEqual(["postDate", "docDate", "deliveryNote", "receivedBy"]);
+    expect(result.headers).toEqual(["docDate", "deliveryNote", "receivedBy"]);
     expect(result.fields).toEqual([{ row: 1, field: "sloc" }, { row: 1, field: "unloadingPoint" }, { row: 1, field: "qty" }]);
   });
   it("requires only what an older template sends and keeps its numbering and serials", () => {
@@ -119,7 +121,7 @@ describe("updated GRN requests and shared preflight", () => {
   const screen = { ...api, requestPayloadSource: "screen" as const };
   it("builds the same exact new example in screen and configured modes", () => {
     const expected = JSON.parse(GRN_REQUEST_EXAMPLES.multiple);
-    expect(grnRequestPreflight(screen, "2026-11-30", rows, header)).toMatchObject({ body: expected, issues: [], fields: [], headers: [] });
+    expect(grnRequestPreflight(screen, "2026-11-30", rows, header)).toMatchObject({ body: { ...expected, PostingDate: "2026-12-07" }, issues: [], fields: [], headers: [] });
     expect(resolveGrnRequest({ ...api, requestPayloadJson: GRN_REQUEST_EXAMPLES.multiple }, "OTHER", [], {})).toEqual(expected);
   });
   it("maps all three automatic fields using original out-of-order SAP numbers", () => {

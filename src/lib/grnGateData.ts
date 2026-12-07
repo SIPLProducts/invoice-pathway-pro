@@ -38,8 +38,8 @@ export function grnDataFromGate(dmr: Record<string, unknown>, childKey: string |
     header: {
       plant, vendor, supplier: vendor,
       poNumber: text(dmr, "po_number", "reference_doc") || text(items[0] || {}, "po_number"),
-      vendorName: text(dmr, "vendor_name"), deliveryNote: text(dmr, "invoice_no", "reference_doc"),
-      headerText: text(dmr, "remarks"), docDate: text(dmr, "invoice_date", "gate_date").slice(0, 10),
+      vendorName: text(dmr, "vendor_name"), deliveryNote: text(dmr, "invoice_no"),
+      headerText: text(dmr, "remarks"), docDate: text(dmr, "invoice_date").slice(0, 10),
       receivedBy: text(dmr, "received_by"),
     },
     rows: items.length ? items.map((item) => ({
@@ -47,7 +47,7 @@ export function grnDataFromGate(dmr: Record<string, unknown>, childKey: string |
       eun: text(item, "unit"), sloc: text(item, "storage_location"), storageLocation: text(item, "storage_location"),
       batch: text(item, "batch"), plant: text(item, "plant") || plant, purchaseOrder: text(item, "po_number"),
       poItem: text(item, "po_item"), item: text(item, "item_no"), vendor, supplier: vendor,
-      unloadingPoint: text(dmr, "unloading_location"),
+      unloadingPoint: text(item, "unloading_point", "unloading_location") || text(dmr, "unloading_location"),
     })) : [emptyRow()],
   };
 }

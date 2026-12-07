@@ -1,3 +1,7 @@
+# GRN current date and invoice-only values
+- [x] Apply the user's clarification that DeliveryNote means Invoice No, with invoice-only document date, current local posting date and dynamic selected item data.
+- [x] 430 tests passed in 54 files, including midnight rollover, stale preparation/automatic reservation blocking and invoice-only mapping. Signed-in desktop/phone checks verified DMR prefill, missing invoice/receiver blocking, Prepare, one intercepted single-item Post and one intercepted two-item Post with the exact seven fields, result/reset and no runtime errors. Preview build OK; no live SAP writes, schema or saved configuration changes.
+
 # Correct configured GRN JSON by line count
 - [x] Correct the two verified old templates through the existing settings refresh, using the supplied single/multiple seven-field examples and preserving custom settings.
 - [x] 416 tests passed in 53 files; real signed-in single/multiple settings saved/reloaded and confirmed in Cloud. Desktop/phone Check, Prepare and one intercepted Post per template verified all seven fields, fractional quantities, returned receipt and reset; no runtime errors. Build OK; no live SAP writes or schema changes. Changed files: grnPostConfig.ts, grnPostConfig.test.ts, grnRequest.test.ts, roadmap.md and the archived plan. Live SAP acceptance remains unverified.
@@ -299,5 +303,5 @@
 
 ## Dynamic GRN posting values
 - [x] Line-count templates decide only which fields are sent and their numbering; posting date, document date, delivery note, receiver, storage locations, unloading points and quantities come from the screen/DMR, and a missing value blocks Check, Prepare and Post instead of sending the sample.
-- [x] Selecting a DMR prefills document date (invoice date, else gate date), received by and unloading point from SAP.
+- [x] Selecting a DMR prefills document date from invoice date only, received by and unloading point from SAP.
 - [x] 418 tests passed; signed-in preview check with simulated SAP sent one request with the screen/DMR values. Live SAP acceptance not verified.

@@ -344,4 +344,8 @@ Database: narrowly extended existing automatic prepare authorization to the elig
 ## All DMR action icons and tooltips
 - [x] Use accessible icon-only Display, History, Approve and Reprint GRN actions, preserving Reports and SAP behavior.
 - [x] Verified hover/keyboard tooltips, Display/Approve navigation, History dialog, reprint loading and desktop/mobile preview; 16 focused tests passed and preview build OK. Intercepted SAP reads confirmed Print/Close make no writes; no live SAP writes performed.
+
+## All DMR three-dot actions
+- [x] Place the four existing icons and tooltips in a three-dot panel without changing Reports, Print DMR or SAP behavior; keep pending reprint mounted when closed.
+- [x] Verified opening via click/keyboard, outside/Escape dismissal, four tooltips, Display/Approve navigation, History and desktop/mobile reprinting. Closing during preparation preserved the read; successful preview closed the panel. 16 tests passed; preview build OK; no live SAP writes.
 Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/components/ReceiptApprovalPanel.tsx; src/components/ReceiptPostingPanel.tsx; src/hooks/useSapProxy.ts; src/hooks/useMaterialDocuments.ts; src/lib/sapPostingTransport.ts; src/lib/approvalGrnPosting.ts; src/lib/approvalGrnPosting.test.ts; src/lib/receiptUpdates.ts; src/lib/receiptUpdates.test.ts; src/lib/AGENTS.md; roadmap.md; drizzle/migrations/0011_allow_final_approver_automatic_grn_preparation.sql; drizzle/migrations/0012_preserve_original_posting_claim_branch.sql; generated drizzle/migrations/meta/_journal.json and 0011_snapshot.json/0012_snapshot.json.

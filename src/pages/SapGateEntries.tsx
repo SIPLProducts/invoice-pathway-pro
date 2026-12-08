@@ -1,5 +1,4 @@
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { dmrCreateApi } from "@/lib/dmrHeader";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ReceiptHistoryPanel } from "@/components/ReceiptHistoryPanel";
@@ -7,12 +6,12 @@ import { loadReceiptTypes } from "@/lib/receiptHistory";
 import { receiptEditable, receiptMatches, receiptTypeLabel } from "@/lib/receiptWorklist";
 import { canPrintDmr, postedDmrReceipt, receiptReportMatches, type ReceiptReport } from "@/lib/receiptReports";
 import { GrnReceiptPreview } from "@/components/GrnReceiptPreview";
-import { GrnReprintButton } from "@/components/GrnReprintButton";
+import { DmrRowActions } from "@/components/DmrRowActions";
 import type { GrnReceipt } from "@/lib/grnReceipt";
 import { useAuth } from "@/lib/auth";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileActionButton } from "@/components/ui/file-action-button";
-import { FileSpreadsheet, FileDown, CheckCircle2, ClipboardCheck, Ban, CircleAlert, Eye, History } from "lucide-react";
+import { FileSpreadsheet, FileDown, CheckCircle2, ClipboardCheck, Ban, CircleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { exportDmrExcel, exportDmrPdf } from "@/lib/dmrExport";
 import type { ColumnDef } from "@/lib/sapApiSchemas";
@@ -113,20 +112,8 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
                 rowFilter={rowFilter}
                 editAllowed={receiptEditable}
                 renderActions={row => <div className="flex flex-wrap items-center gap-2">
-                  {!report && getPath(row, rowKey) !== undefined && <Tooltip>
-                    <TooltipTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" asChild><Link aria-label="Display DMR" to={`/dmr/${encodeURIComponent(String(getPath(row, rowKey)))}`}><Eye aria-hidden="true" /></Link></Button></TooltipTrigger>
-                    <TooltipContent>Display DMR</TooltipContent>
-                  </Tooltip>}
-                  {report ? <Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button> : <Tooltip>
-                    <TooltipTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" aria-label="History" onClick={() => setHistory(row)}><History aria-hidden="true" /></Button></TooltipTrigger>
-                    <TooltipContent>History</TooltipContent>
-                  </Tooltip>}
-                  {!report && <Tooltip>
-                    <TooltipTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" asChild><Link aria-label="Approve" to={`/approvals?gate=${encodeURIComponent(String(getPath(row,rowKey) ?? ""))}`}><ClipboardCheck aria-hidden="true" /></Link></Button></TooltipTrigger>
-                    <TooltipContent>Approve</TooltipContent>
-                  </Tooltip>}
+                  {report ? <Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button> : <DmrRowActions row={row} gateId={String(getPath(row, rowKey) ?? '')} displayAvailable={getPath(row, rowKey) !== undefined} childKey={childKey} apis={apis} onHistory={() => setHistory(row)} onPreview={setPrintedGrn} />}
                   {canPrintDmr(row) && <Button variant="export" size="sm" onClick={() => setPrintedDmr(postedDmrReceipt(row, String(getPath(row,rowKey) ?? ''), childKey))}>Print DMR</Button>}
-                  {!report && <GrnReprintButton compact row={row} gateId={String(getPath(row, rowKey) ?? '')} childKey={childKey} apis={apis} onPreview={setPrintedGrn} />}
                 </div>}
                 rowClassName={dmrRowStatusClass}
                 renderCell={renderDmrCell}

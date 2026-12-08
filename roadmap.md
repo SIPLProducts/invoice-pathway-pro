@@ -1,7 +1,9 @@
 # Posted GRN cancellation and clear information
-- [ ] Add confirmed cancellation using the configured service-matched SAP action and preserve verification/repost guards.
-- [ ] Clarify check, refresh, recorded outcome, approval status and history with information icons.
-- [ ] Run focused tests and signed-in intercepted desktop/mobile cancellation checks; no live SAP writes.
+- [x] Add confirmed cancellation using the configured service-matched SAP action and preserve verification/repost guards.
+- [x] Clarify check, refresh, recorded outcome, approval status and history with information icons.
+- [x] 116 focused tests passed; signed-in intercepted desktop/mobile checks passed for confirmation/no-write dismissal, reversal readback, rejection, uncertain outcomes, verification failure, permission denial, ambiguous service actions, refresh and reopening without repost. Preview build OK; no runtime errors or live SAP writes.
+- Live SAP cancellation acceptance remains unverified; publish the frontend before using the new action. Refresh information accurately notes that existing eligible automatic posting may resume on refresh.
+- Changed files: GrnCancellationButton, PostedGrnCancelButton, InfoIcon, MessageInfo, ReceiptApprovalPanel, ReceiptPostingPanel, grnCancellation, postedGrnCancellation and its tests, src/lib/AGENTS.md, roadmap.md and the archived approved plan.
 
 # Automatic GRN print form after final approval
 - [x] Reuse verified DMR details and exact submitted values to open the shared print form only after a newly successful automatic GRN post.

@@ -1,0 +1,24 @@
+# Review Node path, permissions and competing services before installation.
+[Unit]
+Description=DMR Quality SAP middleware
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/DMR/Quality/Middleware
+EnvironmentFile=/opt/DMR/Quality/Middleware/.env
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

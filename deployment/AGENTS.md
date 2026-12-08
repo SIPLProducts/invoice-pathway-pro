@@ -1,0 +1,1 @@
+- Keep deployment templates secret-free and reuse existing backend stacks and canonical migrations; why: copying folders must not recreate volumes or omit authorization upgrades.

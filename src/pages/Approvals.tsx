@@ -10,12 +10,16 @@ import { fetchPlants, fetchRoles, type PlantRow, type RoleRow } from '@/lib/rbac
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
 import { RefreshCw } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { useReceiptUpdates } from '@/lib/receiptUpdates';
 export default function Approvals() {
  const {user}=useAuth();
+ const [params,setParams]=useSearchParams();
+ const selectedGate=params.get("gate")?.trim() || null;
  const [rows,setRows]=useState<Approval[]>([]);const [plants,setPlants]=useState<PlantRow[]>([]);const [roles,setRoles]=useState<RoleRow[]>([]);
  const [eligible,setEligible]=useState<Set<string>>(new Set());
- const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [gate,setGate]=useState<string|null>(null);
- const [status,setStatus]=useState('Pending');const [type,setType]=useState('All');const [plant,setPlant]=useState('All');const [scope,setScope]=useState('All');const [search,setSearch]=useState('');
+ const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [gate,setGate]=useState<string|null>(selectedGate);
+ const [status,setStatus]=useState(selectedGate?'All':'Pending');const [type,setType]=useState('All');const [plant,setPlant]=useState('All');const [scope,setScope]=useState('All');const [search,setSearch]=useState(selectedGate??'');
  const load=useCallback(async()=>{setLoading(true);setError('');try{
   const [a,p,r]=await Promise.all([loadApprovals(),fetchPlants(),fetchRoles()]);
   const pairs=[...new Map(a.filter(x=>x.status==='Pending').map(x=>[`${x.plant_id}:${x.role_ids[x.current_level-1]}`,x])).values()];
@@ -23,6 +27,8 @@ export default function Approvals() {
   setRows(a);setPlants(p);setRoles(r);setEligible(new Set(allowed.filter(Boolean)));
  }catch(e){setError((e as {message?:string}).message??'Approvals could not be loaded');}finally{setLoading(false);}},[]);
  useEffect(()=>{void load();},[load]);
+ useReceiptUpdates(()=>void load());
+ useEffect(()=>{ if(selectedGate){setGate(selectedGate);setSearch(selectedGate);setStatus("All");setScope("All");setPlant("All");setType("All");} },[selectedGate]);
  const filtered=rows.filter(x=>(status==='All'||x.status===status)&&(type==='All'||x.receipt_type===type)&&(plant==='All'||x.plant_id===plant)&&x.gate_id.toLowerCase().includes(search.toLowerCase())&&(scope==='All'||(scope==='Mine'?x.submitted_by===user?.id:x.status==='Pending'&&eligible.has(`${x.plant_id}:${x.role_ids[x.current_level-1]}`))));
  return <><PageHeader title="Approvals Inbox" actions={<Button variant="outline" disabled={loading} onClick={()=>void load()}><RefreshCw className="h-4 w-4"/>Refresh</Button>}/>
  <div className="mb-5 flex flex-wrap gap-3"><Input aria-label="Search approval receipts" placeholder="DMR No" value={search} onChange={e=>setSearch(e.target.value)} className="w-48"/>
@@ -31,5 +37,5 @@ export default function Approvals() {
  <Select value={type} onValueChange={setType}><SelectTrigger aria-label="Approval receipt type" className="w-32"><SelectValue/></SelectTrigger><SelectContent>{['All','DMR','DSR','DER'].map(v=><SelectItem key={v} value={v}>{v==='All'?'All types':v}</SelectItem>)}</SelectContent></Select>
  <Select value={plant} onValueChange={setPlant}><SelectTrigger aria-label="Approval plant filter" className="w-48"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="All">All plants</SelectItem>{plants.map(p=><SelectItem key={p.id} value={p.id}>{p.code} — {p.name}</SelectItem>)}</SelectContent></Select></div>
  {loading?<p role="status">Loading approvals…</p>:error?<p role="alert">{error}</p>:!filtered.length?<p className="py-8 text-muted-foreground">No matching approval requests.</p>:<div className="space-y-3">{filtered.map(x=><article key={x.id} className="flex flex-wrap items-center justify-between gap-4 rounded-md border bg-card p-4"><div className="min-w-0"><p className="break-all font-semibold">{x.gate_id} <Badge variant="outline">{x.receipt_type}</Badge> <Badge variant="outline">{x.status}</Badge></p><p className="text-sm text-muted-foreground">{plants.find(p=>p.id===x.plant_id)?.code??'Plant'} · Level {x.current_level}/{x.role_ids.length} · {roles.find(r=>r.id===x.role_ids[x.current_level-1])?.name??'Unavailable role'} · Round {x.round}</p></div><Button variant="outline" onClick={()=>setGate(x.gate_id)}>Review</Button></article>)}</div>}
- {gate&&<ReceiptApprovalPanel gateId={gate} onClose={()=>setGate(null)} onChanged={()=>void load()}/>}</>;
+ {gate&&<ReceiptApprovalPanel gateId={gate} onClose={()=>{setGate(null);setParams(previous=>{const next=new URLSearchParams(previous);next.delete("gate");return next;},{replace:true});}} onChanged={()=>void load()}/>}</>;
 }

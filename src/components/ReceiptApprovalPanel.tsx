@@ -10,6 +10,7 @@ import { approvalAction, approvalControls, type Approval, type ApprovalAction } 
 import type { Tables } from '@/integrations/supabase/types';
 import { toast } from 'sonner';
 import { ReceiptPostingPanel } from './ReceiptPostingPanel';
+import { notifyReceiptUpdate, useReceiptUpdates } from '@/lib/receiptUpdates';
 export function ReceiptApprovalPanel({ gateId, onClose, onChanged }: { gateId: string; onClose: () => void; onChanged?: () => void }) {
  const { user, can } = useAuth();
  const [approval,setApproval] = useState<Approval|null>(null);
@@ -23,6 +24,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged }: { gateId: s
  const [error,setError] = useState('');
  const [busy,setBusy] = useState(false);
  const [version,setVersion] = useState(0);
+ useReceiptUpdates(()=>setVersion(v=>v+1));
  useEffect(() => {
   let cancelled=false;
   setLoading(true);setError('');setAllowed(false);
@@ -51,7 +53,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged }: { gateId: s
  },[gateId,version]);
  async function act(action: ApprovalAction) {
   setBusy(true);
-  try {await approvalAction(gateId,action,plant||undefined,comment,approval??undefined);setComment('');setVersion(v=>v+1);onChanged?.();toast.success(action==='approve'?'Approval recorded':action==='reject'?'Receipt rejected': 'Receipt submitted for approval');}
+  try {await approvalAction(gateId,action,plant||undefined,comment,approval??undefined);setComment('');setVersion(v=>v+1);notifyReceiptUpdate();onChanged?.();toast.success(action==='approve'?'Approval recorded':action==='reject'?'Receipt rejected': 'Receipt submitted for approval');}
   catch(e){toast.error((e as {message?:string}).message??'Action failed');setVersion(v=>v+1);}
   finally{setBusy(false);}
  }
@@ -68,7 +70,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged }: { gateId: s
  </div>
  <h3 className="font-semibold">Decision history</h3>
  {!events.length?<p className="text-sm text-muted-foreground">No decisions recorded.</p>:<ol className="space-y-3">{events.map(e=><li key={e.id} className="border-l-2 border-primary pl-3"><p className="font-medium capitalize">{e.action} · Level {e.level} · Round {e.round}</p><p className="break-all text-xs text-muted-foreground">{new Date(e.created_at).toLocaleString()} · User {e.user_id}</p>{e.comment&&<p className="whitespace-pre-wrap break-words text-sm">{e.comment}</p>}</li>)}</ol>}
- <ReceiptPostingPanel gateId={gateId} approval={approval}/>
  </>}
+ <ReceiptPostingPanel gateId={gateId} approval={approval}/>
  </DialogContent></Dialog>;
 }

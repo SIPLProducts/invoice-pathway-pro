@@ -1,3 +1,4 @@
+import { useReceiptUpdates } from "@/lib/receiptUpdates";
 import { logTag } from "@/lib/sapCallLog";
 import { ensureSapConnectionLoaded, getSapConnection, useSapConnection } from "@/lib/sapConnection";
 import { getSapTargetHeaders } from "@/lib/sapTarget";
@@ -125,6 +126,7 @@ export function useSapProxy<T = Record<string, unknown>>(
   const [tick, setTick] = useState(0);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
+  useReceiptUpdates(refresh);
 
   useEffect(() => {
     if (!proxyConfigured) return;

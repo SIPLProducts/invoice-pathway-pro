@@ -1,3 +1,4 @@
+import { useReceiptUpdates } from "@/lib/receiptUpdates";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSapApis } from "@/lib/sapApisStore";
 import { ensureSapConnectionLoaded, useSapConnection } from "@/lib/sapConnection";
@@ -69,6 +70,7 @@ export function useMaterialDocuments() {
 
   const currentGate = useRef("");
   currentGate.current = gateId;
+  useReceiptUpdates(() => void load(mode, currentGate.current));
   useEffect(() => { void load(mode, currentGate.current); return () => request.current?.abort(); }, [load, mode]);
   const selectMode = (next: MaterialDocumentMode, enteredGate = "") => {
     currentGate.current = next === "specific" ? enteredGate.trim() : "";

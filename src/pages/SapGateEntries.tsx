@@ -2,7 +2,6 @@ import { Button } from "@/components/ui/button";
 import { dmrCreateApi } from "@/lib/dmrHeader";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ReceiptHistoryPanel } from "@/components/ReceiptHistoryPanel";
-import { ReceiptApprovalPanel } from "@/components/ReceiptApprovalPanel";
 import { loadReceiptTypes } from "@/lib/receiptHistory";
 import { receiptEditable, receiptMatches, receiptTypeLabel } from "@/lib/receiptWorklist";
 import { canPrintDmr, postedDmrReceipt, receiptReportMatches, type ReceiptReport } from "@/lib/receiptReports";
@@ -51,7 +50,6 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [history, setHistory] = useState<Record<string,unknown> | null>(null);
-  const [approvalGate, setApprovalGate] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ row: Record<string, unknown> } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [data, setData] = useState<{
@@ -111,7 +109,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
                 mapRow={mapRow}
                 rowFilter={rowFilter}
                 editAllowed={receiptEditable}
-                renderActions={row => <div className="flex flex-wrap gap-2">{!report && getPath(row, rowKey) !== undefined && <Button variant="outline" size="sm" asChild><Link to={`/dmr/${encodeURIComponent(String(getPath(row, rowKey)))}`}>Display</Link></Button>}<Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button>{!report && <Button variant="outline" size="sm" onClick={() => setApprovalGate(String(getPath(row,rowKey) ?? ''))}>Approval</Button>}{canPrintDmr(row) && <Button variant="export" size="sm" onClick={() => setPrintedDmr(postedDmrReceipt(row, String(getPath(row,rowKey) ?? ''), childKey))}>Print DMR</Button>}</div>}
+                renderActions={row => <div className="flex flex-wrap gap-2">{!report && getPath(row, rowKey) !== undefined && <Button variant="outline" size="sm" asChild><Link to={`/dmr/${encodeURIComponent(String(getPath(row, rowKey)))}`}>Display</Link></Button>}<Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button>{!report && <Button variant="outline" size="sm" asChild><Link to={`/approvals?gate=${encodeURIComponent(String(getPath(row,rowKey) ?? ""))}`}>Approve</Link></Button>}{canPrintDmr(row) && <Button variant="export" size="sm" onClick={() => setPrintedDmr(postedDmrReceipt(row, String(getPath(row,rowKey) ?? ''), childKey))}>Print DMR</Button>}</div>}
                 rowClassName={dmrRowStatusClass}
                 renderCell={renderDmrCell}
               />
@@ -226,7 +224,6 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
       {body}
       {printedDmr && <GrnReceiptPreview receipt={printedDmr} kind="DMR" onClose={() => setPrintedDmr(null)} />}
       {history && <ReceiptHistoryPanel gateId={String(getPath(history, rowKey) ?? "")} status={String(getPath(history, "gate_status") ?? "")} onClose={() => setHistory(null)} />}
-      {approvalGate && <ReceiptApprovalPanel gateId={approvalGate} onClose={() => setApprovalGate(null)} />}
     </>
   );
 }

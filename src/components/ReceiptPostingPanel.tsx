@@ -13,7 +13,11 @@ import { receiptDocumentSummary } from '@/lib/receiptWorklist';
 import type { Approval } from '@/lib/receiptApprovals';
 import { toast } from 'sonner';
 import { grnResultDetails, sapResponseDetails } from '@/lib/grnPostResult';
-import { alertError, alertSuccess } from '@/lib/alerts';
+import { approvalGrnApis, approvalGrnBody, needsApprovalGrnPreparation } from '@/lib/approvalGrnPosting';
+import { readSapConfigured } from '@/lib/sapConfiguredRead';
+import { findGrnGate, grnGateReadPath } from '@/lib/grnGateData';
+import { buildSchemaFromApi } from '@/lib/sapApiSchemas';
+import { notifyReceiptUpdate, useReceiptUpdates } from '@/lib/receiptUpdates';
 
 export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; approval: Approval | null }) {
   const { can } = useAuth();
@@ -27,32 +31,74 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
   const [note, setNote] = useState('');
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const attempted = useRef(new Set<string>());
+  const preparation = useRef(new Set<string>());
+  const [loadedGate, setLoadedGate] = useState<string | null>(null);
   const load = useCallback(async () => {
-    try { setJobs(await loadReceiptPostings(gateId)); setError(''); }
+    try { setJobs(await loadReceiptPostings(gateId)); setLoadedGate(gateId); }
     catch (e) { setError((e as { message?: string }).message ?? 'Posting status could not be loaded'); }
   }, [gateId]);
   useEffect(() => { void load(); }, [load, approval?.updated_at]);
+  useReceiptUpdates(() => void load());
+  useEffect(() => {
+    if (busy || !apis.length || loadedGate !== gateId || approval?.gate_id !== gateId || approval.status !== 'Approved') return;
+    const key = `${gateId}:${approval.round}`;
+    if (preparation.current.has(key)) return;
+    preparation.current.add(key);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    async function prepare() {
+      try {
+        if (!approval) return;
+        const cfg = await supabase.from('approval_hierarchies').select('posting_kind,posting_mode').eq('plant_id', approval.plant_id).eq('receipt_type', approval.receipt_type).maybeSingle();
+        if (cfg.error) throw cfg.error;
+        if (!needsApprovalGrnPreparation(approval, cfg.data, jobs)) return;
+        const role = approval.role_ids[approval.role_ids.length - 1];
+        if (!can('grn', 'create')) {
+          if (!role) return;
+          const allowed = await supabase.rpc('approval_actor_allowed', { _plant: approval.plant_id, _role: role });
+          if (allowed.error) throw allowed.error;
+          if (!allowed.data) return;
+        }
+        const { api, reader } = approvalGrnApis(apis);
+        const schema = buildSchemaFromApi(reader);
+        const rows = await readSapConfigured(reader, grnGateReadPath(reader, schema.childKey), controller.signal);
+        if (controller.signal.aborted) return;
+        const dmr = findGrnGate(rows, gateId, reader.rowKey || 'gate_id');
+        if (!dmr) throw new Error('DMR not found in SAP; no posting sent.');
+        const body = approvalGrnBody(api, dmr, schema.childKey);
+        await postingCommand(gateId, 'GRN', 'prepare', { api, body, automatic: true });
+        await load();
+      } catch (e) {
+        setError((e as { message?: string }).message ?? 'Automatic GRN could not be prepared.');
+      } finally { clearTimeout(timeout); }
+    }
+    void prepare();
+    // The per-round attempt is not restarted by rerenders or refresh notifications.
+  }, [approval, apis, busy, can, gateId, jobs, load, loadedGate]);
   const run = useCallback(async (job: Posting, automatic: boolean) => {
+    if (job.gate_id !== gateId) return;
     const api = apis.find(a => a.name === job.api_name && a.endpoint === job.endpoint && a.status === 'Active' && a.method === 'POST');
     if (!api) { setError('Prepared SAP action changed or is inactive; review API Settings.'); return; }
     setConfirmation(null);
+    setError('');
     setBusy(true);
     try {
       const result = await executeSapPosting(api, gateId, job.request_body as Record<string, unknown>, job, automatic);
-      if (!result.ok) await alertError(`${job.kind} posting failed`, sapResponseDetails(result));
+      if (!result.ok) setError(sapResponseDetails(result).map(detail => `${detail.label}: ${detail.value}`).join('\n'));
       else {
         const documents = result.documents ?? [];
         await recordReceiptEvent(gateId, job.kind === 'GRN' ? 'grn_posted' : 'ses_posted', receiptDocumentSummary(documents));
-        await alertSuccess(`${job.kind} posted`, sapResponseDetails(result, grnResultDetails(documents, gateId)));
+        await load();
+        toast.success(`${job.kind} posted`);
       }
       if (result.bookkeepingWarning) toast.warning(result.bookkeepingWarning);
       await load();
-    } finally { setBusy(false); }
+    } catch (e) { setError((e as { message?: string }).message ?? 'SAP posting failed.'); await load(); } finally { setBusy(false); }
   }, [apis, gateId, load]);
   useEffect(() => {
     if (busy) return;
     const job = jobs.find(j => automaticPostingReady(j, approval) && !attempted.current.has(`${j.id}:${j.updated_at}`));
-    if (!job || !approval || !apis.some(a => a.name === job.api_name && a.endpoint === job.endpoint)) return;
+    if (!job || !approval || approval.gate_id !== gateId || !apis.some(a => a.name === job.api_name && a.endpoint === job.endpoint)) return;
     const key = `${job.id}:${job.updated_at}`;
     attempted.current.add(key);
     async function dispatch() {
@@ -71,12 +117,12 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
       await postingCommand(gateId, job.kind as PostingKind, 'reconcile', {
         documents: outcome === 'Posted' ? [{ [job.kind === 'SES' ? 'service_entry_sheet' : 'material_doc']: document.trim() }] : [], note,
       });
-      setReview(null); setDocument(''); setNote(''); await load(); toast.success('SAP verification recorded');
+      setReview(null); setDocument(''); setNote(''); notifyReceiptUpdate(); await load(); toast.success('SAP verification recorded');
     } catch (e) { toast.error((e as { message?: string }).message ?? 'Verification could not be saved'); }
     finally { setBusy(false); }
   }
   return <section className="space-y-3 border-t pt-3"><h3 className="font-semibold">SAP posting</h3>
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {error && <p role="alert" className="whitespace-pre-wrap text-sm text-destructive">{error}</p>}
     {!jobs.length ? <p className="text-sm text-muted-foreground">No prepared posting request.</p> : jobs.map(job => <div key={job.id} className="space-y-2">
       <p className="text-sm font-medium">{job.kind} · {job.mode} · {job.state === 'InFlight' ? 'Sent — awaiting verification' : job.state === 'NeedsPreparation' ? 'Prepare request again' : job.state}</p>
       {job.review_note && <p className="break-words text-sm text-muted-foreground">{job.review_note}</p>}

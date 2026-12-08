@@ -325,3 +325,14 @@
 - [x] Line-count templates decide only which fields are sent and their numbering; posting date, document date, delivery note, receiver, storage locations, unloading points and quantities come from the screen/DMR, and a missing value blocks Check, Prepare and Post instead of sending the sample.
 - [x] Selecting a DMR prefills document date from invoice date only, received by and unloading point from SAP.
 - [x] 418 tests passed; signed-in preview check with simulated SAP sent one request with the screen/DMR values. Live SAP acceptance not verified.
+
+## All DMR approval routing and automatic refresh
+- [x] Route row Approve to the selected receipt in Approvals.
+- [x] Prepare DMR-derived automatic GRN after final configured approval, retaining atomic duplicate protection.
+- [x] Refresh approvals, posting details and relevant SAP screens automatically.
+- [x] Run focused tests and signed-in workflow checks without live SAP writes.
+
+Verification: 453 full-suite tests passed; 55 focused tests passed after adding three refresh tests. Signed-in two-level approval with a final approver lacking manual posting permission generated exactly one intercepted seven-field GRN request and persisted the Mat Doc. Another already-open All DMR tab refreshed automatically; reopen did not repost; desktop/mobile displayed the saved document. Server rejected unauthorized manual preparation, duplicate automatic prepare/claim, and stale approval. Test fixtures removed. No live SAP writes, SAP settings changes, middleware changes, or unrelated security fixes.
+Refresh: local and same-browser-tab notifications are immediate; other signed-in clients detect changed approval/posting records through a shared ten-second visible-page read-only watcher, with focus refresh. Automatic dispatch remains in the approval panel, not an unattended server worker.
+Database: narrowly extended existing automatic prepare authorization to the eligible final approver and kept same-round prepared requests idempotent; all existing tables/policies/contracts retained.
+Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/components/ReceiptApprovalPanel.tsx; src/components/ReceiptPostingPanel.tsx; src/hooks/useSapProxy.ts; src/hooks/useMaterialDocuments.ts; src/lib/sapPostingTransport.ts; src/lib/approvalGrnPosting.ts; src/lib/approvalGrnPosting.test.ts; src/lib/receiptUpdates.ts; src/lib/receiptUpdates.test.ts; src/lib/AGENTS.md; roadmap.md; drizzle/migrations/0011_allow_final_approver_automatic_grn_preparation.sql; drizzle/migrations/0012_preserve_original_posting_claim_branch.sql; generated drizzle/migrations/meta/_journal.json and 0011_snapshot.json/0012_snapshot.json.

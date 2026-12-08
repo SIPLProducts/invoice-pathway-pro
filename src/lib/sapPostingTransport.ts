@@ -8,6 +8,7 @@ import { postingCommand, postingKind, postingReferences, postingPreflight, type 
 import { readSapConfigured } from './sapConfiguredRead';
 import { findGrnGate, grnGateReadPath } from './grnGateData';
 import { grnPostingDateIssue } from './grnRequest';
+import { notifyReceiptUpdate } from './receiptUpdates';
 
 export interface GrnPostResult { ok: boolean; data?: Record<string, unknown>; documents?: Record<string, unknown>[]; error?: string; prepared?: boolean; bookkeepingWarning?: string; httpStatus?: number; responseText?: string }
 const message = (e: unknown) => (e as { message?: string })?.message ?? String(e);
@@ -75,6 +76,7 @@ export async function executeSapPosting(api: SapApi | null | undefined, gateId: 
     } catch {
       result.bookkeepingWarning = 'SAP outcome could not be recorded. Another attempt is blocked; review posting status.';
     }
+    notifyReceiptUpdate();
     if (!result.ok) result.error = `${result.error ?? 'Posting failed'}\nVerify the outcome in SAP before retrying; duplicate protection is active.`;
     return result;
   } catch (e) { return { ok: false, error: message(e) }; }

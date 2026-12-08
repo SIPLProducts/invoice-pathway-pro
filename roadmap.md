@@ -1,3 +1,10 @@
+# Automatic GRN print form after final approval
+- [x] Reuse verified DMR details and exact submitted values to open the shared print form only after a newly successful automatic GRN post.
+- [x] Keep print/history failures separate from SAP success, ignore stale completion, and preserve read-only Print/Close and All DMR reprint.
+- [x] 78 focused tests passed. Signed-in intercepted desktop/mobile checks verified final approval, intermediate-level no-print, actual returned document/year, exact dates/quantities/storage, one Print invocation, Close, status refresh and reopen without repost. SAP rejection and missing document blocked preview; SES did not open a GRN form. Zero runtime errors; preview build OK.
+- No live SAP writes, database changes, or hierarchy changes. Live SAP acceptance remains unverified; publish the frontend before using the updated approval print flow.
+- Changed files: src/components/ReceiptPostingPanel.tsx, src/lib/approvalGrnReceipt.ts, src/lib/approvalGrnReceipt.test.ts, src/lib/sapPostingTransport.ts, src/lib/sapPostingTransport.test.ts, src/lib/AGENTS.md, roadmap.md, and the archived approved plan.
+
 # Automatic posting for all plants and receipt types
 - [x] Generalize automatic preparation to the configured GRN/SES target for DMR, DSR, and DER, old and new.
 - [x] Adopt current automatic settings for safely prepared manual requests; retain final approval, authorization, cancellation and duplicate guards.

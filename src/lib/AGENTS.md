@@ -6,5 +6,6 @@
 
 - Resolve automatic GRN/SES preparation from the approval's current plant/type configuration, independent of receipt age; preserve selected SES PerformanceDate and server-authorized reservations with receipt-change notifications so all receipt types post without invented values or duplicate writes.
 - Reprint GRN through read-only configured SAP document lookup and reference/year-matched successful requests; why: printing must not replay writes or invent document identifiers and quantities.
+- Open approval GRN print previews only from a newly successful automatic dispatch using its verified DMR source, exact request and SAP-returned references; keep print/history failures isolated from posting success so viewing or closing cannot repeat writes.
 - Verify cancelled GRNs through server-fetched configured SAP reversals and a service-only atomic transition; preserve prior requests and require a new approval round for automatic reposting so cancellation cannot silently dispatch a write.
 - Share complete configured DMR plant reads for hierarchy, submission, filter and assignment choices; preserve saved IDs and verify each new approval round's SAP plant through a server-only actor-bound check so UI choices cannot bypass plant routing.

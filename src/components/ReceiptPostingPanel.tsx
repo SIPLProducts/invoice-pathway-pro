@@ -20,6 +20,9 @@ import { buildSchemaFromApi } from '@/lib/sapApiSchemas';
 import { notifyReceiptUpdate, useReceiptUpdates } from '@/lib/receiptUpdates';
 import { GrnCancellationButton } from './GrnCancellationButton';
 import { MessageInfo } from './MessageInfo';
+import { GrnReceiptPreview } from './GrnReceiptPreview';
+import { approvalGrnReceipt } from '@/lib/approvalGrnReceipt';
+import type { GrnReceipt } from '@/lib/grnReceipt';
 
 export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; approval: Approval | null }) {
   const { can } = useAuth();
@@ -27,6 +30,8 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
   const [jobs, setJobs] = useState<Posting[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState<GrnReceipt | null>(null);
+  const [printError, setPrintError] = useState('');
   const [review, setReview] = useState<string | null>(null);
   const [outcome, setOutcome] = useState('Posted');
   const [document, setDocument] = useState('');
@@ -41,7 +46,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
   const [performanceDate, setPerformanceDate] = useState('');
   const [loadedGate, setLoadedGate] = useState<string | null>(null);
   useEffect(() => {
-    setLoadedGate(null); setConfig(null); setPerformanceDate(''); setError('');
+    setLoadedGate(null); setConfig(null); setPerformanceDate(''); setError(''); setReceipt(null); setPrintError(''); setBusy(false);
     return () => { controllers.current.forEach(controller => controller.abort()); controllers.current.clear(); };
   }, [gateId]);
   const load = useCallback(async () => {
@@ -106,18 +111,27 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
     setConfirmation(null);
     setError('');
     setBusy(true);
+    const controller = new AbortController();
+    controllers.current.add(controller);
     try {
       const result = await executeSapPosting(api, gateId, job.request_body as Record<string, unknown>, job, automatic);
+      if (controller.signal.aborted || currentGate.current !== gateId) return;
       if (!result.ok) setError(sapResponseDetails(result).map(detail => `${detail.label}: ${detail.value}`).join('\n'));
       else {
         const documents = result.documents ?? [];
-        await recordReceiptEvent(gateId, job.kind === 'GRN' ? 'grn_posted' : 'ses_posted', receiptDocumentSummary(documents));
+        try {
+          const printed = approvalGrnReceipt(gateId, job.kind, automatic, job.request_body as Record<string, unknown>, result);
+          if (printed) { setPrintError(''); setReceipt(printed); }
+        } catch (e) { setPrintError(e instanceof Error ? e.message : 'The GRN print form could not be prepared.'); }
+        try { await recordReceiptEvent(gateId, job.kind === 'GRN' ? 'grn_posted' : 'ses_posted', receiptDocumentSummary(documents)); }
+        catch { toast.warning('SAP posting succeeded, but its history could not be updated.'); }
         await load();
         toast.success(`${job.kind} posted`);
       }
       if (result.bookkeepingWarning) toast.warning(result.bookkeepingWarning);
       await load();
-    } catch (e) { setError((e as { message?: string }).message ?? 'SAP posting failed.'); await load(); } finally { setBusy(false); }
+    } catch (e) { if (!controller.signal.aborted && currentGate.current === gateId) { setError((e as { message?: string }).message ?? 'SAP posting failed.'); await load(); } }
+    finally { controllers.current.delete(controller); if (!controller.signal.aborted && currentGate.current === gateId) setBusy(false); }
   }, [apis, gateId, load]);
   useEffect(() => {
     if (busy || loadedGate !== gateId || blocked || !target) return;
@@ -147,6 +161,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
   }
   return <section className="space-y-3 border-t pt-3"><h3 className="font-semibold">SAP posting</h3>
     {error && <MessageInfo summary="SAP posting could not proceed."><p className="whitespace-pre-wrap">{error}</p></MessageInfo>}
+    {printError && <MessageInfo summary="GRN print form unavailable."><p>{printError}</p><p>No additional SAP posting will be sent. After confirming the Material Document, open All DMR, find this DMR, and choose Reprint GRN from its three-dot menu.</p></MessageInfo>}
     {blocked && <MessageInfo summary="SAP verification or preparation required."><p>{blocked}</p></MessageInfo>}
     {target === 'SES' && needsApprovalSapPreparation(approval, config, jobs) && <div className="space-y-2">
       {!selectedPerformanceDate && <MessageInfo summary="Performance Date required for SES."><p>Select the shared Performance Date to prepare the approved receipt for automatic SES posting. You can also prepare it before final approval in Service Entry; its saved date will be reused. No SAP request is sent without this date.</p></MessageInfo>}
@@ -171,5 +186,6 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
       </div>}
     </div>)}
     <Button variant="outline" size="sm" disabled={busy} onClick={() => { preparation.current.clear(); setError(''); void load(); }}>Refresh posting status</Button>
+    {receipt && <GrnReceiptPreview receipt={receipt} onClose={() => setReceipt(null)}/>}
   </section>;
 }

@@ -9,8 +9,9 @@ import { readSapConfigured } from './sapConfiguredRead';
 import { findGrnGate, grnGateReadPath } from './grnGateData';
 import { grnPostingDateIssue } from './grnRequest';
 import { notifyReceiptUpdate } from './receiptUpdates';
+import { buildSchemaFromApi } from './sapApiSchemas';
 
-export interface GrnPostResult { ok: boolean; data?: Record<string, unknown>; documents?: Record<string, unknown>[]; error?: string; prepared?: boolean; bookkeepingWarning?: string; httpStatus?: number; responseText?: string }
+export interface GrnPostResult { ok: boolean; data?: Record<string, unknown>; documents?: Record<string, unknown>[]; error?: string; prepared?: boolean; bookkeepingWarning?: string; httpStatus?: number; responseText?: string; receiptSource?: { dmr: Record<string, unknown>; childKey?: string } }
 const message = (e: unknown) => (e as { message?: string })?.message ?? String(e);
 
 /** Existing generic OData transport: unchanged path, headers, body and middleware auth. */
@@ -59,8 +60,9 @@ export async function executeSapPosting(api: SapApi | null | undefined, gateId: 
     if (!reader || !service) return { ok: false, error: 'Configure an active DMR list read on the posting service to verify duplicate status.' };
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 30000);
+    const childKey = reader.childKey || buildSchemaFromApi(reader).childKey;
     let row: Record<string, unknown> | undefined;
-    try { row = findGrnGate(await readSapConfigured(reader, grnGateReadPath(reader, reader.childKey), controller.signal), gateId, reader.rowKey || 'gate_id'); }
+    try { row = findGrnGate(await readSapConfigured(reader, grnGateReadPath(reader, childKey), controller.signal), gateId, reader.rowKey || 'gate_id'); }
     finally { clearTimeout(timer); }
     if (!row) return { ok: false, error: 'Receipt not found in the configured SAP read; no posting sent.' };
     const blocked = postingPreflight(kind, row, body);
@@ -70,6 +72,8 @@ export async function executeSapPosting(api: SapApi | null | undefined, gateId: 
     const claimed = await postingCommand(gateId, kind, 'claim', { api, body, automatic });
     if (!claimed.claim_token) return { ok: false, error: 'No posting reservation returned; no SAP request sent.' };
     const result = await send(api, gateId, body);
+    // Reuse the verified pre-write DMR; this local print source never enters the SAP payload.
+    if (result.ok && kind === 'GRN') result.receiptSource = { dmr: row, childKey };
     const references = result.ok ? postingReferences(result.documents ?? []) : [];
     try {
       await postingCommand(gateId, kind, 'finish', { token: claimed.claim_token, documents: references, note: result.ok ? (references.length ? '' : 'SAP response contained no document reference; verify in SAP.') : 'SAP outcome requires verification; automatic retry blocked.' });

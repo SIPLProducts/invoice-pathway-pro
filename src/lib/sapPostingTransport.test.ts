@@ -5,6 +5,7 @@ vi.mock('@/lib/sapConnection', () => ({ ensureSapConnectionLoaded: vi.fn().mockR
 vi.mock('@/hooks/useSapProxy', () => ({ resolveProxyUrl: () => '/test-proxy', resolveProxySecret: () => '' }));
 vi.mock('@/lib/sapCallLog', () => ({ logTag: () => ({}) }));
 vi.mock('@/lib/sapConfiguredRead', () => ({ readSapConfigured: mocks.read }));
+vi.mock('@/lib/sapApiSchemas', () => ({ buildSchemaFromApi: () => ({ childKey: '_Item' }) }));
 vi.mock('@/lib/sapApisStore', () => ({ getSapApis: () => [{ name: 'Get DMR List', endpoint: '/sap/service/0001/GateHeader', method: 'GET', status: 'Active' }] }));
 import { executeSapPosting, prepareSapPosting } from './sapPostingTransport';
 import type { SapApi } from './sapApisStore';
@@ -21,6 +22,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 describe('M6 existing SAP transport with reservations', () => {
+  it('returns the verified DMR print source with SAP documents without extra reads or writes', async () => {
+    const dmr = { gate_id: 'G1', gate_status: 'OPEN', ReceivedDate: '2026-12-04', _Item: [{ ItemNo: '10', Material: 'M10' }] };
+    mocks.read.mockResolvedValue([dmr]);
+    const result = await executeSapPosting(api, 'G1', body, { ...job, mode: 'Automatic' }, true);
+    expect(result.receiptSource?.dmr).toEqual(dmr);
+    expect(result.documents).toEqual([{ MaterialDoc: '500001', MaterialDocYear: '2026' }]);
+    expect(mocks.read).toHaveBeenCalledTimes(1);
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetch).toHaveBeenCalledWith('/test-proxy/api/odata', expect.objectContaining({ body: JSON.stringify(body) }));
+  });
   it('returns the complete wrapped SAP rejection with its HTTP status and preserves duplicate protection', async () => {
     const response = { error: { message: 'No material document returned', sapBody: { error: { code: 'SABP_BEHV/100', target: '$Parameter/_it', innererror: { timestamp: '20261207080359' } } } } };
     mocks.fetch.mockResolvedValue(new Response(JSON.stringify(response), { status: 400 }));

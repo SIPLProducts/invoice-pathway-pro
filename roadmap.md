@@ -1,3 +1,8 @@
+# Posted GRN cancellation and clear information
+- [ ] Add confirmed cancellation using the configured service-matched SAP action and preserve verification/repost guards.
+- [ ] Clarify check, refresh, recorded outcome, approval status and history with information icons.
+- [ ] Run focused tests and signed-in intercepted desktop/mobile cancellation checks; no live SAP writes.
+
 # Automatic GRN print form after final approval
 - [x] Reuse verified DMR details and exact submitted values to open the shared print form only after a newly successful automatic GRN post.
 - [x] Keep print/history failures separate from SAP success, ignore stale completion, and preserve read-only Print/Close and All DMR reprint.

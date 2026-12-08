@@ -23,6 +23,8 @@ import { MessageInfo } from './MessageInfo';
 import { GrnReceiptPreview } from './GrnReceiptPreview';
 import { approvalGrnReceipt } from '@/lib/approvalGrnReceipt';
 import type { GrnReceipt } from '@/lib/grnReceipt';
+import { InfoIcon } from './InfoIcon';
+import { PostedGrnCancelButton } from './PostedGrnCancelButton';
 
 export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; approval: Approval | null }) {
   const { can } = useAuth();
@@ -173,9 +175,10 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
       {job.review_note && <p className="break-words text-sm text-muted-foreground">{job.review_note}</p>}
       {Array.isArray(job.documents) && job.documents.length > 0 && <dl className="space-y-1 text-sm">{grnResultDetails(job.documents.filter((row): row is Record<string, string> => !!row && typeof row === 'object' && !Array.isArray(row)) as Record<string, unknown>[], gateId).map((detail, i) => <div key={i} className="flex flex-wrap gap-x-2"><dt className="text-muted-foreground">{detail.label}</dt><dd className="break-all">{detail.value}</dd></div>)}</dl>}
       <div className="flex flex-wrap gap-2">
+        {job.kind === 'GRN' && <PostedGrnCancelButton job={job} disabled={busy} onBusyChange={setBusy} onChanged={()=>void load()}/>}
         {job.kind === 'GRN' && job.state === 'Posted' && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={()=>void load()}/>}
         {job.state === 'Prepared' && (!approval || approval.status === 'Approved') && can('grn', 'create') && <Button variant="success" disabled={busy} onClick={() => setConfirmation(job.id)}>Post prepared {job.kind}</Button>}
-        {['InFlight', 'Uncertain', 'Posted'].includes(job.state) && can('role_management', 'edit') && <Button variant="outline" disabled={busy} onClick={() => setReview(job.id)}>Record SAP verification</Button>}
+        {['InFlight', 'Uncertain', 'Posted'].includes(job.state) && can('role_management', 'edit') && <div className="flex items-center gap-1"><Button variant="outline" disabled={busy} onClick={() => setReview(job.id)}>Record checked SAP outcome</Button><InfoIcon label="Record checked SAP outcome"><p>An authorized administrator records an outcome they have already checked in SAP.</p><p>This button does not check SAP automatically, cancel a GRN or send a posting request.</p></InfoIcon></div>}
       </div>
       {confirmation === job.id && <div role="group" aria-label="Confirm SAP posting" className="space-y-2"><p className="text-sm">Post {job.kind} for DMR {gateId}?</p><div className="flex gap-2"><Button variant="success" disabled={busy} onClick={() => void run(job, false)}>Yes, post</Button><Button variant="outline" disabled={busy} onClick={() => setConfirmation(null)}>No</Button></div></div>}
       {review === job.id && <div className="space-y-2">
@@ -185,7 +188,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
         <Button variant="warning" disabled={busy || note.trim().length < 5 || (outcome === 'Posted' && !document.trim())} onClick={() => void reconcile(job)}>Confirm verified outcome</Button>
       </div>}
     </div>)}
-    <Button variant="outline" size="sm" disabled={busy} onClick={() => { preparation.current.clear(); setError(''); void load(); }}>Refresh posting status</Button>
+    <div className="flex items-center gap-1"><Button variant="outline" size="sm" disabled={busy} onClick={() => { preparation.current.clear(); setError(''); void load(); }}>Refresh SAP posting status</Button><InfoIcon label="Refresh SAP posting status"><p>Reloads the portal’s saved SAP posting status. It does not check SAP cancellation evidence or cancel a GRN.</p><p>For a finally approved receipt configured for automatic posting, refreshing can resume eligible preparation or posting through the existing guarded automatic workflow.</p></InfoIcon></div>
     {receipt && <GrnReceiptPreview receipt={receipt} onClose={() => setReceipt(null)}/>}
   </section>;
 }

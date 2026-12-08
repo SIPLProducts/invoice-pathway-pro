@@ -9,3 +9,4 @@
 - Open approval GRN print previews only from a newly successful automatic dispatch using its verified DMR source, exact request and SAP-returned references; keep print/history failures isolated from posting success so viewing or closing cannot repeat writes.
 - Verify cancelled GRNs through server-fetched configured SAP reversals and a service-only atomic transition; preserve prior requests and require a new approval round for automatic reposting so cancellation cannot silently dispatch a write.
 - Share complete configured DMR plant reads for hierarchy, submission, filter and assignment choices; preserve saved IDs and verify each new approval round's SAP plant through a server-only actor-bound check so UI choices cannot bypass plant routing.
+- Keep approval-window cancellation on the existing service-matched transport with confirmation and verification before reposting; why: cancellation and evidence checks must never silently retry SAP writes.

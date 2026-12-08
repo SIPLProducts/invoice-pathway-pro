@@ -1,13 +1,19 @@
 # Cancel posted GRNs and clarify verification
 
 ## Requested change
-Keep **Verify cancellation for reposting** and add a clickable information icon beside it wherever the shared button appears.
+Rename **Verify cancellation for reposting** to **Check SAP cancellation** and add a clickable information icon beside it wherever the shared button appears.
 
-Add **Cancel GRN** beside it in the posted approval window shown in the screenshot, using the existing **Cancel Mat Doc Against DMR** API.
+Add **Cancel GRN in SAP** beside it in the posted approval window shown in the screenshot, using the existing **Cancel Mat Doc Against DMR** API. Its adjacent information icon explains that confirmation sends a real cancellation request to SAP, unlike the check button.
+
+## Approval labels above SAP posting
+- Add a clickable information icon beside the approval status, including **Approved**, explaining its actual state. **Approved** means all configured approval levels are complete; SAP posting success is shown separately below and is not implied by approval alone.
+- Add concise information for the approval levels and decision history: Level is the configured approval step; Round is the submission/resubmission cycle; Submit/Resubmit sends a request to approvers, while Approve records a level decision.
+- Rename **Refresh posting status** to **Refresh SAP posting status**, with an adjacent information icon explaining that it reloads the portal's saved SAP posting status and does not post, cancel, or independently query SAP for reversal evidence.
+- Keep explanations behind icons and retain short visible status labels. Do not change approval decisions, historical entries or permissions.
 
 ## Cancel GRN flow
 - Show the cancellation action only for a posted GRN and users with the existing GRN write permission; approval permission alone must not grant cancellation access.
-- Clicking **Cancel GRN** opens confirmation showing the DMR number and SAP-returned Material Document/year. No SAP write happens before confirmation.
+- Clicking **Cancel GRN in SAP** opens confirmation showing the DMR number and SAP-returned Material Document/year. No SAP write happens before confirmation.
 - On confirmation, call the saved, active cancellation API through the existing middleware transport, preserving its current request contract and authentication. Disable repeat clicks while working.
 - Display the actual reversal document returned by SAP, record cancellation history through the existing helper, and run the existing cancellation verification before allowing reposting.
 - Refresh the approval window and relevant receipt screens through the existing update notifications; keep the window open so the result is visible.
@@ -30,6 +36,7 @@ Keep the visible result short and put the full explanation behind an information
 
 ## Technical scope
 - Reuse the existing MessageInfo popover pattern in `src/components/GrnCancellationButton.tsx` for accessible click, keyboard and touch details.
+- Update approval-status and history explanations in `ReceiptApprovalPanel.tsx` without changing approval logic or data.
 - If needed, add a small presentation-only error classifier in `src/lib/grnCancellation.ts`; retain the original verification reason for details.
 - The shared button is used in Create GRN, approval submission and the approval posting panel, so the explanation will be consistent across these locations.
 - Add a focused cancellation control to `ReceiptPostingPanel.tsx`, reusing `useSapGrnPost`, confirmation alerts, cancellation history, `verifyGrnCancellation` and receipt-update notifications already used by Create GRN.

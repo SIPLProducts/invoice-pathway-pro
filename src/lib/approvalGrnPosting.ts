@@ -8,8 +8,9 @@ import { parseEndpoint } from './sapTarget';
 export function needsApprovalGrnPreparation(approval: Approval | null, config: { posting_kind: string; posting_mode: string } | null, jobs: Posting[]) {
   if (approval?.status !== 'Approved' || config?.posting_kind !== 'GRN' || config.posting_mode !== 'Automatic') return false;
   const job = jobs.find(row => row.kind === 'GRN');
+  if (job?.verified_cancellation && (job.cancelled_approval_round == null || approval.round <= job.cancelled_approval_round)) return false;
   // Never recycle an uncertain/in-flight/successful request, even in a new round.
-  return !job || (job.state === 'NeedsPreparation') || (job.state === 'Prepared' && job.approval_round !== approval.round);
+  return !job || (job.state === 'Cancelled' && !!job.verified_cancellation) || (job.state === 'NeedsPreparation') || (job.state === 'Prepared' && job.approval_round !== approval.round);
 }
 export function approvalGrnBody(api: SapApi, dmr: Record<string, unknown>, childKey?: string) {
   const mapped = grnDataFromGate(dmr, childKey, () => ({}));

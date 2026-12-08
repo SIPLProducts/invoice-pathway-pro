@@ -350,6 +350,7 @@ export type Database = {
         Row: {
           api_name: string
           approval_round: number | null
+          cancelled_approval_round: number | null
           claim_token: string | null
           claimed_by: string | null
           created_at: string
@@ -364,11 +365,13 @@ export type Database = {
           review_note: string
           state: string
           updated_at: string
+          verified_cancellation: Json | null
         }
         ComputedFields: never
         Insert: {
           api_name: string
           approval_round?: number | null
+          cancelled_approval_round?: number | null
           claim_token?: string | null
           claimed_by?: string | null
           created_at?: string
@@ -383,10 +386,12 @@ export type Database = {
           review_note?: string
           state?: string
           updated_at?: string
+          verified_cancellation?: Json | null
         }
         Update: {
           api_name?: string
           approval_round?: number | null
+          cancelled_approval_round?: number | null
           claim_token?: string | null
           claimed_by?: string | null
           created_at?: string
@@ -401,6 +406,7 @@ export type Database = {
           review_note?: string
           state?: string
           updated_at?: string
+          verified_cancellation?: Json | null
         }
         Relationships: []
       }
@@ -743,6 +749,40 @@ export type Database = {
         Args: { _plant: string; _role: string }
         Returns: boolean
       }
+      confirm_grn_cancellation: {
+        Args: {
+          _actor: string
+          _expected_updated: string
+          _gate: string
+          _reversals: Json
+        }
+        Returns: {
+          api_name: string
+          approval_round: number | null
+          cancelled_approval_round: number | null
+          claim_token: string | null
+          claimed_by: string | null
+          created_at: string
+          created_by: string
+          documents: NonNullable<Json>
+          endpoint: string
+          gate_id: string
+          id: string
+          kind: string
+          mode: string
+          request_body: NonNullable<Json>
+          review_note: string
+          state: string
+          updated_at: string
+          verified_cancellation: Json | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "receipt_postings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       has_permission: {
         Args: { _action: string; _screen_key: string; _user_id: string }
         Returns: boolean
@@ -775,6 +815,7 @@ export type Database = {
         Returns: {
           api_name: string
           approval_round: number | null
+          cancelled_approval_round: number | null
           claim_token: string | null
           claimed_by: string | null
           created_at: string
@@ -789,6 +830,7 @@ export type Database = {
           review_note: string
           state: string
           updated_at: string
+          verified_cancellation: Json | null
         }
         SetofOptions: {
           from: "*"

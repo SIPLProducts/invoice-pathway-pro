@@ -24,6 +24,7 @@ export function postingPreflight(kind: PostingKind, row: Record<string, unknown>
   return null;
 }
 export function automaticPostingReady(job: Posting, approval: { status: string; round: number } | null): boolean {
+  if (job.verified_cancellation && (job.cancelled_approval_round == null || !approval || approval.round <= job.cancelled_approval_round)) return false;
   return job.mode === 'Automatic' && job.state === 'Prepared' && approval?.status === 'Approved' && approval.round === job.approval_round;
 }
 export async function postingCommand(gate: string, kind: PostingKind, action: 'prepare' | 'claim' | 'finish' | 'reconcile', args: {

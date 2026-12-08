@@ -18,6 +18,7 @@ import { readSapConfigured } from '@/lib/sapConfiguredRead';
 import { findGrnGate, grnGateReadPath } from '@/lib/grnGateData';
 import { buildSchemaFromApi } from '@/lib/sapApiSchemas';
 import { notifyReceiptUpdate, useReceiptUpdates } from '@/lib/receiptUpdates';
+import { GrnCancellationButton } from './GrnCancellationButton';
 
 export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; approval: Approval | null }) {
   const { can } = useAuth();
@@ -128,6 +129,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
       {job.review_note && <p className="break-words text-sm text-muted-foreground">{job.review_note}</p>}
       {Array.isArray(job.documents) && job.documents.length > 0 && <dl className="space-y-1 text-sm">{grnResultDetails(job.documents.filter((row): row is Record<string, string> => !!row && typeof row === 'object' && !Array.isArray(row)) as Record<string, unknown>[], gateId).map((detail, i) => <div key={i} className="flex flex-wrap gap-x-2"><dt className="text-muted-foreground">{detail.label}</dt><dd className="break-all">{detail.value}</dd></div>)}</dl>}
       <div className="flex flex-wrap gap-2">
+        {job.kind === 'GRN' && job.state === 'Posted' && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={()=>void load()}/>}
         {job.state === 'Prepared' && (!approval || approval.status === 'Approved') && can('grn', 'create') && <Button variant="success" disabled={busy} onClick={() => setConfirmation(job.id)}>Post prepared {job.kind}</Button>}
         {['InFlight', 'Uncertain', 'Posted'].includes(job.state) && can('role_management', 'edit') && <Button variant="outline" disabled={busy} onClick={() => setReview(job.id)}>Record SAP verification</Button>}
       </div>

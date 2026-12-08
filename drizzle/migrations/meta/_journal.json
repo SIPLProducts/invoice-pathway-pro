@@ -92,6 +92,27 @@
       "when": 1796693632404,
       "tag": "0012_preserve_original_posting_claim_branch",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796698441973,
+      "tag": "0013_verified_grn_cancellation_reposting",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796698838691,
+      "tag": "0014_guard_cancelled_grn_automatic_claim",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796698920202,
+      "tag": "0015_require_new_round_before_automatic_repreparation",
+      "breakpoints": true
     }
   ]
 }

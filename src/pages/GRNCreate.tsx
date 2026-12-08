@@ -27,6 +27,9 @@ import { dmrRowStatusTone } from "@/lib/dmrRowStatus";
 import { buildGrnReceipt, canPreviewGrnReceipt, type GrnReceipt } from "@/lib/grnReceipt";
 import { GrnReceiptPreview } from "@/components/GrnReceiptPreview";
 import { findGrnGate, grnDataFromGate, grnGateReadPath } from "@/lib/grnGateData";
+import { GrnCancellationButton } from "@/components/GrnCancellationButton";
+import { verifyGrnCancellation } from "@/lib/grnCancellation";
+import { notifyReceiptUpdate } from "@/lib/receiptUpdates";
 
 type Row = Record<string, string | boolean>;
 
@@ -208,8 +211,12 @@ export default function GRNCreate() {
       const r = await grnCancel.post(id, {});
       if (!r.ok) { await alertError("Cancel failed", sapResponseDetails(r)); return; }
       await recordReceiptEvent(id, "grn_cancelled", receiptDocumentSummary(r.documents ?? (r.data ? [r.data] : [])));
+      let verificationWarning = '';
+      try { await verifyGrnCancellation(id); }
+      catch (error) { verificationWarning = error instanceof Error ? error.message : 'Cancellation recovery could not be verified.'; }
+      notifyReceiptUpdate();
       resetAfterSuccess();
-      await alertSuccess("GRN cancelled", sapResponseDetails(r, grnResultDetails(r.documents ?? (r.data ? [r.data] : []), id, true)));
+      await alertSuccess("GRN cancelled", [...sapResponseDetails(r, grnResultDetails(r.documents ?? (r.data ? [r.data] : []), id, true)), ...(verificationWarning ? [{ label: 'Reposting remains blocked until verification', value: verificationWarning }] : [])]);
       return;
     }
     const itemCount = countGrnItemLines(rows);
@@ -268,6 +275,7 @@ export default function GRNCreate() {
           <>
             <Button variant="info" size="sm" disabled={busy || poLookup.loading} onClick={onCheck}>Check</Button>
             <Button variant="warning" size="sm" disabled={busy} onClick={async () => { if (await confirmAction("Reset the screen?", "All entered data will be cleared.", "Yes, reset", "warning")) resetScreen(); }}><RotateCcw className="h-4 w-4" />Reset</Button>
+            {gateId && !isCancel && !isDisplay && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={()=>proxy.refresh()}/>}
             {!isCancel && <Button variant="outline" size="sm" disabled={!gateId || !canWriteGrn(h.action) || busy} onClick={() => void onPost(true)}>Prepare posting</Button>}
             <Button variant={isCancel ? "destructive" : "success"} size="sm" disabled={!gateId || !canWriteGrn(h.action) || busy} onClick={() => void onPost()}><Save className="h-4 w-4" />{busy ? "Working…" : isCancel ? "Cancel GRN" : "Post"}</Button>
           </>

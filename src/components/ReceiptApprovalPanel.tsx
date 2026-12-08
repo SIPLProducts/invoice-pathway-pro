@@ -11,6 +11,7 @@ import type { Tables } from '@/integrations/supabase/types';
 import { toast } from 'sonner';
 import { ReceiptPostingPanel } from './ReceiptPostingPanel';
 import { notifyReceiptUpdate, useReceiptUpdates } from '@/lib/receiptUpdates';
+import { GrnCancellationButton } from './GrnCancellationButton';
 export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full' }: { gateId: string; onClose: () => void; onChanged?: () => void; mode?: ApprovalPanelMode }) {
  const { user, can } = useAuth();
  const [approval,setApproval] = useState<Approval|null>(null);
@@ -24,13 +25,14 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  const [error,setError] = useState('');
  const [busy,setBusy] = useState(false);
  const [version,setVersion] = useState(0);
+ const [grnState,setGrnState] = useState('');
  useReceiptUpdates(()=>setVersion(v=>v+1));
  useEffect(() => {
   let cancelled=false;
   setLoading(true);setError('');setAllowed(false);
   async function load() {
    try {
-    const [result,p,r] = await Promise.all([supabase.from('receipt_approvals').select('*').eq('gate_id',gateId).maybeSingle(),fetchPlants(),fetchRoles()]);
+    const [result,p,r,posting] = await Promise.all([supabase.from('receipt_approvals').select('*').eq('gate_id',gateId).maybeSingle(),fetchPlants(),fetchRoles(),supabase.from('receipt_postings').select('state,verified_cancellation').eq('gate_id',gateId).eq('kind','GRN').maybeSingle()]);
     if(result.error) throw result.error;
     const a=result.data;
     const history: Tables<'approval_decisions'>[]=[];
@@ -45,7 +47,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
      const role=a.role_ids[a.current_level-1];
      if(role){const res=await supabase.rpc('approval_actor_allowed',{_plant:a.plant_id,_role:role});if(res.error) throw res.error;eligible=res.data;}
     }
-    if(!cancelled){setApproval(a);setPlants(p.filter(x=>x.status==='active'));setRoles(r);setEvents(history);setAllowed(eligible);}
+    if(!cancelled){setApproval(a);setPlants(p.filter(x=>x.status==='active'));setRoles(r);setEvents(history);setAllowed(eligible);setGrnState(posting.error ? '' : posting.data?.state === 'Cancelled' && posting.data.verified_cancellation ? 'Cancelled' : posting.data?.state ?? '');}
    } catch(e){if(!cancelled)setError(e instanceof Error ? e.message : String((e as {message?:string}).message??'Approval could not be loaded'));}
    finally{if(!cancelled)setLoading(false);}
   }
@@ -60,7 +62,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
   finally{setBusy(false);}
  }
  const roleName=(id:string)=>roles.find(r=>r.id===id)?.name??'Unavailable role';
- const controls=approvalControls(approval,user?.id,can('dmr'),can('approvals'),allowed,mode);
+ const controls=approvalControls(approval,user?.id,can('dmr'),can('approvals'),allowed,mode,grnState==='Cancelled');
  return <Dialog open onOpenChange={open=>!open&&!busy&&onClose()}><DialogContent className="max-h-[85dvh] max-w-2xl overflow-auto"><DialogHeader><DialogTitle className="break-words pr-6">{mode === 'submission' ? 'Submit for approval' : 'Receipt approval'} — {gateId}</DialogTitle><DialogDescription>{approval ? `${approval.receipt_type} · ${plants.find(p=>p.id===approval.plant_id)?.code??'Plant'} · ${approval.status} · Round ${approval.round}` : 'Not submitted'}</DialogDescription></DialogHeader>
  {loading?<p role="status">Loading approval…</p>:error?<div role="alert">{error}<Button variant="outline" onClick={()=>setVersion(v=>v+1)}>Retry</Button></div>:<>
  {approval ? <ol className="space-y-2">{approval.role_ids.map((id,i)=><li key={id} className="text-sm">{i+1}. {roleName(id)} {approval.status==='Pending'&&i+1===approval.current_level?'— Awaiting decision':''}</li>)}</ol>:can('dmr')&&<Select value={plant} onValueChange={setPlant}><SelectTrigger aria-label="Approval plant"><SelectValue placeholder="Select plant"/></SelectTrigger><SelectContent>{plants.map(p=><SelectItem key={p.id} value={p.id}>{p.code} — {p.name}</SelectItem>)}</SelectContent></Select>}
@@ -68,7 +70,8 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  <div className="flex flex-wrap gap-2">
  {controls.submit&&<Button variant="success" disabled={busy||!plant} onClick={()=>void act('submit')}>Submit for approval</Button>}
  {controls.decide&&<><Button variant="success" disabled={busy} onClick={()=>void act('approve')}>Approve</Button><Button variant="destructiveOutline" disabled={busy||!comment.trim()} onClick={()=>void act('reject')}>Reject</Button></>}
- {controls.resubmit&&<Button variant="success" disabled={busy} onClick={()=>void act('resubmit')}>Resubmit</Button>}
+ {controls.resubmit&&<Button variant="success" disabled={busy} onClick={()=>void act('resubmit')}>{grnState==='Cancelled' ? 'Submit again for approval' : 'Resubmit'}</Button>}
+ {mode === 'submission' && grnState === 'Posted' && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={()=>setVersion(v=>v+1)}/>}
  </div>
  <h3 className="font-semibold">Decision history</h3>
  {!events.length?<p className="text-sm text-muted-foreground">No decisions recorded.</p>:<ol className="space-y-3">{events.map(e=><li key={e.id} className="border-l-2 border-primary pl-3"><p className="font-medium capitalize">{e.action} · Level {e.level} · Round {e.round}</p><p className="break-all text-xs text-muted-foreground">{new Date(e.created_at).toLocaleString()} · User {e.user_id}</p>{e.comment&&<p className="whitespace-pre-wrap break-words text-sm">{e.comment}</p>}</li>)}</ol>}

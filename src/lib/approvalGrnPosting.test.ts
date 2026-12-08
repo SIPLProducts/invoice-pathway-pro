@@ -23,6 +23,15 @@ describe('Row approval automatic GRN', () => {
     expect(needsApprovalGrnPreparation(approved, config, [job])).toBe(false);
     expect(needsApprovalGrnPreparation({ ...approved, round: 3 }, config, [job])).toBe(true);
   });
+  it('never auto-reposts a cancelled GRN in its old approved round', () => {
+    const job = { kind: 'GRN', state: 'Cancelled', verified_cancellation: [{}], cancelled_approval_round: 2 } as Posting;
+    expect(needsApprovalGrnPreparation(approved, config, [job])).toBe(false);
+    expect(needsApprovalGrnPreparation({ ...approved, round: 3 }, config, [job])).toBe(true);
+    expect(needsApprovalGrnPreparation({ ...approved, round: 3, status: 'Pending' }, config, [job])).toBe(false);
+  });
+  it('never uses unverified cancellation as permission to auto-post', () => {
+    expect(needsApprovalGrnPreparation(approved, config, [{ kind: 'GRN', state: 'Cancelled', verified_cancellation: null } as Posting])).toBe(false);
+  });
   it('sends the exact seven DMR-derived fields, received date and original item order', () => {
     expect(approvalGrnBody(action, dmr, 'Items')).toEqual({ PostingDate: '2026-12-06', DocumentDate: '2026-12-05', DeliveryNote: 'REAL-89', ReceivedBy: 'ACTUAL USER', StorageLocations: '20:S002,10:S001', UnloadingPoints: '20:G2,10:G1', Quantities: '20:12.5,10:400' });
   });

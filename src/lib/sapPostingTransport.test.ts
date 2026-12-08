@@ -11,7 +11,7 @@ import type { SapApi } from './sapApisStore';
 import type { Posting } from './receiptPosting';
 const api = { name: 'Post GRN', endpoint: "/sap/service/0001/GateHeader('{gate_id}')/postGoodsReceipt", method: 'POST', status: 'Active' } as SapApi;
 const body = { PostingDate: '2026-12-04', StorageLocations: '10:ST00' };
-const job: Posting = { id: 'J1', gate_id: 'G1', mode: 'Manual', kind: 'GRN', request_body: body, state: 'Prepared', claim_token: 'token', api_name: api.name, endpoint: api.endpoint, approval_round: 1, claimed_by: 'U1', created_by: 'U1', created_at: '2026-12-04', updated_at: '2026-12-04', documents: [], review_note: '' };
+const job: Posting = { id: 'J1', gate_id: 'G1', mode: 'Manual', kind: 'GRN', request_body: body, state: 'Prepared', claim_token: 'token', api_name: api.name, endpoint: api.endpoint, approval_round: 1, claimed_by: 'U1', created_by: 'U1', created_at: '2026-12-04', updated_at: '2026-12-04', documents: [], review_note: '', verified_cancellation: null, cancelled_approval_round: null };
 beforeEach(() => {
   vi.clearAllMocks(); vi.stubGlobal('fetch', mocks.fetch);
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 4, 12));

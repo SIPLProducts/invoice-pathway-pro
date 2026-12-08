@@ -15,10 +15,15 @@ describe('M6 posting rules', () => {
     expect(automaticPostingReady(job, { status: 'Rejected', round: 2 })).toBe(false);
     expect(automaticPostingReady(job, { status: 'Approved', round: 3 })).toBe(false);
   });
-  it.each(['InFlight', 'Uncertain', 'Posted', 'NeedsPreparation'])('never automatically retries %s', state => {
+  it.each(['InFlight', 'Uncertain', 'Posted', 'NeedsPreparation', 'Cancelled'])('never automatically retries %s', state => {
     expect(automaticPostingReady({ ...job, state }, { status: 'Approved', round: 2 })).toBe(false);
   });
   it('manual mode never auto-posts', () => expect(automaticPostingReady({ ...job, mode: 'Manual' }, { status: 'Approved', round: 2 })).toBe(false));
+  it('blocks automatic dispatch of a manually prepared cancelled GRN in the old approval round', () => {
+    const cancelled = { ...job, verified_cancellation: [{}], cancelled_approval_round: 2 } as Posting;
+    expect(automaticPostingReady(cancelled, { status: 'Approved', round: 2 })).toBe(false);
+    expect(automaticPostingReady({ ...cancelled, approval_round: 3 }, { status: 'Approved', round: 3 })).toBe(true);
+  });
   it('blocks GRN duplicates already posted before the app ledger existed', () => {
     expect(postingPreflight('GRN', { GateStatus: 'GR POSTED' }, {})).toContain('already posted');
     expect(postingPreflight('GRN', { MaterialDoc: '500001' }, {})).toContain('already posted');

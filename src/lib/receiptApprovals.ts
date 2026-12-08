@@ -4,11 +4,11 @@ export type Approval = Tables<'receipt_approvals'>;
 export type ApprovalAction = 'submit' | 'approve' | 'reject' | 'resubmit';
 export type ApprovalPanelMode = 'full' | 'submission';
 /** Presentation only; every action is independently authorized by the server. */
-export function approvalControls(approval: Approval | null, userId: string | undefined, dmrView: boolean, approvalsView: boolean, currentActor: boolean, mode: ApprovalPanelMode = 'full') {
+export function approvalControls(approval: Approval | null, userId: string | undefined, dmrView: boolean, approvalsView: boolean, currentActor: boolean, mode: ApprovalPanelMode = 'full', cancelledGrn = false) {
   return {
     submit: !approval && dmrView,
     decide: mode === 'full' && approval?.status === 'Pending' && approvalsView && currentActor,
-    resubmit: approval?.status === 'Rejected' && approval.submitted_by === userId && dmrView,
+    resubmit: (approval?.status === 'Rejected' || (approval?.status === 'Approved' && cancelledGrn)) && approval?.submitted_by === userId && dmrView,
   };
 }
 export async function approvalAction(gate: string, action: ApprovalAction, plant?: string, comment = '', approval?: Approval) {

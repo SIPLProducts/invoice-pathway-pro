@@ -12,3 +12,4 @@
 - Keep approval-window cancellation on the existing service-matched transport with confirmation and verification before reposting; why: cancellation and evidence checks must never silently retry SAP writes.
 
 - Group user plant-role assignments as arrays in userPlantRoles and serialize unique selected pairs through the existing admin contract; why: preserve multiple roles per plant on edit without changing authorization storage.
+- Store approval posting modes in per-hierarchy target rows and authorize each requested target server-side; coordinate automatic targets sequentially with independent reservations and results so one operation cannot overwrite or replay another.

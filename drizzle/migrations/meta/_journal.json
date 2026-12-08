@@ -127,6 +127,20 @@
       "when": 1796705145820,
       "tag": "0017_verified_existing_dmr_registration",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796721203189,
+      "tag": "0018_independent_approval_posting_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796721860179,
+      "tag": "0019_serialize_legacy_posting_settings",
+      "breakpoints": true
     }
   ]
 }

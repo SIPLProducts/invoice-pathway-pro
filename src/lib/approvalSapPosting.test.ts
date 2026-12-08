@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { automaticApprovalTarget, needsApprovalSapPreparation, approvalSapApis, approvalSapBody, savedSesPerformanceDate } from './approvalSapPosting';
+import { automaticApprovalTarget, automaticApprovalTargets, needsApprovalSapPreparation, approvalSapApis, approvalSapBody, savedSesPerformanceDate } from './approvalSapPosting';
 import type { Approval } from './receiptApprovals';
 import type { Posting } from './receiptPosting';
 import type { SapApi } from './sapApisStore';
@@ -10,6 +10,15 @@ const action = { name: 'Post Service Entry Sheet Against DMR', method: 'POST', s
 const reader = { name: 'Get DMR List', method: 'GET', status: 'Active', endpoint: '/sap/service/0001/GateHeader' } as SapApi;
 
 describe('Configured automatic SAP posting', () => {
+  it('supports independent GRN and SES automatic rows on the same DMR', () => {
+    expect(automaticApprovalTargets(approved, [config, { posting_kind: 'SES', posting_mode: 'Automatic' }])).toEqual(['GRN', 'SES']);
+  });
+  it('does not automatically run a manual SES row beside automatic GRN', () => {
+    expect(automaticApprovalTargets(approved, [config, { posting_kind: 'SES', posting_mode: 'Manual' }])).toEqual(['GRN']);
+  });
+  it('waits for final approval for both targets', () => {
+    expect(automaticApprovalTargets({ ...approved, status: 'Pending' }, [config, { posting_kind: 'SES', posting_mode: 'Automatic' }])).toEqual([]);
+  });
   it.each(['1000', '2007', '3000'].flatMap(plant => ['DMR', 'DSR', 'DER'].flatMap(type => ['2020-01-01', '2026-12-08'].map(date => [plant, type, date]))))('plant %s type %s created %s uses its current configuration', (plant, type, date) => {
     const approval = { ...approved, plant_id: plant, receipt_type: type, created_at: date };
     expect(automaticApprovalTarget(approval, config)).toBe('GRN');

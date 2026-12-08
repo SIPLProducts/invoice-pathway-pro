@@ -98,6 +98,33 @@ export type Database = {
           },
         ]
       }
+      approval_posting_configs: {
+        Row: {
+          hierarchy_id: string
+          kind: string
+          mode: string
+        }
+        ComputedFields: never
+        Insert: {
+          hierarchy_id: string
+          kind: string
+          mode: string
+        }
+        Update: {
+          hierarchy_id?: string
+          kind?: string
+          mode?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_posting_configs_hierarchy_id_fkey"
+            columns: ["hierarchy_id"]
+            isOneToOne: false
+            referencedRelation: "approval_hierarchies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dmr_approval_plant_checks: {
         Row: {
           actor_id: string
@@ -852,6 +879,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      get_approval_posting_configs: {
+        Args: { _plant: string; _type: string }
+        Returns: Json
+      }
       has_permission: {
         Args: { _action: string; _screen_key: string; _user_id: string }
         Returns: boolean
@@ -919,6 +950,10 @@ export type Database = {
       resolve_login_email: { Args: { _login: string }; Returns: string }
       save_approval_hierarchy: {
         Args: { _plant: string; _roles: string[]; _type: string }
+        Returns: undefined
+      }
+      save_approval_posting_configs: {
+        Args: { _plant: string; _rows: Json; _type: string }
         Returns: undefined
       }
       save_posting_config: {

@@ -2,13 +2,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ReceiptPostingPanel } from '@/components/ReceiptPostingPanel';
 import type { Approval } from '@/lib/receiptApprovals';
+import { localSapDate } from '@/lib/sesPostRequest';
 
-const mocks = vi.hoisted(() => ({ load: vi.fn(), command: vi.fn(), execute: vi.fn(), read: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), can: vi.fn(() => true),
+const mocks = vi.hoisted(() => ({ configs: [{ posting_kind: 'GRN', posting_mode: 'Automatic' }], load: vi.fn(), command: vi.fn(), execute: vi.fn(), read: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), can: vi.fn(() => true),
   api: { name: 'Post Mat Doc Against DMR', endpoint: '/sap/service/Gate/postGoodsReceipt', status: 'Active', method: 'POST' },
 }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ can: mocks.can }) }));
 vi.mock('@/lib/sapApisStore', () => ({ useSapApis: () => [mocks.api] }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { posting_kind: 'GRN', posting_mode: 'Automatic' }, error: null }) }) }) }) }) } }));
+vi.mock('@/lib/approvalPostingConfig', () => ({ loadApprovalPostingConfigs: async () => mocks.configs }));
 vi.mock('@/lib/receiptPosting', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/receiptPosting')>(), loadReceiptPostings: mocks.load, postingCommand: mocks.command }));
 vi.mock('@/lib/approvalSapPosting', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/approvalSapPosting')>(), approvalSapApis: () => ({ api: mocks.api, reader: { rowKey: 'gate_id' } }), approvalSapBody: () => ({ PostingDate: '2026-12-08' }) }));
 vi.mock('@/lib/sapPostingTransport', () => ({ executeSapPosting: mocks.execute }));
@@ -25,7 +27,7 @@ vi.mock('sonner', () => ({ toast: { success: mocks.success, warning: mocks.warni
 
 const approval = { gate_id: '2007260058', plant_id: '2007', receipt_type: 'DMR', status: 'Approved', round: 1, role_ids: ['Approver'] } as Approval;
 const job = { id: 'job', gate_id: approval.gate_id, kind: 'GRN', mode: 'Automatic', state: 'Uncertain', updated_at: '1', approval_round: 1, documents: [], request_body: {} };
-beforeEach(() => { vi.clearAllMocks(); mocks.can.mockReturnValue(true); mocks.load.mockResolvedValue([{ ...job }]); mocks.read.mockResolvedValue([{ gate_id: approval.gate_id }]); });
+beforeEach(() => { vi.clearAllMocks(); mocks.configs = [{ posting_kind: 'GRN', posting_mode: 'Automatic' }]; mocks.can.mockReturnValue(true); mocks.load.mockResolvedValue([{ ...job }]); mocks.read.mockResolvedValue([{ gate_id: approval.gate_id }]); });
 afterEach(cleanup);
 
 it.each(['Uncertain', 'InFlight'])('refreshes %s without sending another SAP write or clearing the safety lock', async state => {
@@ -142,4 +144,50 @@ it('records an administrator checked NotPosted outcome before resuming exactly o
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   fireEvent.click(screen.getByRole('tab', { name: 'History' }));
   expect(mocks.execute).toHaveBeenCalledTimes(1);
+});
+
+
+it('posts both automatic DMR targets sequentially and does not replay either on Refresh', async () => {
+  mocks.configs = [{ posting_kind: 'GRN', posting_mode: 'Automatic' }, { posting_kind: 'SES', posting_mode: 'Automatic' }];
+  const current = ['GRN','SES'].map(kind => ({ ...job, id: kind, kind, state: 'Prepared', api_name: mocks.api.name, endpoint: mocks.api.endpoint, request_body: { PostingDate: localSapDate(), PerformanceDate: '2026-12-08' } }));
+  mocks.load.mockImplementation(async () => current.map(row => ({ ...row })));
+  let concurrent = 0;
+  mocks.execute.mockImplementation(async (_api, _gate, _body, submitted) => {
+    concurrent += 1;
+    expect(concurrent).toBe(1);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    const row = current.find(row => row.kind === submitted.kind);
+    if (row) row.state = 'Posted';
+    concurrent -= 1;
+    return { ok: true, documents: submitted.kind === 'GRN' ? [{ material_doc: '5000009999', material_doc_year: '2026' }] : [{ service_entry_sheet: '1000009999' }] };
+  });
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
+  expect(mocks.execute.mock.calls.map(call => call[3].kind)).toEqual(['GRN','SES']);
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() => expect(mocks.load.mock.calls.length).toBeGreaterThan(3));
+  expect(mocks.execute).toHaveBeenCalledTimes(2);
+});
+
+it('an uncertain GRN does not block an independently prepared automatic SES', async () => {
+  mocks.configs = [{ posting_kind: 'GRN', posting_mode: 'Automatic' }, { posting_kind: 'SES', posting_mode: 'Automatic' }];
+  const ses = { ...job, id: 'ses', kind: 'SES', state: 'Prepared', api_name: mocks.api.name, endpoint: mocks.api.endpoint, request_body: { PostingDate: localSapDate(), PerformanceDate: '2026-12-08' } };
+  mocks.load.mockResolvedValue([{ ...job }, ses]);
+  mocks.execute.mockResolvedValue({ ok: true, documents: [{ service_entry_sheet: '1000009999' }] });
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
+  expect(mocks.execute.mock.calls[0][3].kind).toBe('SES');
+  expect(mocks.command).not.toHaveBeenCalled();
+});
+
+it('missing SES date blocks SES only while GRN posts', async () => {
+  mocks.configs = [{ posting_kind: 'GRN', posting_mode: 'Automatic' }, { posting_kind: 'SES', posting_mode: 'Automatic' }];
+  const grn = { ...job, state: 'Prepared', api_name: mocks.api.name, endpoint: mocks.api.endpoint };
+  mocks.load.mockResolvedValue([grn]);
+  mocks.execute.mockResolvedValue({ ok: true, documents: [{ material_doc: '5000009999', material_doc_year: '2026' }] });
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
+  expect(mocks.execute.mock.calls[0][3].kind).toBe('GRN');
+  expect(mocks.command).not.toHaveBeenCalled();
 });

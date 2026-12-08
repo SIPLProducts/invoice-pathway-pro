@@ -8,6 +8,10 @@ import { getPath } from './getPath';
 
 export type ApprovalPostingConfig = { posting_kind: string; posting_mode: string };
 
+export function automaticApprovalTargets(approval: Approval | null, configs: ApprovalPostingConfig[]): PostingKind[] {
+  return (['GRN', 'SES'] as const).filter(kind => configs.some(config => automaticApprovalTarget(approval, config) === kind));
+}
+
 /** Receipt type and creation date never override the plant's configured target. */
 export function automaticApprovalTarget(approval: Approval | null, config: ApprovalPostingConfig | null): PostingKind | null {
   if (approval?.status !== 'Approved' || config?.posting_mode !== 'Automatic') return null;

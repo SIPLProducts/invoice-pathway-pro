@@ -1,3 +1,10 @@
+# Independent GRN and SES approval posting
+- [x] Save independent rows and preserve existing settings.
+- [x] Coordinate per-target automatic posting, status, SES date and GRN print.
+- [x] 103 focused tests passed; disposable PostgreSQL tests verified backfill, duplicate targets, legacy saves, mode/authorization checks, atomic claims, uncertain locks, intermediate approvals, stale rounds and grants. Signed-in intercepted desktop/mobile checks verified both settings save/readback, final approval, exactly one GRN followed by one SES, actual returned references, one Print invocation, Cancel, Refresh and reopen without repost. Zero runtime errors; preview build OK.
+- No live SAP writes, real hierarchy mode changes, receipt-classification changes or paid OCR. Live SAP acceptance remains unverified; publish the frontend before using both rows.
+- Changed files: src/pages/admin/ApprovalHierarchyTab.tsx; src/components/ReceiptPostingPanel.tsx; src/lib/approvalPostingConfig.ts; src/lib/approvalSapPosting.ts; src/lib/approvalSapPosting.test.ts; src/test/receiptPostingRefresh.test.tsx; src/test/approvalPostingConfig.sql; src/lib/AGENTS.md; roadmap.md; drizzle/migrations/0018_independent_approval_posting_targets.sql; drizzle/migrations/0019_serialize_legacy_posting_settings.sql; generated src/integrations/supabase/types.ts, drizzle/migrations/meta/_journal.json, 0018_snapshot.json and 0019_snapshot.json; approved plan archive (replaces .lovable/plan.md).
+
 # Update Unknown receipts to DMR
 - [x] Clarify the existing protected All DMR action and approval guidance; retain confirmed saved classification, known types, and automatic list refresh.
 - [x] 28 focused tests passed; signed-in isolated desktop/mobile checks verified preview confirmation, saved DMR readback, DSR preservation, approval submission and information icons. Zero SAP writes or runtime errors; preview build OK.

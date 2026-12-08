@@ -1,7 +1,9 @@
 # Automatic posting for all plants and receipt types
-- [ ] Generalize automatic preparation to the configured GRN/SES target for DMR, DSR, and DER, old and new.
-- [ ] Adopt current automatic settings for safely prepared manual requests; retain final approval, authorization, cancellation and duplicate guards.
-- [ ] Verify focused tests and signed-in intercepted SAP workflows with returned-document refresh; no live SAP writes.
+- [x] Generalize automatic preparation to the configured GRN/SES target for DMR, DSR, and DER, old and new.
+- [x] Adopt current automatic settings for safely prepared manual requests; retain final approval, authorization, cancellation and duplicate guards.
+- [x] 116 focused tests passed. Signed-in intercepted browser checks covered four plants, DMR/DSR/DER, old/new receipts, GRN/SES, manual preparation adoption, missing SES date, uncertain blocking, returned-document readback, refresh/reopen without repost, and All DMR cross-tab automatic refresh; desktop/mobile screenshots verified, zero runtime errors. Current preview build OK.
+- No SAP endpoints, middleware, hierarchies, real permissions, or database functions were changed. Live SAP acceptance remains unverified; publish the frontend before using these changes. Automatic posting remains approval-panel driven, not an unattended background service. SES needs its user-selected shared PerformanceDate; existing Service Entry preparation preserves it before final approval.
+- Changed files: src/lib/approvalSapPosting.ts, src/lib/approvalSapPosting.test.ts, src/lib/sesPostRequest.ts, src/lib/AGENTS.md, src/components/ReceiptPostingPanel.tsx, src/test/sesGateSelection.test.tsx, roadmap.md, and the archived approved plan.
 
 # Existing DMR registration and clear information icons
 - [x] Add admin-only preview/confirmed registration of verified current SAP receipts missing app types; preserve known types and history.

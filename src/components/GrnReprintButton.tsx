@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { supabase } from '@/integrations/supabase/client';
 import { getPath } from '@/lib/getPath';
 import { buildGrnReprint, canReprintGrn } from '@/lib/grnReprint';
@@ -10,8 +11,8 @@ import { readSapConfigured } from '@/lib/sapConfiguredRead';
 import type { SapApi } from '@/lib/sapApisStore';
 import type { GrnReceipt } from '@/lib/grnReceipt';
 
-export function GrnReprintButton({ row, gateId, childKey, apis, onPreview }: {
-  row: Record<string, unknown>; gateId: string; childKey?: string; apis: SapApi[]; onPreview: (receipt: GrnReceipt) => void;
+export function GrnReprintButton({ row, gateId, childKey, apis, onPreview, compact = false }: {
+  row: Record<string, unknown>; gateId: string; childKey?: string; apis: SapApi[]; onPreview: (receipt: GrnReceipt) => void; compact?: boolean;
 }) {
   const [loading, setLoading] = useState(false);
   const pending = useRef<AbortController | null>(null);
@@ -45,8 +46,14 @@ export function GrnReprintButton({ row, gateId, childKey, apis, onPreview }: {
       if (pending.current === controller) { pending.current = null; setLoading(false); }
     }
   };
-  return <Button variant="export" size="sm" disabled={loading} onClick={() => void reprint()} aria-label={`Reprint GRN for DMR ${gateId}`}>
-    {loading ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Printer className="h-4 w-4" />}
-    {loading ? 'Preparing…' : 'Reprint GRN'}
+  const label = loading ? 'Preparing GRN…' : 'Reprint GRN';
+  const button = <Button variant="export" size={compact ? 'icon' : 'sm'} className={compact ? 'h-9 w-9' : undefined} disabled={loading} aria-busy={loading} onClick={() => void reprint()} aria-label={`${label} for DMR ${gateId}`}>
+    {loading ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Printer aria-hidden="true" className="h-4 w-4" />}
+    {!compact && (loading ? 'Preparing…' : 'Reprint GRN')}
   </Button>;
+  if (!compact) return button;
+  return <Tooltip>
+    <TooltipTrigger asChild><span className="inline-flex" tabIndex={loading ? 0 : undefined} aria-label={loading ? label : undefined}>{button}</span></TooltipTrigger>
+    <TooltipContent>{label}</TooltipContent>
+  </Tooltip>;
 }

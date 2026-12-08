@@ -1,17 +1,28 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ range: vi.fn(), eq: vi.fn(), filter: vi.fn() }));
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({ select: () => ({ eq: (...args: unknown[]) => {
+const mocks = vi.hoisted(() => ({ range: vi.fn(), eq: vi.fn(), filter: vi.fn(), insert: vi.fn(), warning: vi.fn() }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({ insert: mocks.insert, select: () => ({ eq: (...args: unknown[]) => {
   mocks.eq(...args);
   return { in: (...filters: unknown[]) => {
     mocks.filter(...filters);
     return { order: () => ({ order: () => ({ range: mocks.range }) }) };
   } };
 } }) }) } }));
-vi.mock('sonner', () => ({ toast: { warning: vi.fn() } }));
-import { loadSapReceiptHistory } from './receiptHistory';
+vi.mock('sonner', () => ({ toast: { warning: mocks.warning } }));
+import { loadSapReceiptHistory, recordReceiptEvent } from './receiptHistory';
 
 beforeEach(() => vi.clearAllMocks());
+
+it('failed history resolves without throwing or undoing SAP', async () => {
+  mocks.insert.mockRejectedValue(new Error('offline'));
+  await expect(recordReceiptEvent('1', 'grn_posted')).resolves.toBe(false);
+  expect(mocks.warning).toHaveBeenCalledTimes(1);
+});
+it('records type then event under the returned Gate ID', async () => {
+  mocks.insert.mockResolvedValue({error:null});
+  expect(await recordReceiptEvent('2', 'created', {type:'DER'}, 'DER')).toBe(true);
+  expect(mocks.insert.mock.calls).toEqual([[{gate_id:'2',receipt_type:'DER'}],[{gate_id:'2',event:'created',summary:{type:'DER'}}]]);
+});
 
 it('reads every page for the selected DMR including cancellation verification and retains actual references', async () => {
   const original = { id: 'posted', event: 'grn_posted', summary: { material_doc: '5000001831', material_doc_year: '2026' } };

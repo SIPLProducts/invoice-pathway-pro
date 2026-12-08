@@ -1,3 +1,10 @@
+# Latest successful GRN reprint
+- [x] Read the live configured SAP lookup: 10 rows on one page; 5000001837/1839 are reversed by 5000001838/1842, and 5000001844 / 2026 is active and matches the saved successful posting. Corrected latest-reference selection and request matching without writes.
+- [x] Reprint is shown only for GR POSTED / SES POSTED DMRs and hidden for cancelled, blank and other statuses; errors use a short summary and clickable information details. Preserve DMR-only print scope; no separate SES form.
+- [x] 55 focused tests passed. Signed-in intercepted desktop/mobile All DMR checks verified latest SAP reference, exact submitted quantities, both eligible statuses, hidden cancelled/blank/open rows, printer tooltip, Print/Close, blocked missing latest target and safe retry. Zero SAP writes or runtime errors; preview build OK.
+- No SAP endpoints, middleware, permissions, hierarchies or real receipt records changed. Live SAP document lookup/selection verified; full print interaction verified with intercepted data, not the real user session. Publish frontend to use the fix on the live site. Existing M8/security work remains outside this request.
+- Changed files: src/lib/grnReprint.ts, grnReprint.test.ts, AGENTS.md; src/components/GrnReprintButton.tsx, DmrRowActions.tsx; src/test/grnReprintButton.test.tsx; roadmap.md; archived approved plan.
+
 # Clear approval history and SAP controls
 - [x] Red Reject history border; separate Posting, Cancellation and History tabs with shared current status.
 - [x] Top-right read-only Refresh; explicit guarded continuation and administrator-aware verification guidance.

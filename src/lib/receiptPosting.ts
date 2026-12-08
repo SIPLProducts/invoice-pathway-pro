@@ -4,9 +4,18 @@ import type { SapApi } from './sapApisStore';
 import { receiptDocumentSummary } from './receiptWorklist';
 import { getPath } from './getPath';
 import { localSapDate } from './sesPostRequest';
+import { grnResultDetails } from './grnPostResult';
 
 export type Posting = Tables<'receipt_postings'>;
 export type PostingKind = 'GRN' | 'SES';
+/** Original posting references and verified reversals have different meanings. */
+export function postingStatusDetails(job: Pick<Posting, 'documents' | 'verified_cancellation'>, gateId: string) {
+  const records = (value: unknown): Record<string, unknown>[] => Array.isArray(value) ? value.filter((row): row is Record<string, unknown> => !!row && typeof row === 'object' && !Array.isArray(row)) : [];
+  return [
+    ...grnResultDetails(records(job.documents), gateId),
+    ...grnResultDetails(records(job.verified_cancellation), gateId, true).filter(detail => detail.label === 'Cancelled By'),
+  ];
+}
 export function postingKind(api: Pick<SapApi, 'endpoint'>): PostingKind | null {
   if (/postgoodsreceipt/i.test(api.endpoint)) return 'GRN';
   if (/postserviceentrysheet/i.test(api.endpoint)) return 'SES';

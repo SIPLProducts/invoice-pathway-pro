@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: vi.fn() } }));
-import { automaticPostingReady, postingKind, postingPreflight, postingReferences, type Posting } from './receiptPosting';
+import { automaticPostingReady, postingKind, postingPreflight, postingReferences, postingStatusDetails, type Posting } from './receiptPosting';
 import { localSapDate } from './sesPostRequest';
 describe('M6 posting rules', () => {
   it('uses GRN and SES methods without treating cancellation as posting', () => {
@@ -41,5 +41,13 @@ describe('M6 posting rules', () => {
   it('records identifiers only and does not mark an empty response posted', () => {
     expect(postingReferences([{ MaterialDoc: '500001', MaterialDocYear: '2026', password: 'not-to-store' }])).toEqual([{ material_doc: '500001', material_doc_year: '2026' }]);
     expect(postingReferences([{ GateId: 'G1' }])).toEqual([]);
+  });
+  it('keeps the original GRN separate from the verified SAP reversal without mutating saved references', () => {
+    const job = { documents: [{ material_doc: '5000001831', material_doc_year: '2026' }], verified_cancellation: [{ material_doc: '5000001832', material_doc_year: '2026' }] };
+    const before = JSON.stringify(job);
+    const values = postingStatusDetails(job, '2007260079').map(detail => detail.value);
+    expect(values).toEqual(['2007260079', '5000001831 / 2026', '5000001832 / 2026']);
+    expect(JSON.stringify(job)).toBe(before);
+    expect(postingStatusDetails({ ...job, verified_cancellation: null }, '2007260079').map(detail => detail.value)).toEqual(['2007260079', '5000001831 / 2026']);
   });
 });

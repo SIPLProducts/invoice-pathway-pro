@@ -1,3 +1,10 @@
+# Clear approval history and SAP controls
+- [x] Red Reject history border; separate Posting, Cancellation and History tabs with shared current status.
+- [x] Top-right read-only Refresh; explicit guarded continuation and administrator-aware verification guidance.
+- [x] 128 focused tests passed; signed-in intercepted desktop/mobile checks verified red rejection borders, administrator guidance, zero-write Refresh/tab changes for Uncertain/Prepared/NeedsPreparation, cancellation confirmation and evidence history, correct original/reversal references, final automatic posting/printing, no intermediate-level print, rejection/missing-document guards and no repost on reopen. Preview build OK; zero runtime exceptions and no live SAP writes.
+- No SAP endpoints, payloads, permissions, hierarchies or real receipt records changed. Live SAP acceptance remains unverified; publish frontend to use changes live. Existing M8/security work remains outside this approved scope.
+- Changed files: src/components/ReceiptApprovalPanel.tsx, ReceiptPostingPanel.tsx, GrnCancellationButton.tsx, PostedGrnCancelButton.tsx, SapPostingHistory.tsx; src/lib/receiptPosting.ts, receiptPosting.test.ts, receiptHistory.ts, receiptHistory.test.ts, AGENTS.md; src/test/receiptPostingRefresh.test.tsx; roadmap.md; archived approved plan.
+
 # User plant roles and SAP status refresh
 - [x] Allow multiple selected roles per plant and preserve every saved assignment on edit/save.
 - [x] Remove duplicate plant names and clarify uncertain posting guidance with verified Posted/NotPosted steps.

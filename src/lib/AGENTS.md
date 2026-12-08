@@ -2,7 +2,7 @@
 - Register existing unclassified receipts only through admin-confirmed server-verified preview snapshots and atomic insert-only app metadata; why: protect known types, audit registration honestly, and preserve SAP and approval ownership.
 - Resolve saved DMR header presentation through a pure, ambiguity-safe alias model shared by Change and Display; keep update eligibility limited to configured fields and preserve actual SAP keys so matching layouts cannot invent write contracts.
 - Keep approvals separate from SAP statuses and use snapshot sequences with atomic, server-authorized actions; why: stale decisions, plant membership and current-role eligibility must be checked where users cannot bypass them.
-- Reserve GRN/SES posting atomically before the existing transport; prepared payloads stay exact, uncertain requests never auto-retry, and automatic dispatch runs in the approval panel after final approval; why: prevent cross-user duplicate writes without changing middleware contracts.
+- Reserve GRN/SES posting atomically before the existing transport; use separate workflow snapshots for final approval or explicit continuation, never read-only Refresh or tab changes; why: preserve exact prepared payloads and uncertainty locks without hidden or duplicate writes.
 
 - Resolve automatic GRN/SES preparation from the approval's current plant/type configuration, independent of receipt age; preserve selected SES PerformanceDate and server-authorized reservations with receipt-change notifications so all receipt types post without invented values or duplicate writes.
 - Reprint GRN through read-only configured SAP document lookup and reference/year-matched successful requests; why: printing must not replay writes or invent document identifiers and quantities.

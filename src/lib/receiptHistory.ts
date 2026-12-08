@@ -29,3 +29,15 @@ export async function loadReceiptTypes() {
     if (!data || data.length < 1000) return result;
   }
 }
+/** Read saved SAP activity, including server-verified cancellation evidence. */
+export async function loadSapReceiptHistory(gateId: string) {
+  const events = [];
+  for (let start = 0; ; start += 1000) {
+    const result = await supabase.from('receipt_events').select('*').eq('gate_id', gateId)
+      .in('event', ['grn_posted', 'grn_cancelled', 'grn_cancellation_verified', 'ses_posted'])
+      .order('created_at', { ascending: false }).order('id').range(start, start + 999);
+    if (result.error) throw result.error;
+    events.push(...(result.data ?? []));
+    if (!result.data || result.data.length < 1000) return events;
+  }
+}

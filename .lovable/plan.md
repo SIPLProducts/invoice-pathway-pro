@@ -16,11 +16,13 @@
    - Older documents must not block reprinting when the latest successful posting identifies one exact, SAP-confirmed active document. Never choose by the largest document number or the entered Posting Date.
    - If no successful saved posting identifies the target, allow reprint only when SAP supplies one unambiguous active document. Keep blocking when the target is missing, reversed, conflicting, has unsupported reversal-of-reversal evidence, or cannot be identified safely.
 3. Open the existing GRN print form showing the **latest successfully posted Material Document and year**, with the successful saved request matching that exact reference, preserving DMR details, submitted quantities, storage locations and dates. Never use an older cancelled request or fall back to an older document when the latest target cannot be verified.
-4. Keep the printer icon and tooltip in the All DMR three-dot menu. Replace the long error notification with a short **GRN reprint unavailable** summary and an information icon containing the precise reason and next step, following the existing message style.
+4. **Reprint visibility:** keep the printer icon and tooltip in the All DMR three-dot menu only for DMR rows whose SAP status is **GR POSTED** or **SES POSTED** (ignoring casing and surrounding/repeated spaces). Hide it for cancelled, empty, open or any other status, even if an old document number remains on the row. Use the same eligibility rule in the click handler so stale rows cannot bypass it. SES POSTED uses the existing DMR/GRN print form and requires a genuine Material Document; this does not introduce a separate SES print form or invent a Material Document from an SES number.
+5. Replace the long error notification with a short **GRN reprint unavailable** summary and an information icon containing the precise reason and next step, following the existing message style.
 
 ## Verification
 - Add tests for original → cancellation → repost, repeated item rows, multiple cancellation/repost cycles, exact-year matching, unrelated Gates, conflicting evidence and missing documents. Verify the latest saved successful posting is selected even with older SAP documents present; multiple active documents without a safely identified latest posting must remain blocked.
 - Confirm the reprinted document and saved quantities belong to the active posting, not a cancelled predecessor.
+- Add separate eligibility tests: GR POSTED shows Reprint; SES POSTED shows Reprint; cancelled and blank statuses hide it even with an old document; open/other statuses hide it. Preserve existing receipt-type restrictions.
 - Exercise All DMR → three dots → Reprint GRN → print preview on signed-in desktop/mobile with intercepted SAP responses. Print, Close and retry must send zero SAP writes.
 - Verify the real read-only lookup for 2007260079 if available; report explicitly if live SAP access prevents confirmation.
 

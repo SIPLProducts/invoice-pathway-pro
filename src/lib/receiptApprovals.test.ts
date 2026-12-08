@@ -1,13 +1,14 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-const {rpc}=vi.hoisted(()=>({rpc:vi.fn()}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc}}));
+const {rpc,invoke}=vi.hoisted(()=>({rpc:vi.fn(),invoke:vi.fn()}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc,functions:{invoke}}}));
 import { approvalAction, approvalControls, type Approval } from './receiptApprovals';
 describe('approval action contract', () => {
- beforeEach(()=>rpc.mockResolvedValue({error:null}));
- it('submits the selected plant separately from SAP',async()=>{await approvalAction('G1','submit','P1');expect(rpc).toHaveBeenCalledWith('receipt_approval_action',expect.objectContaining({_gate:'G1',_action:'submit',_plant:'P1'}));});
+ beforeEach(()=>{rpc.mockReset();rpc.mockResolvedValue({error:null});invoke.mockReset();invoke.mockResolvedValue({data:{approvalId:'A1'},error:null});});
+ it('verifies the selected DMR plant server-side before submission',async()=>{await approvalAction('G1','submit','P1');expect(invoke).toHaveBeenCalledWith('dmr-plants',expect.objectContaining({body:expect.objectContaining({action:'submit',gateId:'G1',plantId:'P1'})}));expect(rpc).not.toHaveBeenCalled();});
  it('passes current level and round to prevent stale approval',async()=>{await approvalAction('G1','approve',undefined,'Reviewed',{current_level:2,round:3} as Approval);expect(rpc).toHaveBeenCalledWith('receipt_approval_action',expect.objectContaining({_action:'approve',_expected_level:2,_expected_round:3}));});
  it('preserves rejection reason',async()=>{await approvalAction('G1','reject',undefined,'Wrong quantity');expect(rpc).toHaveBeenCalledWith('receipt_approval_action',expect.objectContaining({_action:'reject',_comment:'Wrong quantity'}));});
- it('resubmits with the rejected version',async()=>{await approvalAction('G1','resubmit',undefined,'Corrected',{current_level:2,round:1} as Approval);expect(rpc).toHaveBeenCalledWith('receipt_approval_action',expect.objectContaining({_action:'resubmit',_expected_level:2,_expected_round:1}));});
+ it('reverifies the plant when resubmitting with the rejected version',async()=>{await approvalAction('G1','resubmit',undefined,'Corrected',{current_level:2,round:1} as Approval);expect(invoke).toHaveBeenCalledWith('dmr-plants',expect.objectContaining({body:expect.objectContaining({action:'resubmit',expectedLevel:2,expectedRound:1})}));expect(rpc).not.toHaveBeenCalled();});
+ it('does not fall back to unverified submission after plant verification fails',async()=>{invoke.mockResolvedValue({data:{error:'DMR plant differs'},error:null});await expect(approvalAction('G1','submit','P2')).rejects.toThrow('DMR plant differs');expect(rpc).not.toHaveBeenCalled();});
  it('propagates server rejection without claiming success',async()=>{rpc.mockResolvedValue({error:new Error('Not authorized')});await expect(approvalAction('G1','approve')).rejects.toThrow('Not authorized');});
 });
 describe('receipt approval action eligibility',()=>{

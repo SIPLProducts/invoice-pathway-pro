@@ -98,6 +98,43 @@ export type Database = {
           },
         ]
       }
+      dmr_approval_plant_checks: {
+        Row: {
+          actor_id: string
+          expires_at: string
+          gate_id: string
+          plant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          expires_at: string
+          gate_id: string
+          plant_id: string
+        }
+        Update: {
+          actor_id?: string
+          expires_at?: string
+          gate_id?: string
+          plant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dmr_approval_plant_checks_gate_id_fkey"
+            columns: ["gate_id"]
+            isOneToOne: false
+            referencedRelation: "receipt_records"
+            referencedColumns: ["gate_id"]
+          },
+          {
+            foreignKeyName: "dmr_approval_plant_checks_plant_id_fkey"
+            columns: ["plant_id"]
+            isOneToOne: false
+            referencedRelation: "plants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       llm_credentials: {
         Row: {
           created_at: string
@@ -749,6 +786,10 @@ export type Database = {
         Args: { _plant: string; _role: string }
         Returns: boolean
       }
+      bind_dmr_approval_plant: {
+        Args: { _actor: string; _code: string; _gate: string }
+        Returns: string
+      }
       confirm_grn_cancellation: {
         Args: {
           _actor: string
@@ -847,6 +888,10 @@ export type Database = {
       save_posting_config: {
         Args: { _kind: string; _mode: string; _plant: string; _type: string }
         Returns: undefined
+      }
+      sync_dmr_plants: {
+        Args: { _actor: string; _codes: string[] }
+        Returns: number
       }
       touch_last_login: { Args: Record<PropertyKey, never>; Returns: undefined }
     }

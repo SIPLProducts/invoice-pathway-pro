@@ -113,6 +113,13 @@
       "when": 1796698920202,
       "tag": "0015_require_new_round_before_automatic_repreparation",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796703427514,
+      "tag": "0016_verified_dmr_plant_selection",
+      "breakpoints": true
     }
   ]
 }

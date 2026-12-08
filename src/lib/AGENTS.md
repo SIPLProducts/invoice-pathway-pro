@@ -6,3 +6,4 @@
 - Reuse final-approved automatic GRN preparation with server-authorized idempotent reservations and shared receipt-change notifications; why: row approvals must produce documents without duplicate writes or manual reloads.
 - Reprint GRN through read-only configured SAP document lookup and reference/year-matched successful requests; why: printing must not replay writes or invent document identifiers and quantities.
 - Verify cancelled GRNs through server-fetched configured SAP reversals and a service-only atomic transition; preserve prior requests and require a new approval round for automatic reposting so cancellation cannot silently dispatch a write.
+- Share complete configured DMR plant reads for hierarchy, submission, filter and assignment choices; preserve saved IDs and verify each new approval round's SAP plant through a server-only actor-bound check so UI choices cannot bypass plant routing.

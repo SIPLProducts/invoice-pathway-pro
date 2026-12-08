@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
+import { dmrPlantCommand } from './dmrPlantCommands';
 export type Approval = Tables<'receipt_approvals'>;
 export type ApprovalAction = 'submit' | 'approve' | 'reject' | 'resubmit';
 export type ApprovalPanelMode = 'full' | 'submission';
@@ -12,6 +13,10 @@ export function approvalControls(approval: Approval | null, userId: string | und
   };
 }
 export async function approvalAction(gate: string, action: ApprovalAction, plant?: string, comment = '', approval?: Approval) {
+  if(action==='submit'||action==='resubmit'){
+    await dmrPlantCommand({action,gateId:gate,plantId:plant,comment,expectedLevel:approval?.current_level,expectedRound:approval?.round});
+    return;
+  }
   const { error } = await supabase.rpc('receipt_approval_action', { _gate: gate, _action: action, _plant: plant, _comment: comment, _expected_level: approval?.current_level, _expected_round: approval?.round });
   if (error) throw error;
 }

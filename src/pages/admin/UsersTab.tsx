@@ -29,6 +29,9 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { callAdmin, type PlantRow, type RoleRow, type UserRow } from "@/lib/rbac";
+import { useDmrPlants } from '@/hooks/useDmrPlants';
+import { dmrPlantOptions } from '@/lib/dmrPlants';
+import { DmrPlantSourceStatus } from '@/components/DmrPlantSourceStatus';
 
 interface Props {
   users: UserRow[];
@@ -72,6 +75,7 @@ const PHONE_RE = /^\+?[0-9][0-9\s-]{7,18}$/;
 
 export function UsersTab({ users, plants, roles, loading, reload }: Props) {
   const { can } = useAuth();
+  const source = useDmrPlants();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [plantFilter, setPlantFilter] = useState("all");
@@ -84,6 +88,8 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
   const [showPw, setShowPw] = useState(false);
   const [showPw2, setShowPw2] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
+  const plantOptions = dmrPlantOptions(source.sourceError ? [] : source.data?.codes ?? [], source.data?.plants ?? plants, form.plant_ids);
+  const plantFilterOptions = dmrPlantOptions(source.sourceError ? [] : source.data?.codes ?? [], source.data?.plants ?? plants, users.flatMap(u => u.plants.map(p => p.plant_id)));
 
   const changeField = (key: keyof FormState, value: string) => {
     setForm((previous) => ({ ...previous, [key]: value }));
@@ -288,8 +294,8 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
           <SelectTrigger className="h-9 w-[170px]"><SelectValue placeholder="Plant" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All plants</SelectItem>
-            {plants.map((p) => (
-              <SelectItem key={p.id} value={p.id}>{p.code} · {p.name}</SelectItem>
+            {plantFilterOptions.map((p) => (
+              <SelectItem key={p.value} value={p.value} disabled={!p.id}>{p.label}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -507,23 +513,24 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
 
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" className="w-full justify-between font-normal">
+                <Button variant="outline" disabled={source.loading || !!source.sourceError} className="w-full justify-between font-normal">
                   {form.plant_ids.length ? `${form.plant_ids.length} plant(s) selected` : "Select one or more plants"}
                   <ChevronDown className="h-4 w-4 opacity-60" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-[--radix-popover-trigger-width] p-2" align="start">
                 <div className="max-h-56 space-y-1 overflow-y-auto">
-                  {plants.map((p) => (
-                    <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
-                      <Checkbox checked={form.plant_ids.includes(p.id)} onCheckedChange={() => togglePlant(p.id)} />
-                      {p.code} · {p.name}
+                  {plantOptions.map((p) => (
+                    <label key={p.value} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
+                      <Checkbox checked={!!p.id && form.plant_ids.includes(p.id)} disabled={!p.id || (p.disabled && !form.plant_ids.includes(p.id))} onCheckedChange={() => { if (p.id) togglePlant(p.id); }} />
+                      {p.label}
                     </label>
                   ))}
-                  {plants.length === 0 && <span className="block px-2 py-1.5 text-sm text-muted-foreground">No plants configured yet.</span>}
+                  {plantOptions.length === 0 && <span className="block px-2 py-1.5 text-sm text-muted-foreground">No DMR plants available.</span>}
                 </div>
               </PopoverContent>
             </Popover>
+            <DmrPlantSourceStatus loading={source.loading} error={source.sourceError} refresh={source.refresh} allowSync onSynced={reload}/>
             {form.plant_ids.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {form.plant_ids.map((pid) => (

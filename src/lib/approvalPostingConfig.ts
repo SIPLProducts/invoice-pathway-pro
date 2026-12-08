@@ -13,6 +13,22 @@ export async function loadApprovalPostingConfigs(plant: string, type: string): P
 }
 
 export async function saveApprovalPostingConfigs(plant: string, type: string, rows: ApprovalPostingConfig[]) {
-  const { error } = await supabase.rpc('save_approval_posting_configs', { _plant: plant, _type: type, _rows: rows as unknown as Json });
+  const { error } = await supabase.rpc('save_approval_posting_configs', { _plant: plant, _type: type, _rows: postingConfigRows(rows) as unknown as Json });
   if (error) throw error;
+}
+
+/** Manual represents the existing manual screens, not a new SAP target. */
+export function postingConfigRows(rows: ApprovalPostingConfig[]): ApprovalPostingConfig[] {
+  const targets = new Set<string>();
+  return rows.filter(row => {
+    if (!['Manual', 'Automatic'].includes(row.posting_mode)) throw new Error('Select a valid posting mode.');
+    if (row.posting_kind === 'Manual') {
+      if (row.posting_mode !== 'Manual') throw new Error('Manual screens cannot post automatically. Select GRN or SES.');
+      return false;
+    }
+    if (!['GRN', 'SES'].includes(row.posting_kind)) throw new Error('Select Manual, GRN or SES for each row.');
+    if (targets.has(row.posting_kind)) throw new Error(`Only one ${row.posting_kind} row is allowed.`);
+    targets.add(row.posting_kind);
+    return true;
+  }).map(row => ({ posting_kind: row.posting_kind, posting_mode: row.posting_mode }));
 }

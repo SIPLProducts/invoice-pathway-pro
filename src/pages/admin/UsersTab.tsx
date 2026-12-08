@@ -318,7 +318,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
       </div>
 
       <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
-        <table className="w-full min-w-[1000px] text-sm">
+        <table className="w-full min-w-[1000px] whitespace-nowrap text-sm">
           <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-4 py-3 text-left font-semibold">SAP User ID</th>
@@ -355,20 +355,39 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-1">
-                      {u.plants.length === 0 ? <span className="text-muted-foreground">—</span> :
-                        u.plants.map((p) => <Badge key={p.plant_id} variant="outline">{plantName(p.plant_id)}</Badge>)}
-                    </div>
+                    {u.plants.length === 0 ? <span className="text-muted-foreground">—</span> :
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button size="sm" variant="outline" aria-label={`View plants for ${u.name}`}>
+                            {u.plants.length} {u.plants.length === 1 ? "Plant" : "Plants"}<ChevronDown className="h-4 w-4" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="start" className="max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto whitespace-normal">
+                          <h4 className="mb-2 font-semibold">Plants — {u.name}</h4>
+                          <ul className="space-y-2 text-sm">
+                            {u.plants.map(p => <li key={p.plant_id} className="break-words">{plantName(p.plant_id)}</li>)}
+                          </ul>
+                        </PopoverContent>
+                      </Popover>}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-1">
-                      {u.roles.length === 0 ? <span className="text-muted-foreground">—</span> :
-                        u.roles.map((r, i) => (
-                          <Badge key={i} variant="secondary">
-                            {roleName(r.role_id)}{r.plant_id ? ` @ ${plants.find((p) => p.id === r.plant_id)?.code ?? "?"}` : ""}
-                          </Badge>
-                        ))}
-                    </div>
+                    {u.roles.length === 0 ? <span className="text-muted-foreground">—</span> :
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button size="sm" variant="outline" aria-label={`View roles for ${u.name}`}>
+                            {u.roles.length} {u.roles.length === 1 ? "Role" : "Roles"}<ChevronDown className="h-4 w-4" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="start" className="max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto whitespace-normal">
+                          <h4 className="mb-2 font-semibold">Roles — {u.name}</h4>
+                          <ul className="space-y-2 text-sm">
+                            {u.roles.map((r, i) => <li key={i} className="break-words">
+                              <span className="font-medium">{roleName(r.role_id)}</span>
+                              <span className="block text-muted-foreground">{r.plant_id ? plantName(r.plant_id) : "All plants"}</span>
+                            </li>)}
+                          </ul>
+                        </PopoverContent>
+                      </Popover>}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "Never"}

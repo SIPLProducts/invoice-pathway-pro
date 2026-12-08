@@ -1,3 +1,13 @@
+# User table and approval configuration controls
+- [x] Compact Plants/Roles popups and nonwrapping user table values.
+- [x] Add posting rows with Manual/GRN/SES target and independent posting modes; preserve existing contracts.
+- [x] SweetAlert confirmation before removing posting rows or approval levels.
+- [x] Run focused tests and signed-in screen checks without live SAP or configuration writes.
+
+- 44 focused tests passed; signed-in desktop (1269px) and phone (390px) checks verified popups, row selection, modes, intercepted save/readback, duplicate blocking, and confirm/cancel for both deletion actions; no runtime errors.
+- No live SAP writes or real user/hierarchy changes. Manual is an existing-screen option, not an added SAP target.
+- Changed files: src/pages/admin/UsersTab.tsx, src/pages/admin/ApprovalHierarchyTab.tsx, src/lib/approvalPostingConfig.ts, src/lib/approvalPostingConfig.test.ts, src/test/approvalHierarchyControls.test.tsx, roadmap.md.
+
 # Independent GRN and SES approval posting
 - [x] Save independent rows and preserve existing settings.
 - [x] Coordinate per-target automatic posting, status, SES date and GRN print.

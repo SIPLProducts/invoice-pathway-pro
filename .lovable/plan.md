@@ -9,6 +9,7 @@ Add **Cancel GRN in SAP** beside it in the posted approval window shown in the s
 - Add a clickable information icon beside the approval status, including **Approved**, explaining its actual state. **Approved** means all configured approval levels are complete; SAP posting success is shown separately below and is not implied by approval alone.
 - Add concise information for the approval levels and decision history: Level is the configured approval step; Round is the submission/resubmission cycle; Submit/Resubmit sends a request to approvers, while Approve records a level decision.
 - Rename **Refresh posting status** to **Refresh SAP posting status**, with an adjacent information icon explaining that it reloads the portal's saved SAP posting status and does not post, cancel, or independently query SAP for reversal evidence.
+- Rename **Record SAP verification** to **Record checked SAP outcome**, with an adjacent information icon explaining that an authorized administrator records an outcome they have already checked in SAP; this button does not itself check SAP or cancel a GRN.
 - Keep explanations behind icons and retain short visible status labels. Do not change approval decisions, historical entries or permissions.
 
 ## Cancel GRN flow
@@ -31,6 +32,7 @@ Add **Cancel GRN in SAP** beside it in the posted approval window shown in the s
 Keep the visible result short and put the full explanation behind an information icon:
 - Success: **Cancellation verified.** Explain that a new request or approval round can be prepared; nothing has been reposted automatically.
 - Cancellation evidence missing: **Cancellation not confirmed; reposting blocked.** Explain that SAP has not supplied an unambiguous reversal and the existing GRN may still be active.
+- Replace the screenshot's technical notification, “SAP has not confirmed one unambiguous reversal for the original GRN,” with that short cancellation-not-confirmed summary. In the information details, explain that SAP did not return exactly one cancellation document linked to the original Material Document/year; missing or conflicting evidence does not prove the GRN is still active. Keep the result visible in the window rather than relying only on a disappearing notification.
 - Active or conflicting document evidence: **SAP shows an active or conflicting GRN; reposting blocked.** Do not incorrectly describe an ambiguous result as definitely active.
 - Connection or settings failure: **Could not check SAP cancellation.** Show the actual reason in the details, without claiming the GRN is active or cancelled.
 

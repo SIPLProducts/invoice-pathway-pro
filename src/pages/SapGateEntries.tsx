@@ -8,7 +8,6 @@ import { receiptEditable, receiptMatches, receiptTypeLabel } from "@/lib/receipt
 import { canPrintDmr, postedDmrReceipt, receiptReportMatches, type ReceiptReport } from "@/lib/receiptReports";
 import { GrnReceiptPreview } from "@/components/GrnReceiptPreview";
 import { DmrRowActions } from "@/components/DmrRowActions";
-import { DmrRegistrationButton } from "@/components/DmrRegistrationButton";
 import { useReceiptUpdates } from "@/lib/receiptUpdates";
 import type { GrnReceipt } from "@/lib/grnReceipt";
 import { useAuth } from "@/lib/auth";
@@ -197,7 +196,6 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
         actions={
           <div className="flex flex-col items-start gap-1 sm:items-end">
             <div className="flex flex-wrap items-center gap-2">
-              {!report && <DmrRegistrationButton onRegistered={() => setRefreshKey(key => key + 1)} />}
               <FileActionButton
                 variant="pdf"
                 label="Download PDF"

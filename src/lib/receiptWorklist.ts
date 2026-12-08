@@ -14,7 +14,7 @@ export function receiptMatches(row: Record<string, unknown>, type: string, statu
   return (type === 'All' || receiptTypeLabel(row.receipt_type) === type) &&
     (status === 'All' || (status === 'Open' ? actual === 'OPEN' : actual === status.toUpperCase()));
 }
-export const receiptEventLabels = { created: 'Receipt created', header_updated: 'Header updated', items_updated: 'Items updated', grn_posted: 'GRN posted', grn_cancelled: 'GRN cancelled', ses_posted: 'SES posted' };
+export const receiptEventLabels = { created: 'Receipt created', receipt_registered: 'Existing SAP receipt registered in app', header_updated: 'Header updated', items_updated: 'Items updated', grn_posted: 'GRN posted', grn_cancelled: 'GRN cancelled', ses_posted: 'SES posted' };
 export type ReceiptEvent = keyof typeof receiptEventLabels;
 /** Store only document identifiers, never returned payloads or credentials. */
 export function receiptDocumentSummary(documents: Record<string, unknown>[]) {

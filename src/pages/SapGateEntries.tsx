@@ -8,6 +8,8 @@ import { receiptEditable, receiptMatches, receiptTypeLabel } from "@/lib/receipt
 import { canPrintDmr, postedDmrReceipt, receiptReportMatches, type ReceiptReport } from "@/lib/receiptReports";
 import { GrnReceiptPreview } from "@/components/GrnReceiptPreview";
 import { DmrRowActions } from "@/components/DmrRowActions";
+import { DmrRegistrationButton } from "@/components/DmrRegistrationButton";
+import { useReceiptUpdates } from "@/lib/receiptUpdates";
 import type { GrnReceipt } from "@/lib/grnReceipt";
 import { useAuth } from "@/lib/auth";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -56,6 +58,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
   const [approvalGate, setApprovalGate] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ row: Record<string, unknown> } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  useReceiptUpdates(() => setRefreshKey(key => key + 1));
   const [data, setData] = useState<{
     rows: Record<string, unknown>[];
     selected: Record<string, unknown>[];
@@ -194,6 +197,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
         actions={
           <div className="flex flex-col items-start gap-1 sm:items-end">
             <div className="flex flex-wrap items-center gap-2">
+              {!report && <DmrRegistrationButton onRegistered={() => setRefreshKey(key => key + 1)} />}
               <FileActionButton
                 variant="pdf"
                 label="Download PDF"

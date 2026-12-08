@@ -1,0 +1,1 @@
+{"imports":{"npm:@supabase/supabase-js@2":"./mock-client.ts","npm:@supabase/supabase-js@2/cors":"./mock-cors.ts"}}

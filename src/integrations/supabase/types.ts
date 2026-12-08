@@ -135,6 +135,34 @@ export type Database = {
           },
         ]
       }
+      dmr_registration_previews: {
+        Row: {
+          actor_id: string
+          created_at: string
+          expires_at: string
+          gate_ids: string[]
+          id: string
+          registered_ids: string[] | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          expires_at?: string
+          gate_ids: string[]
+          id?: string
+          registered_ids?: string[] | null
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          expires_at?: string
+          gate_ids?: string[]
+          id?: string
+          registered_ids?: string[] | null
+        }
+        Relationships: []
+      }
       llm_credentials: {
         Row: {
           created_at: string
@@ -829,6 +857,10 @@ export type Database = {
         Returns: boolean
       }
       is_master_admin: { Args: { _user_id: string }; Returns: boolean }
+      preview_existing_dmrs: {
+        Args: { _actor: string; _gates: string[] }
+        Returns: Json
+      }
       receipt_approval_action: {
         Args: {
           _action: string
@@ -879,6 +911,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      register_existing_dmrs: {
+        Args: { _actor: string; _preview: string; _verified_gates: string[] }
+        Returns: Json
       }
       resolve_login_email: { Args: { _login: string }; Returns: string }
       save_approval_hierarchy: {

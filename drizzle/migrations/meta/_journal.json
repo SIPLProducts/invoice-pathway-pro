@@ -120,6 +120,13 @@
       "when": 1796703427514,
       "tag": "0016_verified_dmr_plant_selection",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796705145820,
+      "tag": "0017_verified_existing_dmr_registration",
+      "breakpoints": true
     }
   ]
 }

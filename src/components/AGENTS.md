@@ -1,0 +1,1 @@
+- Use MessageInfo for long approval, plant, and registration explanations with a short visible condition and click/keyboard/touch Popover details; why: keep warnings readable without hiding the reason an action is blocked.

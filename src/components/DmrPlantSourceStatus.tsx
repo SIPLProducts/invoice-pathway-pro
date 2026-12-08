@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
 import { dmrPlantCommand } from '@/lib/dmrPlantCommands';
 import { toast } from 'sonner';
+import { MessageInfo } from './MessageInfo';
 
 export function DmrPlantSourceStatus({ loading, error, refresh, allowSync = false, onSynced }: { loading: boolean; error: string; refresh: () => void; allowSync?: boolean; onSynced?: () => void }) {
   const { can } = useAuth();
@@ -21,7 +22,7 @@ export function DmrPlantSourceStatus({ loading, error, refresh, allowSync = fals
   }
   return <div className="flex flex-wrap items-center gap-2">
     {loading && <p role="status" className="text-sm text-muted-foreground">Loading DMR plants…</p>}
-    {error && <><p role="alert" className="text-sm text-destructive">{error}</p><Button variant="outline" onClick={refresh}>Retry plants</Button></>}
+    {error && <><MessageInfo summary="DMR plant check failed"><p>{error}</p><p>Resolve the issue above, then retry the plant check. This will not submit or post a receipt.</p></MessageInfo><Button variant="outline" onClick={refresh}>Retry plants</Button></>}
     {allowSync && can('user_management', 'create') && <Button variant="outline" disabled={busy || loading} onClick={() => void sync()}><RefreshCw className={busy ? 'h-4 w-4 animate-spin' : 'h-4 w-4'}/>{busy ? 'Refreshing plants…' : 'Refresh plants from DMR'}</Button>}
   </div>;
 }

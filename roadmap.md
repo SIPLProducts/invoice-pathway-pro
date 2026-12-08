@@ -1,3 +1,8 @@
+# Existing DMR registration and clear information icons
+- [x] Add admin-only preview/confirmed registration of verified current SAP receipts missing app types; preserve known types and history.
+- [x] Show short approval/plant/registration warnings with clickable details; refresh registered types and retain approval guards.
+- [x] Tested actual migration in disposable PostgreSQL (classification, known types, audit, duplicate/stale/expired previews and denied access); isolated server handler checked complete paginated cookie-free reads and denied/failed input. Signed-in desktop/mobile intercepted checks verified missing-type details, confirmed registration, DMR readback, DSR preservation and enabled submission, with no runtime errors or SAP writes. Deployed endpoint checks: anonymous 401, invalid input 400, direct browser RPC 403. Temporary test profile/role removed. No real receipts registered. Live end-to-end SAP registration acceptance remains unverified; frontend requires publishing.
+
 # DMR-sourced approval plants
 - [x] Share complete configured DMR plant extraction, ID mapping, hierarchy/filter/assignment choices and DMR-specific submission selection.
 - [x] Add server-authorized registration and actor-bound SAP plant verification without changing SAP writes or existing plant relationships.

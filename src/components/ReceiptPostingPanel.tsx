@@ -32,6 +32,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
   const [jobs, setJobs] = useState<Posting[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<GrnReceipt | null>(null);
   const [printError, setPrintError] = useState('');
   const [review, setReview] = useState<string | null>(null);
@@ -60,6 +61,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
       if (settings.error) throw settings.error;
       if (currentGate.current !== gateId) return;
       setJobs(loadedJobs); setConfig(settings.data); setLoadedGate(gateId);
+      return loadedJobs;
     }
     catch (e) { if (currentGate.current === gateId) { setLoadedGate(null); setError((e as { message?: string }).message ?? 'Posting status could not be loaded'); } }
   }, [gateId, approval?.plant_id, approval?.receipt_type]);
@@ -151,6 +153,21 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
     }
     void dispatch();
   }, [jobs, approval, apis, busy, can, run, loadedGate, gateId, blocked, target]);
+  async function refreshStatus() {
+    setRefreshing(true);
+    setError('');
+    preparation.current.clear();
+    try {
+      const loaded = await load();
+      if (currentGate.current !== gateId) return;
+      if (!loaded) { toast.error('Posting status could not be refreshed. See the information message.'); return; }
+      if (loaded.some(job => job.state === 'Uncertain' || job.state === 'InFlight')) {
+        toast.warning('Status refreshed: SAP outcome still needs administrator verification. No retry sent.');
+      } else {
+        toast.success('SAP posting status refreshed.');
+      }
+    } finally { if (currentGate.current === gateId) setRefreshing(false); }
+  }
   async function reconcile(job: Posting) {
     setBusy(true);
     try {
@@ -164,7 +181,16 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
   return <section className="space-y-3 border-t pt-3"><h3 className="font-semibold">SAP posting</h3>
     {error && <MessageInfo summary="SAP posting could not proceed."><p className="whitespace-pre-wrap">{error}</p></MessageInfo>}
     {printError && <MessageInfo summary="GRN print form unavailable."><p>{printError}</p><p>No additional SAP posting will be sent. After confirming the Material Document, open All DMR, find this DMR, and choose Reprint GRN from its three-dot menu.</p></MessageInfo>}
-    {blocked && <MessageInfo summary="SAP verification or preparation required."><p>{blocked}</p></MessageInfo>}
+    {blocked && <MessageInfo summary={jobs.some(job => job.kind === target && ['Uncertain', 'InFlight'].includes(job.state)) ? "SAP outcome not confirmed — administrator check required." : "SAP verification or preparation required."}>
+      <p>{blocked}</p>
+      {jobs.some(job => job.kind === target && ['Uncertain', 'InFlight'].includes(job.state)) && <>
+        <p>The portal cannot confirm whether the earlier request created a SAP document. Approval is complete, but another posting is blocked to prevent a duplicate.</p>
+        <p>Ask an administrator to check this DMR in SAP, then click Record checked SAP outcome (Record SAP verification in older versions).</p>
+        <p>If SAP created the document: choose Posted in SAP, enter its actual document number and a verification note, then confirm. Do not post again.</p>
+        <p>Only if SAP confirms no document was created: choose Not posted in SAP, enter the verification note, and confirm. An authorized final approver or SAP posting user can then refresh this approved receipt to resume eligible automatic posting.</p>
+        <p>Refresh only reloads the saved status; it cannot verify SAP or remove this safety lock. You do not need to approve this receipt again.</p>
+      </>}
+    </MessageInfo>}
     {target === 'SES' && needsApprovalSapPreparation(approval, config, jobs) && <div className="space-y-2">
       {!selectedPerformanceDate && <MessageInfo summary="Performance Date required for SES."><p>Select the shared Performance Date to prepare the approved receipt for automatic SES posting. You can also prepare it before final approval in Service Entry; its saved date will be reused. No SAP request is sent without this date.</p></MessageInfo>}
       <label className="block text-sm font-medium" htmlFor="approval-ses-performance-date">Shared Performance Date</label>
@@ -188,7 +214,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
         <Button variant="warning" disabled={busy || note.trim().length < 5 || (outcome === 'Posted' && !document.trim())} onClick={() => void reconcile(job)}>Confirm verified outcome</Button>
       </div>}
     </div>)}
-    <div className="flex items-center gap-1"><Button variant="outline" size="sm" disabled={busy} onClick={() => { preparation.current.clear(); setError(''); void load(); }}>Refresh SAP posting status</Button><InfoIcon label="Refresh SAP posting status"><p>Reloads the portal’s saved SAP posting status. It does not check SAP cancellation evidence or cancel a GRN.</p><p>For a finally approved receipt configured for automatic posting, refreshing can resume eligible preparation or posting through the existing guarded automatic workflow.</p></InfoIcon></div>
+    <div className="flex items-center gap-1"><Button variant="outline" size="sm" disabled={busy || refreshing} onClick={() => void refreshStatus()}>{refreshing ? "Refreshing…" : "Refresh SAP posting status"}</Button><InfoIcon label="Refresh SAP posting status"><p>Reloads the portal’s saved SAP posting status. It does not check SAP cancellation evidence or cancel a GRN.</p><p>For a finally approved receipt configured for automatic posting, refreshing can resume eligible preparation or posting through the existing guarded automatic workflow.</p></InfoIcon></div>
     {receipt && <GrnReceiptPreview receipt={receipt} onClose={() => setReceipt(null)}/>}
   </section>;
 }

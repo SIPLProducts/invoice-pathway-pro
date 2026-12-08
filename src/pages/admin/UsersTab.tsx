@@ -31,6 +31,7 @@ import { useAuth } from "@/lib/auth";
 import { callAdmin, type PlantRow, type RoleRow, type UserRow } from "@/lib/rbac";
 import { useDmrPlants } from '@/hooks/useDmrPlants';
 import { dmrPlantOptions } from '@/lib/dmrPlants';
+import { collectPlantRoles, selectedPlantRolePairs, userPlantLabel, type RolesByPlant } from "@/lib/userPlantRoles";
 import { DmrPlantSourceStatus } from '@/components/DmrPlantSourceStatus';
 
 interface Props {
@@ -53,7 +54,7 @@ interface FormState {
   status: string;
   plant_ids: string[];
   role_ids: string[];
-  roleByPlant: Record<string, string>;
+  roleByPlant: RolesByPlant;
 }
 
 const emptyForm: FormState = {
@@ -102,7 +103,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
 
   const plantName = (id: string) => {
     const p = plants.find((x) => x.id === id);
-    return p ? `${p.code} · ${p.name}` : "—";
+    return p ? userPlantLabel(p) : "—";
   };
   const roleName = (id: string) => roles.find((r) => r.id === id)?.name ?? "—";
   const selectableRoles = useMemo(
@@ -132,8 +133,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
   };
 
   const openEdit = (u: UserRow) => {
-    const roleByPlant: Record<string, string> = {};
-    for (const r of u.roles) if (r.plant_id) roleByPlant[r.plant_id] = r.role_id;
+    const roleByPlant = collectPlantRoles(u.roles);
     const parts = (u.name ?? "").trim().split(/\s+/);
     setForm({
       id: u.id,
@@ -169,7 +169,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
       const role_ids = has ? f.role_ids.filter((r) => r !== id) : [...f.role_ids, id];
       const roleByPlant = { ...f.roleByPlant };
       if (has) {
-        for (const k of Object.keys(roleByPlant)) if (roleByPlant[k] === id) delete roleByPlant[k];
+        for (const k of Object.keys(roleByPlant)) roleByPlant[k] = roleByPlant[k].filter(rid => rid !== id);
       }
       return { ...f, role_ids, roleByPlant };
     });
@@ -196,7 +196,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
 
     if (form.plant_ids.length === 0) e.plants = "Select at least one plant";
     if (form.role_ids.length === 0) e.roles = "Select at least one role";
-    if (form.plant_ids.some((pid) => !form.roleByPlant[pid])) e.rolePerPlant = "Assign a role for each selected plant";
+    if (form.plant_ids.some((pid) => !(form.roleByPlant[pid] ?? []).some(rid => form.role_ids.includes(rid)))) e.rolePerPlant = "Assign at least one role for each selected plant";
 
     setErrors(e);
     if (Object.keys(e).length) {
@@ -210,9 +210,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
   const save = async () => {
     if (!validate()) return;
 
-    const rolePairs = Object.entries(form.roleByPlant)
-      .filter(([, roleId]) => !!roleId)
-      .map(([plantKey, roleId]) => ({ plant_id: plantKey, role_id: roleId }));
+    const rolePairs = selectedPlantRolePairs(form.plant_ids, form.role_ids, form.roleByPlant);
 
     const seen = new Set<string>();
     for (const p of rolePairs) {
@@ -406,7 +404,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
           <DialogHeader>
             <DialogTitle>{form.id ? "Edit user" : "Create user"}</DialogTitle>
             <DialogDescription>
-              USER_ID is generated automatically. Assign plants first, then pick a role for each plant.
+              USER_ID is generated automatically. Assign plants first, then select one or more roles for each plant.
             </DialogDescription>
           </DialogHeader>
 
@@ -584,29 +582,32 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
 
             <div className="space-y-2 rounded-lg border p-3">
               {form.plant_ids.map((pid) => (
-                <div key={pid} className="flex items-center gap-3">
-                  <span className="w-40 shrink-0 text-sm font-medium">{plantName(pid)}</span>
-                  <Select
-                    value={form.roleByPlant[pid] ?? "none"}
-                    onValueChange={(v) =>
-                      setForm((f) => {
-                        const roleByPlant = { ...f.roleByPlant };
-                        if (v === "none") delete roleByPlant[pid];
-                        else roleByPlant[pid] = v;
-                        return { ...f, roleByPlant };
-                      })
-                    }
-                  >
-                    <SelectTrigger className="h-9"><SelectValue placeholder="Select role for this plant" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">No role</SelectItem>
-                      {selectableRoles.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                <div key={pid} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                  <span className="w-24 shrink-0 text-sm font-medium">{plantName(pid)}</span>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="h-auto min-h-9 min-w-0 flex-1 justify-between font-normal" aria-label={`Roles for plant ${plantName(pid)}`}>
+                        <span className="min-w-0 break-words text-left">{(form.roleByPlant[pid] ?? []).length ? (form.roleByPlant[pid] ?? []).map(roleName).join(", ") : "Select roles"}</span>
+                        <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[--radix-popover-trigger-width] p-2" align="start">
+                      <div className="max-h-56 space-y-1 overflow-y-auto">
+                        {selectableRoles.map(r => <label key={r.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
+                          <Checkbox aria-label={`${r.name} for plant ${plantName(pid)}`} checked={(form.roleByPlant[pid] ?? []).includes(r.id)} onCheckedChange={() => setForm(f => {
+                            const selected = f.roleByPlant[pid] ?? [];
+                            const next = selected.includes(r.id) ? selected.filter(id => id !== r.id) : [...selected, r.id];
+                            return { ...f, roleByPlant: { ...f.roleByPlant, [pid]: next } };
+                          })} />
+                          {r.name}
+                        </label>)}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
                 </div>
               ))}
               {form.plant_ids.length === 0 && (
-                <p className="text-sm text-muted-foreground">Please select a plant and assign a role for each plant.</p>
+                <p className="text-sm text-muted-foreground">Please select a plant and assign at least one role for each plant.</p>
               )}
             </div>
             {errors.rolePerPlant && <p className="text-xs text-destructive">{errors.rolePerPlant}</p>}

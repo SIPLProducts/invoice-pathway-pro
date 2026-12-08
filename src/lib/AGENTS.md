@@ -10,3 +10,5 @@
 - Verify cancelled GRNs through server-fetched configured SAP reversals and a service-only atomic transition; preserve prior requests and require a new approval round for automatic reposting so cancellation cannot silently dispatch a write.
 - Share complete configured DMR plant reads for hierarchy, submission, filter and assignment choices; preserve saved IDs and verify each new approval round's SAP plant through a server-only actor-bound check so UI choices cannot bypass plant routing.
 - Keep approval-window cancellation on the existing service-matched transport with confirmation and verification before reposting; why: cancellation and evidence checks must never silently retry SAP writes.
+
+- Group user plant-role assignments as arrays in userPlantRoles and serialize unique selected pairs through the existing admin contract; why: preserve multiple roles per plant on edit without changing authorization storage.

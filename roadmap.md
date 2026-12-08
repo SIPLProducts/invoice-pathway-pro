@@ -1,3 +1,11 @@
+# User plant roles and SAP status refresh
+- [x] Allow multiple selected roles per plant and preserve every saved assignment on edit/save.
+- [x] Remove duplicate plant names and clarify uncertain posting guidance with verified Posted/NotPosted steps.
+- [x] Refresh shows loading and success/failure/unchanged-lock feedback, preserves uncertainty safeguards, and retains eligible automatic resumption. Long information popovers respect available viewport height.
+- [x] 63 focused tests passed: multi-role pair preservation, removed/duplicate pairs, save/reopen, Uncertain/InFlight no-write refresh, read failures, verified NotPosted resumption with exactly one intercepted dispatch, retry of failed read-only preparation, and existing print guards. Signed-in intercepted desktop/mobile browser checks verified multi-role save/readback, simple plant labels, refreshed status notification and on-screen information popovers. No runtime exceptions; live SAP writes blocked.
+- DMR 2007260058 remains Uncertain in the live app records; no SAP outcome was guessed, no real user assignments or receipt records were changed. A checked SAP outcome must be recorded by an administrator before eligible posting can resume. Live SAP acceptance remains unverified; publish frontend to use changes live.
+- Exact changed files: src/pages/admin/UsersTab.tsx; src/lib/userPlantRoles.ts; src/lib/userPlantRoles.test.ts; src/test/userPlantRoles.test.tsx; src/components/ReceiptPostingPanel.tsx; src/test/receiptPostingRefresh.test.tsx; src/components/InfoIcon.tsx; src/lib/AGENTS.md; roadmap.md.
+
 # Posted GRN cancellation and clear information
 - [x] Add confirmed cancellation using the configured service-matched SAP action and preserve verification/repost guards.
 - [x] Clarify check, refresh, recorded outcome, approval status and history with information icons.

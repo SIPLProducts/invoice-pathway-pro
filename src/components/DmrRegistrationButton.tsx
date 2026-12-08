@@ -28,17 +28,17 @@ export function DmrRegistrationButton({ onRegistered }: { onRegistered: () => vo
     try {
       const result = await registrationCommand({ action: 'register', previewId: preview.previewId });
       notifyReceiptUpdate(); onRegistered(); setOpen(false); setPreview(null);
-      toast.success(`${result.registered} existing ${result.registered === 1 ? 'receipt' : 'receipts'} registered as DMR`);
+      toast.success(`${result.registered} existing ${result.registered === 1 ? 'receipt' : 'receipts'} updated to DMR`);
     } catch (e) { setError(e instanceof Error ? e.message : 'Registration failed.'); }
     finally { setBusy(false); }
   }
   return <>
-    <Button variant="outline" size="sm" disabled={busy} onClick={() => void loadPreview()}><ClipboardCheck className="h-4 w-4" aria-hidden="true" />Register existing DMRs</Button>
-    <Dialog open={open} onOpenChange={value => { if (!busy) { setOpen(value); if (!value) { setPreview(null); setError(''); } } }}><DialogContent className="max-h-[85dvh] max-w-xl overflow-auto"><DialogHeader><DialogTitle>Register existing DMRs</DialogTitle><DialogDescription>{busy && !preview ? 'Checking SAP receipts…' : preview ? `${preview.count} ${preview.count === 1 ? 'receipt' : 'receipts'} without a saved type` : 'Registration preview'}</DialogDescription></DialogHeader>
-      <MessageInfo summary="App registration only" destructive={false}><p>Only currently unclassified SAP receipts in this preview will be registered as DMR. Existing DMR, DSR, and DER types remain unchanged.</p><p>This does not create, submit, approve, post, or cancel any SAP document. Existing SAP creator and creation date remain unchanged.</p><p>After registration, reopen the receipt and submit for approval. Your plant assignment and the configured DMR approval levels still apply.</p></MessageInfo>
-      {error && <MessageInfo summary="Registration could not be completed"><p>{error}</p><p>No SAP writes were sent. Check the information above, then preview again if the list or settings changed.</p></MessageInfo>}
-      {preview && (preview.count ? <ul aria-label="Receipts to register" className="max-h-48 overflow-auto rounded-md border p-3 text-sm">{preview.gateIds.map(id => <li key={id}>{id}</li>)}</ul> : <p className="text-sm text-muted-foreground">No unclassified receipts to register.</p>)}
-      <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>Close</Button>{error && <Button variant="outline" disabled={busy} onClick={() => void loadPreview()}>Preview again</Button>}<Button variant="success" disabled={busy || !preview || preview.count === 0 || !!error} onClick={() => void register()}>{busy && preview ? 'Registering…' : 'Confirm registration'}</Button></div>
+    <Button variant="outline" size="sm" disabled={busy} onClick={() => void loadPreview()}><ClipboardCheck className="h-4 w-4" aria-hidden="true" />Update Unknown to DMR</Button>
+    <Dialog open={open} onOpenChange={value => { if (!busy) { setOpen(value); if (!value) { setPreview(null); setError(''); } } }}><DialogContent className="max-h-[85dvh] max-w-xl overflow-auto"><DialogHeader><DialogTitle>Update Unknown to DMR</DialogTitle><DialogDescription>{busy && !preview ? 'Checking SAP receipts…' : preview ? `${preview.count} ${preview.count === 1 ? 'receipt' : 'receipts'} without a saved type` : 'Registration preview'}</DialogDescription></DialogHeader>
+      <MessageInfo summary="Receipt type update only" destructive={false}><p>Only SAP receipts shown as Unknown in this preview will have their missing receipt type saved as DMR. Existing DMR, DSR, and DER types remain unchanged.</p><p>This does not create, submit, approve, post, or cancel any SAP document. Existing SAP creator and creation date remain unchanged.</p><p>After updating, reopen the receipt and submit for approval. Your plant assignment and the configured DMR approval levels still apply.</p></MessageInfo>
+      {error && <MessageInfo summary="DMR update could not be completed"><p>{error}</p><p>No SAP writes were sent. Check the information above, then preview again if the list or settings changed.</p></MessageInfo>}
+      {preview && (preview.count ? <ul aria-label="Receipts to update" className="max-h-48 overflow-auto rounded-md border p-3 text-sm">{preview.gateIds.map(id => <li key={id}>{id}</li>)}</ul> : <p className="text-sm text-muted-foreground">No Unknown receipts need updating.</p>)}
+      <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>Close</Button>{error && <Button variant="outline" disabled={busy} onClick={() => void loadPreview()}>Preview again</Button>}<Button variant="success" disabled={busy || !preview || preview.count === 0 || !!error} onClick={() => void register()}>{busy && preview ? 'Updating…' : 'Confirm DMR update'}</Button></div>
     </DialogContent></Dialog>
   </>;
 }

@@ -1,3 +1,10 @@
+# Update Unknown receipts to DMR
+- [x] Clarify the existing protected All DMR action and approval guidance; retain confirmed saved classification, known types, and automatic list refresh.
+- [x] 28 focused tests passed; signed-in isolated desktop/mobile checks verified preview confirmation, saved DMR readback, DSR preservation, approval submission and information icons. Zero SAP writes or runtime errors; preview build OK.
+- No real receipts updated; administrators must preview and confirm in All DMR. Live SAP registration acceptance remains unverified.
+- Changed files: src/components/DmrRegistrationButton.tsx, src/components/ReceiptApprovalPanel.tsx, src/test/dmrRegistrationButton.test.tsx, roadmap.md and archived approved plan.
+- Existing M8/security and live SAP acceptance remain outside this request.
+
 # Latest successful GRN reprint
 - [x] Read the live configured SAP lookup: 10 rows on one page; 5000001837/1839 are reversed by 5000001838/1842, and 5000001844 / 2026 is active and matches the saved successful posting. Corrected latest-reference selection and request matching without writes.
 - [x] Reprint is shown only for GR POSTED / SES POSTED DMRs and hidden for cancelled, blank and other statuses; errors use a short summary and clickable information details. Preserve DMR-only print scope; no separate SES form.

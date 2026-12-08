@@ -15,6 +15,8 @@ vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ apis: [dmrApi, pos
 vi.mock("@/hooks/useSapGrnPost", () => ({ useSapGrnPost: () => ({ post, prepare, loading: false }) }));
 vi.mock("@/lib/sapConfiguredRead", () => ({ readSapConfigured: read }));
 vi.mock("@/lib/alerts", () => ({ confirmAction: confirm, alertSuccess: success, alertError: error }));
+// Keep successful posting tests isolated from real receipt-history network writes.
+vi.mock("@/lib/receiptHistory", () => ({ recordReceiptEvent: vi.fn().mockResolvedValue(true) }));
 vi.mock("@/lib/sapApisStore", () => ({ getSapApis: () => [] }));
 vi.mock("@/lib/sapApiSchemas", () => ({ buildSchemaFromApi: () => ({ childKey: "_Item" }) }));
 const rows = [

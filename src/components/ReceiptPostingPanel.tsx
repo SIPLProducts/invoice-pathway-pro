@@ -13,12 +13,13 @@ import { receiptDocumentSummary } from '@/lib/receiptWorklist';
 import type { Approval } from '@/lib/receiptApprovals';
 import { toast } from 'sonner';
 import { grnResultDetails, sapResponseDetails } from '@/lib/grnPostResult';
-import { approvalGrnApis, approvalGrnBody, needsApprovalGrnPreparation } from '@/lib/approvalGrnPosting';
+import { approvalSapApis, approvalSapBody, needsApprovalSapPreparation, automaticApprovalTarget, automaticPostingBlock, savedSesPerformanceDate, type ApprovalPostingConfig } from '@/lib/approvalSapPosting';
 import { readSapConfigured } from '@/lib/sapConfiguredRead';
 import { findGrnGate, grnGateReadPath } from '@/lib/grnGateData';
 import { buildSchemaFromApi } from '@/lib/sapApiSchemas';
 import { notifyReceiptUpdate, useReceiptUpdates } from '@/lib/receiptUpdates';
 import { GrnCancellationButton } from './GrnCancellationButton';
+import { MessageInfo } from './MessageInfo';
 
 export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; approval: Approval | null }) {
   const { can } = useAuth();
@@ -33,51 +34,73 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const attempted = useRef(new Set<string>());
   const preparation = useRef(new Set<string>());
+  const controllers = useRef(new Set<AbortController>());
+  const currentGate = useRef(gateId);
+  currentGate.current = gateId;
+  const [config, setConfig] = useState<ApprovalPostingConfig | null>(null);
+  const [performanceDate, setPerformanceDate] = useState('');
   const [loadedGate, setLoadedGate] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    try { setJobs(await loadReceiptPostings(gateId)); setLoadedGate(gateId); }
-    catch (e) { setError((e as { message?: string }).message ?? 'Posting status could not be loaded'); }
+  useEffect(() => {
+    setLoadedGate(null); setConfig(null); setPerformanceDate(''); setError('');
+    return () => { controllers.current.forEach(controller => controller.abort()); controllers.current.clear(); };
   }, [gateId]);
+  const load = useCallback(async () => {
+    try {
+      const [loadedJobs, settings] = await Promise.all([
+        loadReceiptPostings(gateId),
+        approval ? supabase.from('approval_hierarchies').select('posting_kind,posting_mode').eq('plant_id', approval.plant_id).eq('receipt_type', approval.receipt_type).maybeSingle() : Promise.resolve({ data: null, error: null }),
+      ]);
+      if (settings.error) throw settings.error;
+      if (currentGate.current !== gateId) return;
+      setJobs(loadedJobs); setConfig(settings.data); setLoadedGate(gateId);
+    }
+    catch (e) { if (currentGate.current === gateId) { setLoadedGate(null); setError((e as { message?: string }).message ?? 'Posting status could not be loaded'); } }
+  }, [gateId, approval?.plant_id, approval?.receipt_type]);
   useEffect(() => { void load(); }, [load, approval?.updated_at]);
   useReceiptUpdates(() => void load());
+  const target = automaticApprovalTarget(approval, config);
+  const selectedPerformanceDate = performanceDate || savedSesPerformanceDate(jobs);
+  const blocked = automaticPostingBlock(approval, config, jobs);
   useEffect(() => {
-    if (busy || !apis.length || loadedGate !== gateId || approval?.gate_id !== gateId || approval.status !== 'Approved') return;
-    const key = `${gateId}:${approval.round}`;
+    if (busy || !apis.length || loadedGate !== gateId || approval?.gate_id !== gateId || !target || !needsApprovalSapPreparation(approval, config, jobs)) return;
+    if (target === 'SES' && !selectedPerformanceDate) return;
+    const key = `${gateId}:${approval.round}:${target}:${selectedPerformanceDate}`;
     if (preparation.current.has(key)) return;
     preparation.current.add(key);
     const controller = new AbortController();
+    controllers.current.add(controller);
     const timeout = setTimeout(() => controller.abort(), 30000);
     async function prepare() {
       try {
         if (!approval) return;
-        const cfg = await supabase.from('approval_hierarchies').select('posting_kind,posting_mode').eq('plant_id', approval.plant_id).eq('receipt_type', approval.receipt_type).maybeSingle();
-        if (cfg.error) throw cfg.error;
-        if (!needsApprovalGrnPreparation(approval, cfg.data, jobs)) return;
         const role = approval.role_ids[approval.role_ids.length - 1];
         if (!can('grn', 'create')) {
-          if (!role) return;
+          if (!role) throw new Error('Only an authorized final approver or SAP posting user can post this receipt.');
           const allowed = await supabase.rpc('approval_actor_allowed', { _plant: approval.plant_id, _role: role });
           if (allowed.error) throw allowed.error;
-          if (!allowed.data) return;
+          if (!allowed.data) throw new Error('Only an authorized final approver or SAP posting user can post this receipt.');
         }
-        const { api, reader } = approvalGrnApis(apis);
+        const { api, reader } = approvalSapApis(apis, target);
         const schema = buildSchemaFromApi(reader);
         const rows = await readSapConfigured(reader, grnGateReadPath(reader, schema.childKey), controller.signal);
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || currentGate.current !== gateId) return;
         const dmr = findGrnGate(rows, gateId, reader.rowKey || 'gate_id');
         if (!dmr) throw new Error('DMR not found in SAP; no posting sent.');
-        const body = approvalGrnBody(api, dmr, schema.childKey);
-        await postingCommand(gateId, 'GRN', 'prepare', { api, body, automatic: true });
+        const body = approvalSapBody(target, api, dmr, schema.childKey, selectedPerformanceDate);
+        await postingCommand(gateId, target, 'prepare', { api, body, automatic: true });
+        if (currentGate.current !== gateId || controller.signal.aborted) return;
+        setError('');
+        notifyReceiptUpdate();
         await load();
       } catch (e) {
-        setError((e as { message?: string }).message ?? 'Automatic GRN could not be prepared.');
-      } finally { clearTimeout(timeout); }
+        if (!controller.signal.aborted && currentGate.current === gateId) setError((e as { message?: string }).message ?? 'Automatic SAP posting could not be prepared.');
+      } finally { clearTimeout(timeout); controllers.current.delete(controller); }
     }
     void prepare();
     // The per-round attempt is not restarted by rerenders or refresh notifications.
-  }, [approval, apis, busy, can, gateId, jobs, load, loadedGate]);
+  }, [approval, apis, busy, can, gateId, jobs, load, loadedGate, config, target, selectedPerformanceDate]);
   const run = useCallback(async (job: Posting, automatic: boolean) => {
-    if (job.gate_id !== gateId) return;
+    if (job.gate_id !== gateId || currentGate.current !== gateId) return;
     const api = apis.find(a => a.name === job.api_name && a.endpoint === job.endpoint && a.status === 'Active' && a.method === 'POST');
     if (!api) { setError('Prepared SAP action changed or is inactive; review API Settings.'); return; }
     setConfirmation(null);
@@ -97,8 +120,8 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
     } catch (e) { setError((e as { message?: string }).message ?? 'SAP posting failed.'); await load(); } finally { setBusy(false); }
   }, [apis, gateId, load]);
   useEffect(() => {
-    if (busy) return;
-    const job = jobs.find(j => automaticPostingReady(j, approval) && !attempted.current.has(`${j.id}:${j.updated_at}`));
+    if (busy || loadedGate !== gateId || blocked || !target) return;
+    const job = jobs.find(j => j.kind === target && automaticPostingReady(j, approval) && !attempted.current.has(`${j.id}:${j.updated_at}`));
     if (!job || !approval || approval.gate_id !== gateId || !apis.some(a => a.name === job.api_name && a.endpoint === job.endpoint)) return;
     const key = `${job.id}:${job.updated_at}`;
     attempted.current.add(key);
@@ -108,10 +131,10 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
         const result = await supabase.rpc('approval_actor_allowed', { _plant: approval.plant_id, _role: role });
         if (result.error || !result.data) return;
       } else if (!can('grn', 'create')) return;
-      if (job) await run(job, true);
+      if (job && currentGate.current === gateId) await run(job, true);
     }
     void dispatch();
-  }, [jobs, approval, apis, busy, can, run]);
+  }, [jobs, approval, apis, busy, can, run, loadedGate, gateId, blocked, target]);
   async function reconcile(job: Posting) {
     setBusy(true);
     try {
@@ -123,7 +146,13 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
     finally { setBusy(false); }
   }
   return <section className="space-y-3 border-t pt-3"><h3 className="font-semibold">SAP posting</h3>
-    {error && <p role="alert" className="whitespace-pre-wrap text-sm text-destructive">{error}</p>}
+    {error && <MessageInfo summary="SAP posting could not proceed."><p className="whitespace-pre-wrap">{error}</p></MessageInfo>}
+    {blocked && <MessageInfo summary="SAP verification or preparation required."><p>{blocked}</p></MessageInfo>}
+    {target === 'SES' && needsApprovalSapPreparation(approval, config, jobs) && <div className="space-y-2">
+      {!selectedPerformanceDate && <MessageInfo summary="Performance Date required for SES."><p>Select the shared Performance Date to prepare the approved receipt for automatic SES posting. You can also prepare it before final approval in Service Entry; its saved date will be reused. No SAP request is sent without this date.</p></MessageInfo>}
+      <label className="block text-sm font-medium" htmlFor="approval-ses-performance-date">Shared Performance Date</label>
+      <Input id="approval-ses-performance-date" type="date" value={selectedPerformanceDate} disabled={busy} onChange={e => setPerformanceDate(e.target.value)} />
+    </div>}
     {!jobs.length ? <p className="text-sm text-muted-foreground">No prepared posting request.</p> : jobs.map(job => <div key={job.id} className="space-y-2">
       <p className="text-sm font-medium">{job.kind} · {job.mode} · {job.state === 'InFlight' ? 'Sent — awaiting verification' : job.state === 'NeedsPreparation' ? 'Prepare request again' : job.state}</p>
       {job.review_note && <p className="break-words text-sm text-muted-foreground">{job.review_note}</p>}
@@ -141,6 +170,6 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
         <Button variant="warning" disabled={busy || note.trim().length < 5 || (outcome === 'Posted' && !document.trim())} onClick={() => void reconcile(job)}>Confirm verified outcome</Button>
       </div>}
     </div>)}
-    <Button variant="outline" size="sm" disabled={busy} onClick={() => void load()}>Refresh posting status</Button>
+    <Button variant="outline" size="sm" disabled={busy} onClick={() => { preparation.current.clear(); setError(''); void load(); }}>Refresh posting status</Button>
   </section>;
 }

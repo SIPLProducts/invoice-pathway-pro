@@ -19,7 +19,7 @@ export function withSesPerformanceDate<T extends Pick<SesSheet, "items">>(sheet:
 }
 
 /** The SES action contract contains exactly PostingDate and PerformanceDate. */
-export function buildSesPostRequest(sheet: Pick<SesSheet, "items">, now = new Date()): Record<string, string> {
+export function buildSesPostRequest(sheet: { items: Pick<SesItem, "performanceDate">[] }, now = new Date()): Record<string, string> {
   if (!sheet.items.length) throw new Error("Select a DMR with at least one line item before posting.");
   if (sheet.items.some((item) => !item.performanceDate.trim())) {
     throw new Error("Select Performance Date for the line items before posting.");

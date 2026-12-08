@@ -4,7 +4,7 @@
 - Keep approvals separate from SAP statuses and use snapshot sequences with atomic, server-authorized actions; why: stale decisions, plant membership and current-role eligibility must be checked where users cannot bypass them.
 - Reserve GRN/SES posting atomically before the existing transport; prepared payloads stay exact, uncertain requests never auto-retry, and automatic dispatch runs in the approval panel after final approval; why: prevent cross-user duplicate writes without changing middleware contracts.
 
-- Reuse final-approved automatic GRN preparation with server-authorized idempotent reservations and shared receipt-change notifications; why: row approvals must produce documents without duplicate writes or manual reloads.
+- Resolve automatic GRN/SES preparation from the approval's current plant/type configuration, independent of receipt age; preserve selected SES PerformanceDate and server-authorized reservations with receipt-change notifications so all receipt types post without invented values or duplicate writes.
 - Reprint GRN through read-only configured SAP document lookup and reference/year-matched successful requests; why: printing must not replay writes or invent document identifiers and quantities.
 - Verify cancelled GRNs through server-fetched configured SAP reversals and a service-only atomic transition; preserve prior requests and require a new approval round for automatic reposting so cancellation cannot silently dispatch a write.
 - Share complete configured DMR plant reads for hierarchy, submission, filter and assignment choices; preserve saved IDs and verify each new approval round's SAP plant through a server-only actor-bound check so UI choices cannot bypass plant routing.

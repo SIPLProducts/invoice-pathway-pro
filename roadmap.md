@@ -1,3 +1,8 @@
+# Automatic posting for all plants and receipt types
+- [ ] Generalize automatic preparation to the configured GRN/SES target for DMR, DSR, and DER, old and new.
+- [ ] Adopt current automatic settings for safely prepared manual requests; retain final approval, authorization, cancellation and duplicate guards.
+- [ ] Verify focused tests and signed-in intercepted SAP workflows with returned-document refresh; no live SAP writes.
+
 # Existing DMR registration and clear information icons
 - [x] Add admin-only preview/confirmed registration of verified current SAP receipts missing app types; preserve known types and history.
 - [x] Show short approval/plant/registration warnings with clickable details; refresh registered types and retain approval guards.

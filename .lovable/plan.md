@@ -12,13 +12,14 @@
    - Match the exact DMR number and complete Material Document/year references.
    - Group repeated item rows under the same document/year.
    - Exclude cancellation documents and originals whose exact document/year is referenced by a cancellation for this DMR.
-   - Select only one remaining, unambiguous active GRN. For this receipt, verify whether that is **5000001844 / 2026**; do not choose it solely because it is the newest saved number.
-   - Keep blocking when SAP evidence is incomplete, conflicting, includes an unsupported reversal-of-reversal, or leaves multiple active documents. Never guess by date or highest document number.
-3. Open the existing GRN print form using that SAP document and the successful saved request matching its document/year, preserving DMR details, submitted quantities, storage locations and dates. Never use an older cancelled request for the new GRN.
+   - **Reprint the latest successful posting**, using the current successful posting record and its exact SAP-returned document/year. For 2007260079, the current saved reference is **5000001844 / 2026**; confirm that exact document is present and not reversed in SAP before opening the form.
+   - Older documents must not block reprinting when the latest successful posting identifies one exact, SAP-confirmed active document. Never choose by the largest document number or the entered Posting Date.
+   - If no successful saved posting identifies the target, allow reprint only when SAP supplies one unambiguous active document. Keep blocking when the target is missing, reversed, conflicting, has unsupported reversal-of-reversal evidence, or cannot be identified safely.
+3. Open the existing GRN print form showing the **latest successfully posted Material Document and year**, with the successful saved request matching that exact reference, preserving DMR details, submitted quantities, storage locations and dates. Never use an older cancelled request or fall back to an older document when the latest target cannot be verified.
 4. Keep the printer icon and tooltip in the All DMR three-dot menu. Replace the long error notification with a short **GRN reprint unavailable** summary and an information icon containing the precise reason and next step, following the existing message style.
 
 ## Verification
-- Add tests for original → cancellation → repost, repeated item rows, multiple cancellation/repost cycles, exact-year matching, unrelated Gates, conflicting evidence, missing documents and genuinely multiple active GRNs.
+- Add tests for original → cancellation → repost, repeated item rows, multiple cancellation/repost cycles, exact-year matching, unrelated Gates, conflicting evidence and missing documents. Verify the latest saved successful posting is selected even with older SAP documents present; multiple active documents without a safely identified latest posting must remain blocked.
 - Confirm the reprinted document and saved quantities belong to the active posting, not a cancelled predecessor.
 - Exercise All DMR → three dots → Reprint GRN → print preview on signed-in desktop/mobile with intercepted SAP responses. Print, Close and retry must send zero SAP writes.
 - Verify the real read-only lookup for 2007260079 if available; report explicitly if live SAP access prevents confirmation.

@@ -8,9 +8,9 @@ import { GrnReprintButton } from '@/components/GrnReprintButton';
 import type { SapApi } from '@/lib/sapApisStore';
 import type { GrnReceipt } from '@/lib/grnReceipt';
 
-export function DmrRowActions({ row, gateId, displayAvailable, childKey, apis, onHistory, onPreview }: {
+export function DmrRowActions({ row, gateId, displayAvailable, childKey, apis, onHistory, onPreview, onSubmitApproval }: {
   row: Record<string, unknown>; gateId: string; displayAvailable: boolean; childKey?: string;
-  apis: SapApi[]; onHistory: () => void; onPreview: (receipt: GrnReceipt) => void;
+  apis: SapApi[]; onHistory: () => void; onPreview: (receipt: GrnReceipt) => void; onSubmitApproval: () => void;
 }) {
   const [open, setOpen] = useState(false);
   return <Popover open={open} onOpenChange={setOpen}>
@@ -35,10 +35,8 @@ export function DmrRowActions({ row, gateId, displayAvailable, childKey, apis, o
           <TooltipContent>History</TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" asChild>
-            <Link aria-label="Approve" to={`/approvals?gate=${encodeURIComponent(gateId)}`} onClick={() => setOpen(false)}><ClipboardCheck aria-hidden="true" /></Link>
-          </Button></TooltipTrigger>
-          <TooltipContent>Approve</TooltipContent>
+          <TooltipTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" aria-label="Submit for approval" onClick={() => { setOpen(false); onSubmitApproval(); }}><ClipboardCheck aria-hidden="true" /></Button></TooltipTrigger>
+          <TooltipContent>Submit for approval</TooltipContent>
         </Tooltip>
         <GrnReprintButton compact row={row} gateId={gateId} childKey={childKey} apis={apis} onPreview={receipt => { setOpen(false); onPreview(receipt); }} />
       </div>

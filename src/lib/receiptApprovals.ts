@@ -2,11 +2,12 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
 export type Approval = Tables<'receipt_approvals'>;
 export type ApprovalAction = 'submit' | 'approve' | 'reject' | 'resubmit';
+export type ApprovalPanelMode = 'full' | 'submission';
 /** Presentation only; every action is independently authorized by the server. */
-export function approvalControls(approval: Approval | null, userId: string | undefined, dmrView: boolean, approvalsView: boolean, currentActor: boolean) {
+export function approvalControls(approval: Approval | null, userId: string | undefined, dmrView: boolean, approvalsView: boolean, currentActor: boolean, mode: ApprovalPanelMode = 'full') {
   return {
     submit: !approval && dmrView,
-    decide: approval?.status === 'Pending' && approvalsView && currentActor,
+    decide: mode === 'full' && approval?.status === 'Pending' && approvalsView && currentActor,
     resubmit: approval?.status === 'Rejected' && approval.submitted_by === userId && dmrView,
   };
 }

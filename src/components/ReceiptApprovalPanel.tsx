@@ -6,12 +6,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { fetchPlants, fetchRoles, type PlantRow, type RoleRow } from '@/lib/rbac';
-import { approvalAction, approvalControls, type Approval, type ApprovalAction } from '@/lib/receiptApprovals';
+import { approvalAction, approvalControls, type Approval, type ApprovalAction, type ApprovalPanelMode } from '@/lib/receiptApprovals';
 import type { Tables } from '@/integrations/supabase/types';
 import { toast } from 'sonner';
 import { ReceiptPostingPanel } from './ReceiptPostingPanel';
 import { notifyReceiptUpdate, useReceiptUpdates } from '@/lib/receiptUpdates';
-export function ReceiptApprovalPanel({ gateId, onClose, onChanged }: { gateId: string; onClose: () => void; onChanged?: () => void }) {
+export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full' }: { gateId: string; onClose: () => void; onChanged?: () => void; mode?: ApprovalPanelMode }) {
  const { user, can } = useAuth();
  const [approval,setApproval] = useState<Approval|null>(null);
  const [plants,setPlants] = useState<PlantRow[]>([]);
@@ -41,7 +41,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged }: { gateId: s
      }
     }
     let eligible=false;
-    if(a?.status==='Pending') {
+    if(mode === 'full' && a?.status==='Pending') {
      const role=a.role_ids[a.current_level-1];
      if(role){const res=await supabase.rpc('approval_actor_allowed',{_plant:a.plant_id,_role:role});if(res.error) throw res.error;eligible=res.data;}
     }
@@ -50,16 +50,18 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged }: { gateId: s
    finally{if(!cancelled)setLoading(false);}
   }
   void load();return()=>{cancelled=true;};
- },[gateId,version]);
+ },[gateId,version,mode]);
  async function act(action: ApprovalAction) {
+  if (busy || loading || error) return;
+  if ((action === 'submit' && !controls.submit) || (action === 'resubmit' && !controls.resubmit) || ((action === 'approve' || action === 'reject') && !controls.decide)) return;
   setBusy(true);
-  try {await approvalAction(gateId,action,plant||undefined,comment,approval??undefined);setComment('');setVersion(v=>v+1);notifyReceiptUpdate();onChanged?.();toast.success(action==='approve'?'Approval recorded':action==='reject'?'Receipt rejected': 'Receipt submitted for approval');}
+  try {await approvalAction(gateId,action,plant||undefined,comment,approval??undefined);setComment('');setVersion(v=>v+1);notifyReceiptUpdate();onChanged?.();toast.success(action==='approve'?'Approval recorded':action==='reject'?'Receipt rejected': 'Receipt submitted for approval');if(mode === 'submission') onClose();}
   catch(e){toast.error((e as {message?:string}).message??'Action failed');setVersion(v=>v+1);}
   finally{setBusy(false);}
  }
  const roleName=(id:string)=>roles.find(r=>r.id===id)?.name??'Unavailable role';
- const controls=approvalControls(approval,user?.id,can('dmr'),can('approvals'),allowed);
- return <Dialog open onOpenChange={open=>!open&&!busy&&onClose()}><DialogContent className="max-h-[85dvh] max-w-2xl overflow-auto"><DialogHeader><DialogTitle>Receipt approval — {gateId}</DialogTitle><DialogDescription>{approval ? `${approval.receipt_type} · ${plants.find(p=>p.id===approval.plant_id)?.code??'Plant'} · ${approval.status} · Round ${approval.round}` : 'Not submitted'}</DialogDescription></DialogHeader>
+ const controls=approvalControls(approval,user?.id,can('dmr'),can('approvals'),allowed,mode);
+ return <Dialog open onOpenChange={open=>!open&&!busy&&onClose()}><DialogContent className="max-h-[85dvh] max-w-2xl overflow-auto"><DialogHeader><DialogTitle className="break-words pr-6">{mode === 'submission' ? 'Submit for approval' : 'Receipt approval'} — {gateId}</DialogTitle><DialogDescription>{approval ? `${approval.receipt_type} · ${plants.find(p=>p.id===approval.plant_id)?.code??'Plant'} · ${approval.status} · Round ${approval.round}` : 'Not submitted'}</DialogDescription></DialogHeader>
  {loading?<p role="status">Loading approval…</p>:error?<div role="alert">{error}<Button variant="outline" onClick={()=>setVersion(v=>v+1)}>Retry</Button></div>:<>
  {approval ? <ol className="space-y-2">{approval.role_ids.map((id,i)=><li key={id} className="text-sm">{i+1}. {roleName(id)} {approval.status==='Pending'&&i+1===approval.current_level?'— Awaiting decision':''}</li>)}</ol>:can('dmr')&&<Select value={plant} onValueChange={setPlant}><SelectTrigger aria-label="Approval plant"><SelectValue placeholder="Select plant"/></SelectTrigger><SelectContent>{plants.map(p=><SelectItem key={p.id} value={p.id}>{p.code} — {p.name}</SelectItem>)}</SelectContent></Select>}
  {(controls.submit || controls.decide || controls.resubmit)&&<Textarea aria-label="Approval comment" placeholder="Comment / rejection reason" maxLength={2000} value={comment} onChange={e=>setComment(e.target.value)} disabled={busy}/>}
@@ -71,6 +73,6 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged }: { gateId: s
  <h3 className="font-semibold">Decision history</h3>
  {!events.length?<p className="text-sm text-muted-foreground">No decisions recorded.</p>:<ol className="space-y-3">{events.map(e=><li key={e.id} className="border-l-2 border-primary pl-3"><p className="font-medium capitalize">{e.action} · Level {e.level} · Round {e.round}</p><p className="break-all text-xs text-muted-foreground">{new Date(e.created_at).toLocaleString()} · User {e.user_id}</p>{e.comment&&<p className="whitespace-pre-wrap break-words text-sm">{e.comment}</p>}</li>)}</ol>}
  </>}
- <ReceiptPostingPanel gateId={gateId} approval={approval}/>
+ {mode === 'full' && <ReceiptPostingPanel gateId={gateId} approval={approval}/>}
  </DialogContent></Dialog>;
 }

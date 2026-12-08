@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { dmrCreateApi } from "@/lib/dmrHeader";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ReceiptHistoryPanel } from "@/components/ReceiptHistoryPanel";
+import { ReceiptApprovalPanel } from "@/components/ReceiptApprovalPanel";
 import { loadReceiptTypes } from "@/lib/receiptHistory";
 import { receiptEditable, receiptMatches, receiptTypeLabel } from "@/lib/receiptWorklist";
 import { canPrintDmr, postedDmrReceipt, receiptReportMatches, type ReceiptReport } from "@/lib/receiptReports";
@@ -52,6 +53,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [history, setHistory] = useState<Record<string,unknown> | null>(null);
+  const [approvalGate, setApprovalGate] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ row: Record<string, unknown> } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [data, setData] = useState<{
@@ -112,7 +114,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
                 rowFilter={rowFilter}
                 editAllowed={receiptEditable}
                 renderActions={row => <div className="flex flex-wrap items-center gap-2">
-                  {report ? <Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button> : <DmrRowActions row={row} gateId={String(getPath(row, rowKey) ?? '')} displayAvailable={getPath(row, rowKey) !== undefined} childKey={childKey} apis={apis} onHistory={() => setHistory(row)} onPreview={setPrintedGrn} />}
+                  {report ? <Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button> : <DmrRowActions row={row} gateId={String(getPath(row, rowKey) ?? '')} displayAvailable={getPath(row, rowKey) !== undefined} childKey={childKey} apis={apis} onHistory={() => setHistory(row)} onPreview={setPrintedGrn} onSubmitApproval={() => setApprovalGate(String(getPath(row, rowKey) ?? ''))} />}
                   {canPrintDmr(row) && <Button variant="export" size="sm" onClick={() => setPrintedDmr(postedDmrReceipt(row, String(getPath(row,rowKey) ?? ''), childKey))}>Print DMR</Button>}
                 </div>}
                 rowClassName={dmrRowStatusClass}
@@ -230,6 +232,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
       {printedDmr && <GrnReceiptPreview receipt={printedDmr} kind="DMR" onClose={() => setPrintedDmr(null)} />}
       {printedGrn && <GrnReceiptPreview receipt={printedGrn} onClose={() => setPrintedGrn(null)} />}
       {history && <ReceiptHistoryPanel gateId={String(getPath(history, rowKey) ?? "")} status={String(getPath(history, "gate_status") ?? "")} onClose={() => setHistory(null)} />}
+      {approvalGate && <ReceiptApprovalPanel mode="submission" gateId={approvalGate} onClose={() => setApprovalGate(null)} onChanged={() => setRefreshKey(key => key + 1)} />}
     </>
   );
 }

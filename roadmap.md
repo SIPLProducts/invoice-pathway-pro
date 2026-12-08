@@ -348,4 +348,8 @@ Database: narrowly extended existing automatic prepare authorization to the elig
 ## All DMR three-dot actions
 - [x] Place the four existing icons and tooltips in a three-dot panel without changing Reports, Print DMR or SAP behavior; keep pending reprint mounted when closed.
 - [x] Verified opening via click/keyboard, outside/Escape dismissal, four tooltips, Display/Approve navigation, History and desktop/mobile reprinting. Closing during preparation preserved the read; successful preview closed the panel. 16 tests passed; preview build OK; no live SAP writes.
+
+## All DMR approval request submission
+- [x] Replace row approval navigation with submission-only window in All DMR; keep level decisions and SAP posting in Approvals.
+- [x] 38 focused tests passed. Signed-in isolated request stayed in All DMR, handled failure/retry, persisted Pending level 1 in Approvals, blocked duplicate submission and exposed no decision/posting controls in submission mode. Two-level final approval produced exactly one intercepted SAP post and persisted its returned document. Test fixtures removed; no live SAP writes; preview build OK.
 Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/components/ReceiptApprovalPanel.tsx; src/components/ReceiptPostingPanel.tsx; src/hooks/useSapProxy.ts; src/hooks/useMaterialDocuments.ts; src/lib/sapPostingTransport.ts; src/lib/approvalGrnPosting.ts; src/lib/approvalGrnPosting.test.ts; src/lib/receiptUpdates.ts; src/lib/receiptUpdates.test.ts; src/lib/AGENTS.md; roadmap.md; drizzle/migrations/0011_allow_final_approver_automatic_grn_preparation.sql; drizzle/migrations/0012_preserve_original_posting_claim_branch.sql; generated drizzle/migrations/meta/_journal.json and 0011_snapshot.json/0012_snapshot.json.

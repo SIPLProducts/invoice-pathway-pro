@@ -21,4 +21,8 @@ describe('receipt approval action eligibility',()=>{
  it('blocks decisions after rejection',()=>expect(approvalControls(request('Rejected'),'owner',true,true,true).decide).toBe(false));
  it('blocks decisions after final approval',()=>expect(approvalControls(request('Approved'),'owner',true,true,true).decide).toBe(false));
  it('does not resubmit an approved receipt',()=>expect(approvalControls(request('Approved'),'owner',true,true,true).resubmit).toBe(false));
+ it('All DMR submission mode cannot approve or reject even for the current approver',()=>expect(approvalControls(request('Pending'),'owner',true,true,true,'submission').decide).toBe(false));
+ it('All DMR submission mode allows submitting an unsubmitted receipt',()=>expect(approvalControls(null,'owner',true,true,true,'submission').submit).toBe(true));
+ it('All DMR submission mode blocks duplicate submission of a pending receipt',()=>expect(approvalControls(request('Pending'),'owner',true,true,true,'submission').submit).toBe(false));
+ it('All DMR submission mode preserves rejected receipt resubmission by its owner',()=>expect(approvalControls(request('Rejected'),'owner',true,true,true,'submission').resubmit).toBe(true));
 });

@@ -1,1 +1,2 @@
 - Keep deployment templates secret-free and reuse existing backend stacks and canonical migrations; why: copying folders must not recreate volumes or omit authorization upgrades.
+- Generate Backend SQL/function copies with package-backend.py and verify byte parity and SHA256SUMS; why: server packages must not drift from canonical authorization logic.

@@ -8,6 +8,36 @@ import unittest
 ROOT = Path(__file__).resolve().parent
 
 class DeploymentTests(unittest.TestCase):
+    def test_backend_sql_copies_match_canonical_sources(self):
+        for source, category in [('supabase/migrations', 'baseline'), ('drizzle/migrations', 'incremental')]:
+            originals = sorted((ROOT.parent / source).glob('*.sql'))
+            copies = sorted((ROOT / 'Backend/migrations' / category).glob('*.sql'))
+            self.assertEqual([p.name for p in copies], [p.name for p in originals])
+            for original, copy in zip(originals, copies):
+                self.assertEqual(copy.read_bytes(), original.read_bytes())
+
+    def test_backend_functions_include_all_runtime_sources(self):
+        source = ROOT.parent / 'supabase/functions'
+        expected = {p.relative_to(source) for p in source.rglob('*') if p.is_file()
+                    and 'tests' not in p.relative_to(source).parts and not p.name.endswith('.test.ts')}
+        packaged = ROOT / 'Backend/functions'
+        actual = {p.relative_to(packaged) for p in packaged.rglob('*') if p.is_file()}
+        self.assertEqual(actual, expected)
+        for name in expected:
+            self.assertEqual((packaged / name).read_bytes(), (source / name).read_bytes())
+
+    def test_backend_manifest_checks_every_packaged_file(self):
+        import hashlib
+        backend = ROOT / 'Backend'
+        recorded = set()
+        for line in (backend / 'SHA256SUMS').read_text().splitlines():
+            digest, name = line.split('  ', 1)
+            self.assertEqual(hashlib.sha256((backend / name).read_bytes()).hexdigest(), digest)
+            recorded.add(name)
+        expected = {p.relative_to(backend).as_posix() for folder in ('migrations', 'functions')
+                    for p in (backend / folder).rglob('*') if p.is_file()}
+        self.assertEqual(recorded, expected)
+
     def test_environment_routes_are_separate(self):
         for environment, frontend, middleware in [('Quality', 8082, 8080), ('Production', 8083, 8081)]:
             config = (ROOT / 'Nginx' / f'DMR_{environment}').read_text()

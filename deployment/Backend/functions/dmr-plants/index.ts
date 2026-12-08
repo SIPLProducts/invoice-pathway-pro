@@ -1,0 +1,46 @@
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { z } from 'npm:zod@3.25.76';
+import { asRecord, selectDmrApi, plantField, sapPlantCodes, gatePlantCode, readDmrPlants } from '../_shared/dmrPlants.ts';
+
+const input = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('sync') }).strict(),
+  z.object({ action: z.enum(['submit', 'resubmit']), gateId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), plantId: z.string().uuid().optional(), comment: z.string().max(2000).default(''), expectedLevel: z.number().int().optional(), expectedRound: z.number().int().optional() }).strict(),
+]);
+const json = (data: unknown, status=200) => new Response(JSON.stringify(data), {status,headers:{...corsHeaders,'Content-Type':'application/json'}});
+Deno.serve(async req => {
+  if(req.method==='OPTIONS')return new Response('ok',{headers:corsHeaders});
+  if(req.method!=='POST')return json({error:'POST required'},405);
+  try {
+    const url=Deno.env.get('SUPABASE_URL');const anon=Deno.env.get('SUPABASE_ANON_KEY');const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if(!url||!anon||!key)throw new Error('Server configuration unavailable.');
+    const caller=createClient(url,anon,{global:{headers:{Authorization:req.headers.get('Authorization')??''}},auth:{persistSession:false}});
+    const {data:auth,error:authError}=await caller.auth.getUser();
+    if(authError||!auth.user)return json({error:'Sign in to load DMR plants.'},401);
+    const parsed=input.safeParse(await req.json());if(!parsed.success)return json({error:'Invalid plant request.'},400);
+    const body=parsed.data;const actor=auth.user.id;
+    const service=createClient(url,key,{auth:{persistSession:false}});
+    const [{data:profile},permission]=await Promise.all([service.from('profiles').select('status,deleted_at').eq('id',actor).maybeSingle(),service.rpc('has_permission',{_user_id:actor,_screen_key:body.action==='sync'?'user_management':'dmr',_action:body.action==='sync'?'create':'view'})]);
+    if(profile?.status!=='active'||profile.deleted_at||permission.error||permission.data!==true)return json({error:body.action==='sync'?'Plant-create permission required.':'DMR submission permission required.'},403);
+    if(body.action!=='sync'){
+      const {data:receipt,error}=await service.from('receipt_records').select('created_by').eq('gate_id',body.gateId).maybeSingle();
+      if(error||!receipt)return json({error:'Receipt type is Unknown; submission unavailable.'},400);
+      if(body.action==='submit'&&receipt.created_by!==actor){const edit=await service.rpc('has_permission',{_user_id:actor,_screen_key:'dmr',_action:'edit'});if(edit.error||!edit.data)return json({error:'Not allowed to submit this receipt.'},403);}
+      if(body.action==='resubmit'){const {data:a,error:e}=await service.from('receipt_approvals').select('submitted_by').eq('gate_id',body.gateId).maybeSingle();if(e||a?.submitted_by!==actor)return json({error:'Only the submitter may resubmit.'},403);}
+    }
+    const {data:settings,error:settingsError}=await service.from('sap_api_configs').select('name,config').order('created_at');
+    if(settingsError)throw new Error('SAP settings could not be loaded.');
+    const api=selectDmrApi(settings??[]);const connection=asRecord(settings?.find(s=>s.name==='__connection__')?.config);
+    const rows=await readDmrPlants(api,connection);const field=plantField(api);
+    if(body.action==='sync'){
+      const {data:count,error}=await service.rpc('sync_dmr_plants',{_actor:actor,_codes:sapPlantCodes(rows,field)});
+      if(error)throw new Error(error.message);return json({registered:count});
+    }
+    const code=gatePlantCode(rows,body.gateId,String(api.rowKey||'gate_id'),field);
+    const {data:plantId,error:bindError}=await service.rpc('bind_dmr_approval_plant',{_actor:actor,_gate:body.gateId,_code:code});
+    if(bindError)throw new Error(bindError.message);
+    if(body.plantId&&body.plantId!==plantId)return json({error:'The DMR plant changed. Refresh before submitting.'},409);
+    const {data:id,error}=await caller.rpc('receipt_approval_action',{_gate:body.gateId,_action:body.action,_plant:plantId,_comment:body.comment,_expected_level:body.expectedLevel,_expected_round:body.expectedRound});
+    if(error)throw new Error(error.message);return json({approvalId:id,plantId});
+  } catch(e){return json({error:e instanceof Error?e.message:'DMR plants could not be verified.'},400);}
+});

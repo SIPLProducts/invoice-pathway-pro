@@ -52,6 +52,8 @@ The partial SQL shown earlier in chat is **not** the complete multi-target upgra
 
 ## 4. Middleware
 
+The SQL and function sources are now included in [`Backend/`](Backend/README.md). Follow that guide to select only missing migrations and deploy the six functions plus shared dependencies through the existing local runner; copying files alone does not apply migrations or install a runner.
+
 Preserve your working SAP URL, user/password and proxy secret. Compare them privately with `Quality/Middleware/.env.example`; use `SAP_AUTH_MODE=basic_stateless`. Install using `npm ci` inside `/opt/DMR/Quality/Middleware`. No SAP endpoints or payload contracts are changed by this folder.
 
 If the existing middleware already listens on 8080, update/restart its EXISTING service instead of enabling a duplicate. If installing a new service, review `systemd/dmr-middleware-quality.service` and the Node path (`command -v node`), then install it in `/etc/systemd/system/`. The service expects `src/server.js` directly under Middleware. Ensure `www-data` can traverse/read the source and owns the protected `.env` with mode 600. Do not make credentials world-readable.

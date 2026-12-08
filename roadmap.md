@@ -1,3 +1,8 @@
+# Server backend deployment package
+- [x] Package canonical baseline/incremental migrations and all runtime function sources under deployment/Backend.
+- [x] Document prerequisite review, existing local function runner, secret handling and safe verification.
+- [x] Eight offline tests and all 38 file checksums passed; no live database or SAP changes.
+
 # User table and approval configuration controls
 - [x] Compact Plants/Roles popups and nonwrapping user table values.
 - [x] Add posting rows with Manual/GRN/SES target and independent posting modes; preserve existing contracts.

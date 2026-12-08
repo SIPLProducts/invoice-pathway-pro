@@ -1,7 +1,19 @@
-# Clarify cancellation verification
+# Cancel posted GRNs and clarify verification
 
 ## Requested change
 Keep **Verify cancellation for reposting** and add a clickable information icon beside it wherever the shared button appears.
+
+Add **Cancel GRN** beside it in the posted approval window shown in the screenshot, using the existing **Cancel Mat Doc Against DMR** API.
+
+## Cancel GRN flow
+- Show the cancellation action only for a posted GRN and users with the existing GRN write permission; approval permission alone must not grant cancellation access.
+- Clicking **Cancel GRN** opens confirmation showing the DMR number and SAP-returned Material Document/year. No SAP write happens before confirmation.
+- On confirmation, call the saved, active cancellation API through the existing middleware transport, preserving its current request contract and authentication. Disable repeat clicks while working.
+- Display the actual reversal document returned by SAP, record cancellation history through the existing helper, and run the existing cancellation verification before allowing reposting.
+- Refresh the approval window and relevant receipt screens through the existing update notifications; keep the window open so the result is visible.
+- If SAP rejects cancellation, show a short failure with the SAP reason behind an information icon. If the response is uncertain, require verification rather than automatically retrying.
+- If SAP cancellation succeeds but reversal verification fails, distinguish those outcomes: **SAP cancellation succeeded; reposting verification required.** Never replay cancellation because history or verification failed.
+- Do not automatically post again after cancellation; automatic reposting still requires a fresh approval round.
 
 ## Information shown on click
 - **Use only after the GRN has been cancelled in SAP or through Cancel Mat Doc.**
@@ -20,10 +32,14 @@ Keep the visible result short and put the full explanation behind an information
 - Reuse the existing MessageInfo popover pattern in `src/components/GrnCancellationButton.tsx` for accessible click, keyboard and touch details.
 - If needed, add a small presentation-only error classifier in `src/lib/grnCancellation.ts`; retain the original verification reason for details.
 - The shared button is used in Create GRN, approval submission and the approval posting panel, so the explanation will be consistent across these locations.
-- Preserve existing permissions, busy states, success refresh and server verification. No changes to SAP endpoints, requests, cancellation rules, posting safeguards, approval levels or database records.
+- Add a focused cancellation control to `ReceiptPostingPanel.tsx`, reusing `useSapGrnPost`, confirmation alerts, cancellation history, `verifyGrnCancellation` and receipt-update notifications already used by Create GRN.
+- Resolve the configured cancellation action on the posted GRN's service; block missing, inactive or ambiguous matches rather than sending to another service. Keep this scoped to the new control; do not refactor existing GRN/SES action selection.
+- Preserve existing permissions, busy states, success refresh and server verification. No new SAP endpoints, request contracts, middleware changes, cancellation rules, approval levels or database schema changes. Only existing cancellation history and verified-state updates are written when the user confirms cancellation.
 
 ## Verification
 - Run existing cancellation tests and test any added result classification without testing wording or styling.
 - Check the information icon and verification outcomes on desktop and mobile with intercepted SAP responses only.
 - Confirm opening information never sends a verification request, active/unconfirmed failures never unlock reposting, and successful verification still refreshes the current view.
+- Add focused logic tests for posted-only eligibility, existing cancellation permission, service-matched API selection and one cancellation dispatch per confirmation.
+- Verify signed-in confirmation, cancelling the confirmation without a write, SAP success and reversal readback, rejection, uncertain responses, verification failure, screen refresh and reopening without automatic reposting. Check with competing configured SAP actions as well as missing/inactive cancellation settings.
 - No live SAP posting or cancellation during testing.

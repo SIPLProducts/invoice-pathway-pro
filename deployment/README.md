@@ -19,7 +19,7 @@ These are deployment templates, not a replacement Docker stack. No passwords, ke
     DMR_Production
 ```
 
-Quality follows your current Nginx setup: frontend 8082, middleware 8080, backend gateway `http://192.168.1.40:8001`. Production templates reserve frontend 8083 and middleware 8081; check these ports before enabling Production. Its backend address must be supplied separately. Folder names alone do NOT isolate databases or SAP tenants.
+Quality follows your current Nginx setup: frontend 8082, middleware 8080, backend gateway `http://192.168.1.40:8001`. Production uses HTTPS 9000 (or reviewed HTTPS 443), middleware 8081 and a localhost-only gateway 8002; availability is not yet verified on your server. Follow [Production/README.md](Production/README.md) for complete steps and keys. Folder names alone do NOT isolate databases or SAP tenants.
 
 ## 1. Get the latest repository on your local computer
 
@@ -67,7 +67,7 @@ Copy `Nginx/DMR_Quality` to `/opt/DMR/Nginx/DMR_Quality`. Disable the OLD `dmr` 
 - Symlink the selected file into `/etc/nginx/sites-enabled/` if that directory is already included; OR
 - Add `include /opt/DMR/Nginx/DMR_Quality;` inside the `http {}` block of `/etc/nginx/nginx.conf` (and the Production file only when ready).
 
-Do not use both methods. Check for existing 8082/8083 listeners; never replace PMS configuration. Run `sudo nginx -t`, and reload only if it passes: `sudo systemctl reload nginx`.
+Do not use both methods. Check for existing listeners; never replace PMS configuration. Production additionally requires the certificate paths in its template. Run `sudo nginx -t`, and reload only if it passes: `sudo systemctl reload nginx`.
 
 ## 6. Verify without SAP writes
 

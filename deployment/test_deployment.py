@@ -39,11 +39,59 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(recorded, expected)
 
     def test_environment_routes_are_separate(self):
-        for environment, frontend, middleware in [('Quality', 8082, 8080), ('Production', 8083, 8081)]:
+        for environment, frontend, middleware in [('Quality', '8082', 8080), ('Production', '9000 ssl', 8081)]:
             config = (ROOT / 'Nginx' / f'DMR_{environment}').read_text()
             self.assertIn(f'listen {frontend};', config)
             self.assertIn(f'proxy_pass http://127.0.0.1:{middleware}/api/;', config)
             self.assertIn(f'/opt/DMR/{environment}/Frontend/dist;', config)
+
+    def test_production_preserves_backend_paths_on_loopback_gateway(self):
+        config = (ROOT / 'Nginx/DMR_Production').read_text()
+        self.assertIn('location ~ ^/(auth|rest|functions|storage)/v1(?:/|$)', config)
+        self.assertIn('proxy_pass http://127.0.0.1:8002;', config)
+        self.assertNotIn('proxy_pass http://127.0.0.1:8002/;', config)
+
+    def test_production_requires_https_and_matching_origins(self):
+        config = (ROOT / 'Nginx/DMR_Production').read_text()
+        self.assertIn('listen 9000 ssl;', config)
+        self.assertIn('server_name 182.74.18.67;', config)
+        self.assertIn('ssl_certificate_key /etc/nginx/tls/dmr-production/privkey.pem;', config)
+        frontend = (ROOT / 'Production/Frontend/.env.example').read_text()
+        middleware = (ROOT / 'Production/Middleware/.env.example').read_text()
+        backend = (ROOT / 'Production/Backend/.env.example').read_text()
+        origin = 'https://182.74.18.67:9000'
+        self.assertIn(f'VITE_SUPABASE_URL={origin}\n', frontend)
+        self.assertIn(f'ALLOWED_ORIGINS={origin}\n', middleware)
+        self.assertIn(f'APP_BASE_URL={origin}\n', middleware)
+        self.assertIn(f'SITE_URL={origin}\n', backend)
+        self.assertIn(f'API_EXTERNAL_URL={origin}\n', backend)
+        self.assertIn('SAP_AUTH_MODE=basic_stateless\n', middleware)
+
+    def test_port_check_accepts_only_requested_public_ports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ss = Path(tmp) / 'ss'
+            ss.write_text('#!/bin/sh\nexit 0\n')
+            ss.chmod(0o700)
+            env = {**os.environ, 'PATH': tmp + ':' + os.environ['PATH']}
+            script = str(ROOT / 'scripts/check-production-ports.sh')
+            for port in ['443', '9000']:
+                result = subprocess.run(['bash', script, port], env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                for checked in [port, '8081', '8002']:
+                    self.assertIn(f'Port {checked} has no local TCP listener', result.stdout)
+            result = subprocess.run(['bash', script, '8082'], env=env, capture_output=True)
+            self.assertEqual(result.returncode, 2)
+
+    def test_port_check_blocks_existing_listeners(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ss = Path(tmp) / 'ss'
+            ss.write_text('#!/bin/sh\nprintf "LISTEN test\\n"\n')
+            ss.chmod(0o700)
+            result = subprocess.run(['bash', str(ROOT / 'scripts/check-production-ports.sh')],
+                                    env={**os.environ, 'PATH': tmp + ':' + os.environ['PATH']},
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('Port 9000 already has a listener', result.stdout)
 
     def test_upgrade_requires_confirmation(self):
         result = subprocess.run(['bash', str(ROOT / 'scripts/apply-posting-upgrade.sh')], capture_output=True)

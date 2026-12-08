@@ -1,7 +1,12 @@
-# Include inside nginx http {} exactly once; check existing listeners first.
+# HTTPS on 9000; install only after port checks and a trusted certificate exist.
+# For 443 instead, change only listen and use the matching public URL everywhere.
+# Certificate must cover 182.74.18.67 (IP SAN), or replace server_name with its domain.
 server {
-    listen 8083;
-    server_name _;
+    listen 9000 ssl;
+    server_name 182.74.18.67;
+    ssl_certificate /etc/nginx/tls/dmr-production/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/dmr-production/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
     root /opt/DMR/Production/Frontend/dist;
     index index.html;
     location / {
@@ -22,4 +27,16 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 120s;
     }
+    # Preserve the backend gateway prefixes; trailing slash MUST NOT strip them.
+    location ~ ^/(auth|rest|functions|storage)/v1(?:/|$) {
+        proxy_pass http://127.0.0.1:8002;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+    # No public Studio, database, metadata API or Realtime (app does not need it).
+    location /pg/ { return 404; }
 }

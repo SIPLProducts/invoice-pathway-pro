@@ -1,5 +1,9 @@
 # Existing self-hosted backend only
 
+Production setup and Docker isolation checklist: [../README.md](../README.md).
+Use gateway `127.0.0.1:8002` behind public HTTPS and no public database port.
+This package deliberately does not invent a replacement Compose stack or auth-table SQL.
+
 Keep the working Docker compose files, `.env`, named/bind volumes and backups on the server; they are intentionally NOT committed here. Preserve the current container names and runtime project identity until a reviewed migration is complete. Never start a second stack from a copied directory against the original volumes or publish ports already used by PMS/DMR.
 
 Quality currently expects gateway port 8001. A separate Production backend needs distinct project/container names, ports, volumes, signing keys and users; do not invent them or reuse Quality's data for isolation. Check the real stack with `docker compose ps` and `docker inspect` privately before changing anything. Do not share environment or inspect output containing credentials.

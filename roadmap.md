@@ -1,3 +1,11 @@
+# Production deployment on public IP
+- [x] Provide isolated Production environment and HTTPS Nginx templates, port checks and clear server steps.
+- [x] Preserve canonical migrations/functions, authorization, Quality/PMS stacks and secret-free packaging.
+- [x] Run offline deployment tests and record exact changed files.
+- 12 offline tests passed; all 38 canonical checksums matched. Temporary Nginx HTTPS checks passed for frontend, SPA fallback, middleware and unchanged auth/REST/functions/storage paths; all temporary services stopped. Preview build OK.
+- Remote installation is not performed: actual Compose/version/volume review, port/router availability, private Production keys and a trusted IP certificate must be supplied on the server. No policies disabled, Quality/PMS data copied, live SAP writes or paid OCR.
+- Exact changed files: deployment/AGENTS.md; deployment/Nginx/DMR_Production; deployment/Production/Backend/.env.example; deployment/Production/Backend/README.md; deployment/Production/Frontend/.env.example; deployment/Production/Middleware/.env.example; deployment/Production/README.md; deployment/README.md; deployment/scripts/check-production-ports.sh; deployment/test_deployment.py; roadmap.md.
+
 # Server backend deployment package
 - [x] Package canonical baseline/incremental migrations and all runtime function sources under deployment/Backend.
 - [x] Document prerequisite review, existing local function runner, secret handling and safe verification.

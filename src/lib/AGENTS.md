@@ -4,3 +4,4 @@
 - Reserve GRN/SES posting atomically before the existing transport; prepared payloads stay exact, uncertain requests never auto-retry, and automatic dispatch runs in the approval panel after final approval; why: prevent cross-user duplicate writes without changing middleware contracts.
 
 - Reuse final-approved automatic GRN preparation with server-authorized idempotent reservations and shared receipt-change notifications; why: row approvals must produce documents without duplicate writes or manual reloads.
+- Reprint GRN through read-only configured SAP document lookup and reference/year-matched successful requests; why: printing must not replay writes or invent document identifiers and quantities.

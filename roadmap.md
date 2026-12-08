@@ -1,3 +1,8 @@
+# ALL DMR GRN reprint
+- [x] Add a read-only Reprint GRN action using the configured SAP material-document lookup and matching saved posting values; preserve existing Print DMR and SAP contracts.
+- [x] 37 focused tests passed; signed-in desktop/phone intercepted checks verified real-response document matching, posting date, submitted quantities/storage, SAP lookup failure, one Print invocation and no SAP posting from Print/Close. Preview build OK; no live SAP writes or database/settings changes. Live SAP acceptance not verified. Missing/ambiguous documents and mismatched item counts block reprint.
+- Changed files: src/pages/SapGateEntries.tsx; src/components/GrnReprintButton.tsx; src/lib/grnReprint.ts; src/lib/grnReprint.test.ts; src/lib/AGENTS.md; roadmap.md.
+
 # GRN DMR received posting date
 - [x] Map Posting Date from selected DMR Received Date; preserve invoice Document Date, exact JSON and SES.
 - [x] 116 focused tests passed; signed-in desktop/phone selection and one intercepted post each confirmed ReceivedDate and invoice date, with no runtime errors or live SAP writes. Preview build OK. Full suite: 441 passed, two unrelated SES tests failed and reproduced independently; SES code unchanged. No database or saved settings changes.

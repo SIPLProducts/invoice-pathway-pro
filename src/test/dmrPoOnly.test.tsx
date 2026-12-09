@@ -2,6 +2,8 @@ import { fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import DMRNew from "@/pages/DMRNew";
+vi.mock("@/hooks/useDmrDraft", () => ({ useDmrDraft: () => ({ available: false, draft: null, error: "" }) }));
+vi.mock("@/hooks/useDmrInvoiceCheck", () => ({ useDmrInvoiceCheck: () => ({ blocked: false, invoiceKey: "invoice_no", message: "", invalid: false, checking: false }) }));
 
 const { lookup } = vi.hoisted(() => ({ lookup: vi.fn(async () => {}) }));
 vi.mock("@/lib/sapConnection", () => ({ useSapConnection: () => {} }));

@@ -2,6 +2,8 @@ import { fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DMRNew from "@/pages/DMRNew";
+vi.mock("@/hooks/useDmrDraft", () => ({ useDmrDraft: () => ({ available: false, draft: null, error: "" }) }));
+vi.mock("@/hooks/useDmrInvoiceCheck", () => ({ useDmrInvoiceCheck: () => ({ blocked: false, invoiceKey: "invoice_no", message: "", invalid: false, checking: false }) }));
 import { RECEIVED_DATE_ERROR } from "@/lib/dmrReceivedDate";
 
 const { submit, error, config } = vi.hoisted(() => ({ submit: vi.fn(async (_body: Record<string, unknown>) => ({ ok: false })), error: vi.fn(), config: { date: "2026-12-06" } }));

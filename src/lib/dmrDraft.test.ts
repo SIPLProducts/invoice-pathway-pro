@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { deleteDmrDraft, loadDmrDraft, saveDmrDraft, type DmrDraft } from "./dmrDraft";
+
+const draft: DmrDraft = { version: 1, id: "draft-1", apiName: "Create DMR", savedAt: "2026-12-09T06:00:00Z", header: { Plant: "2007", InvoiceNo: "", ReceivedDate: "2026-12-06" }, items: [{ Quantity: "", po_item: "0010" }], lowConfidence: ["Vendor"], ocrApplied: true };
+function storage() {
+  const data = new Map<string, string>();
+  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); }, removeItem: (key: string) => { data.delete(key); } };
+}
+describe("DMR browser drafts", () => {
+  it("saves and resumes incomplete entries and original date/OCR/PO values", () => {
+    const store = storage();
+    saveDmrDraft(store, "user-1", draft);
+    expect(loadDmrDraft(store, "user-1")).toEqual(draft);
+  });
+  it("isolates drafts by signed-in account and updates the same draft slot", () => {
+    const store = storage();
+    saveDmrDraft(store, "user-1", draft);
+    expect(loadDmrDraft(store, "user-2")).toBeNull();
+    saveDmrDraft(store, "user-1", { ...draft, id: "draft-2", header: { InvoiceNo: "INV-002" } });
+    expect(loadDmrDraft(store, "user-1")?.header).toEqual({ InvoiceNo: "INV-002" });
+  });
+  it("deletes only the submitted version and preserves a newer draft from another tab", () => {
+    const store = storage();
+    saveDmrDraft(store, "user-1", { ...draft, id: "draft-2" });
+    expect(deleteDmrDraft(store, "user-1", "draft-1")).toBe(false);
+    expect(loadDmrDraft(store, "user-1")?.id).toBe("draft-2");
+    expect(deleteDmrDraft(store, "user-1", "draft-2")).toBe(true);
+    expect(loadDmrDraft(store, "user-1")).toBeNull();
+  });
+  it("surfaces unavailable storage and rejects damaged drafts", () => {
+    const store = storage();
+    expect(() => saveDmrDraft({ ...store, setItem: () => { throw new Error("Quota exceeded"); } }, "user-1", draft)).toThrow("Quota exceeded");
+    store.setItem("dmr.entryDraft.v1:user-1", '{"version":1}');
+    expect(() => loadDmrDraft(store, "user-1")).toThrow("could not be read");
+    expect(() => saveDmrDraft(store, "", draft)).toThrow("Sign in");
+  });
+  it("does not serialize unrelated connection or credential metadata", () => {
+    const store = storage();
+    saveDmrDraft(store, "user-1", { ...draft, proxySecret: "test-only-not-a-real-secret" } as DmrDraft);
+    expect(store.getItem("dmr.entryDraft.v1:user-1")).not.toContain("proxySecret");
+  });
+});

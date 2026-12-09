@@ -5,6 +5,9 @@ import { vehicleDateTimePair, updateVehicleDateTime } from "@/lib/dmrVehicleDate
 import { DmrVehicleDateTimeField } from "@/components/DmrVehicleDateTimeField";
 import { DmrReceivedDateField } from "@/components/DmrReceivedDateField";
 import { invalidReceivedDate, receivedDateField, RECEIVED_DATE_ERROR } from "@/lib/dmrReceivedDate";
+import { useDmrInvoiceCheck } from "@/hooks/useDmrInvoiceCheck";
+import { useDmrDraft } from "@/hooks/useDmrDraft";
+import { FolderOpen, RefreshCw } from "lucide-react";
 import { useSapConnection } from "@/lib/sapConnection";
 import { buildGateCreatePayload, isGateCreate } from "@/lib/gateCreatePayload";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -300,6 +303,12 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   } | null)?.ocr;
   const [ocrApplied, setOcrApplied] = useState(false);
   const [lowConfidence, setLowConfidence] = useState<string[]>([]);
+  const draftStore = useDmrDraft(receiptType === "DMR");
+  const [activeDraftId, setActiveDraftId] = useState<string>();
+  const [preparing, setPreparing] = useState(false);
+  const submitLock = useRef(false);
+  const formVersion = useRef("");
+  formVersion.current = JSON.stringify([header, items]);
   const markReviewed = (key: string) => setLowConfidence((keys) => keys.filter((keyName) => keyName !== key));
   useEffect(() => {
     if (!ocr || ocrApplied || !api) return;
@@ -325,12 +334,48 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   }, [ocr, api, ocrApplied, itemFields.length]);
 
   const { submit, loading, proxyConfigured } = useSapCreate(api ?? null);
+  const invoiceCheck = useDmrInvoiceCheck(receiptType === "DMR", apis, header, headerFields);
   const poLookup = useSapPoLookup();
   // Reset invalidates pending lookups; keyed sessions isolate late results as well.
   const resetLookup = poLookup.reset;
   useEffect(() => () => resetLookup(), [resetLookup]);
   const dirty = receiptEntryDirty(header, items, { ...emptyRowFromFields(headerFields), ...PO_DEFAULTS }, emptyRowFromFields(itemFields), itemFields.length > 0);
-  useEffect(() => { reportState(dirty, loading); }, [dirty, loading, reportState]);
+  useEffect(() => { reportState(dirty, loading || preparing); }, [dirty, loading, preparing, reportState]);
+
+  const saveDraft = () => {
+    if (!api || !draftStore.available || loading || preparing) return;
+    try {
+      const id = crypto.randomUUID();
+      const keys = new Set(headerFields.map((field) => field.key));
+      draftStore.save({ version: 1, id, apiName: api.name, savedAt: new Date().toISOString(),
+        header: Object.fromEntries(Object.entries(header).filter(([key]) => keys.has(key))),
+        items: items.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => ["po_item", "open_quantity"].includes(key) || itemFields.some((field) => field.key === key)))),
+        lowConfidence, ocrApplied });
+      setActiveDraftId(id);
+      toast.success("DMR draft saved in this browser.");
+    } catch { toast.error("Draft could not be saved. Check that browser storage is available."); }
+  };
+
+  const resumeDraft = async () => {
+    const draft = draftStore.draft;
+    if (!draft || !api || loading || preparing) return;
+    if (draft.apiName !== api.name) { toast.error("This draft belongs to a different Create DMR configuration."); return; }
+    if ((dirty || ocrApplied) && !await confirmAction("Resume saved draft?", "Replace the unsaved entries on this screen with your saved DMR draft?", "Resume Draft", "warning")) return;
+    poLookup.reset();
+    setHeader({ ...emptyRowFromFields(headerFields), ...PO_DEFAULTS, ...dmrOcrHeader(draft.header, draft.items, headerFields) });
+    setItems(draft.items.map((row) => ({ ...emptyRowFromFields(itemFields), ...row })));
+    setLowConfidence(draft.lowConfidence);
+    setOcrApplied(draft.ocrApplied);
+    setActiveDraftId(draft.id);
+    setAttempted(false);
+    toast.success("DMR draft resumed.");
+  };
+
+  const removeDraft = async () => {
+    if (loading || preparing || !await confirmAction("Delete saved DMR draft?", "The entries currently on this screen will stay unchanged.", "Delete Draft", "danger")) return;
+    try { draftStore.remove(); setActiveDraftId(undefined); toast.success("Saved DMR draft deleted."); }
+    catch { toast.error("Draft could not be deleted. Browser storage is unavailable."); }
+  };
 
   const validation = validateReceiptPo(header, items, poLookup.lines, String(header.po_number ?? ""), poLookup);
 
@@ -360,7 +405,9 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const [attempted, setAttempted] = useState(false);
 
   const onSubmit = async () => {
-    if (!api || loading || poLookup.loading) return;
+    if (!api || loading || poLookup.loading || submitLock.current) return;
+    const submittedVersion = formVersion.current;
+    if (invoiceCheck.blocked) { toast.error(invoiceCheck.message || "Check the invoice number before saving DMR."); return; }
     const failures = validation.filter((check) => check.state === "fail");
     if (failures.length) {
       toast.error(failures.map((check) => `${check.label}: ${check.detail}`).join(" — "));
@@ -395,6 +442,14 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       }, 50);
       return;
     }
+    submitLock.current = true;
+    setPreparing(true);
+    try {
+    if (invoiceCheck.needsVerification && !await invoiceCheck.verify()) {
+      toast.error("DMR was not saved. Review the invoice check or changed entries, then try again.");
+      return;
+    }
+    if (formVersion.current !== submittedVersion) { toast.error("Entries changed during the invoice check. Review them and save again."); return; }
     const childKey = api.childKey ?? "_Item";
     // Send only the fields configured on the API, with the values typed on screen.
     const gate = isGateCreate(api.endpoint, childKey);
@@ -422,6 +477,10 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       gate ? { headerFields: [], itemFields: [], childKey } : { headerFields: headerFieldsRaw, itemFields, childKey },
     );
     if (res.ok) {
+      if (receiptType === "DMR" && activeDraftId) {
+        try { draftStore.remove(activeDraftId); }
+        catch { toast.error("DMR was created, but its browser draft could not be removed. Do not save it to SAP again."); }
+      }
       const d = (res.data as Record<string, unknown> | undefined) ?? {};
       const norm = (k: string) => k.toLowerCase().replace(/_/g, "");
       const want = norm(api.rowKey ?? "GateId");
@@ -444,6 +503,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         void alertError("Create failed", [res.error ?? "Failed to create", hint].filter(Boolean).join(" — "));
       }
     }
+    } finally { submitLock.current = false; setPreparing(false); }
   };
 
   return (
@@ -458,7 +518,8 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         title={`New ${receiptType} Entry`}
         actions={
           <div className="flex shrink-0 flex-nowrap items-center gap-2">
-            <Button variant="success" size="sm">
+            <Button variant="success" size="sm" onClick={receiptType === "DMR" ? saveDraft : undefined}
+              disabled={receiptType === "DMR" && (!api || !draftStore.available || loading || preparing)}>
               <Save className="h-4 w-4" />
               Save Draft
             </Button>
@@ -466,20 +527,32 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
               size="sm"
               variant="success"
               onClick={onSubmit}
-              disabled={loading || poLookup.loading || !api}
+              disabled={loading || preparing || poLookup.loading || !api || invoiceCheck.blocked}
             >
               <Send className="h-4 w-4" />
-              {loading ? "Submitting…" : `Save ${receiptType}`}
+              {loading ? "Submitting…" : preparing ? "Checking…" : `Save ${receiptType}`}
             </Button>
           </div>
         }
       />
 
+      {receiptType === "DMR" && (draftStore.draft || draftStore.error) && <div className="mb-4 flex flex-wrap items-center gap-2 border-b pb-3">
+        <p className="mr-auto text-sm text-muted-foreground">{draftStore.error || "Saved DMR draft"}</p>
+        {draftStore.draft && <Button type="button" variant="outline" size="sm" disabled={loading || preparing} onClick={() => void resumeDraft()}>
+          <FolderOpen className="h-4 w-4" />Resume Draft</Button>}
+        <Button type="button" variant="outline" size="icon" title="Delete Draft" aria-label="Delete Draft" disabled={loading || preparing} onClick={() => void removeDraft()}>
+          <Trash2 className="h-4 w-4" /></Button>
+      </div>}
+      {invoiceCheck.blocked && !invoiceCheck.checking && <div className="mb-3 flex items-center gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={preparing || loading} onClick={invoiceCheck.retry}>
+          <RefreshCw className="h-4 w-4" />Recheck invoice</Button>
+      </div>}
+
       <div role="radiogroup" aria-label="Receipt type" className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
         {RECEIPT_TYPES.map((type) => (
           <Button key={type.id} type="button" role="radio" aria-checked={receiptType === type.id}
             variant={receiptType === type.id ? "default" : "outline"}
-            disabled={loading || switching} className="h-auto min-h-11 justify-start whitespace-normal px-3 py-2 text-left"
+            disabled={loading || preparing || switching} className="h-auto min-h-11 justify-start whitespace-normal px-3 py-2 text-left"
             onClick={() => void onSwitch(type.id)}>
             <span className="font-semibold">{type.id}</span><span className="text-xs">{type.name}</span>
           </Button>
@@ -555,7 +628,9 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                           </>
                         ) : (
                           <Field label={`${field.label}${field.required ? " *" : ""}`}>
-                            <FieldInput field={field} restrictReceivedDate={receiptType === "DMR" && receivedDateField(headerFields)?.key === field.key} attempted={attempted} lowConfidence={lowConfidence.includes(field.key)}
+                            <FieldInput field={field} fieldError={field.key === invoiceCheck.invoiceKey && invoiceCheck.invalid ? invoiceCheck.message : undefined}
+                              fieldStatus={field.key === invoiceCheck.invoiceKey && invoiceCheck.checking ? invoiceCheck.message : undefined}
+                              restrictReceivedDate={receiptType === "DMR" && receivedDateField(headerFields)?.key === field.key} attempted={attempted} lowConfidence={lowConfidence.includes(field.key)}
                               value={header[field.key]} onChange={(value) => {
                                 markReviewed(field.key);
                                 setHeader((current) => ({ ...current, [field.key]: value }));
@@ -570,7 +645,9 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                 {formFields.extras.length > 0 && <Grid>
                   {formFields.extras.map((field) => (
                     <Field key={field.key} label={`${field.label || field.key}${field.required ? " *" : ""}`}>
-                      <FieldInput field={field} restrictReceivedDate={receiptType === "DMR" && receivedDateField(headerFields)?.key === field.key} attempted={attempted} lowConfidence={lowConfidence.includes(field.key)}
+                      <FieldInput field={field} fieldError={field.key === invoiceCheck.invoiceKey && invoiceCheck.invalid ? invoiceCheck.message : undefined}
+                        fieldStatus={field.key === invoiceCheck.invoiceKey && invoiceCheck.checking ? invoiceCheck.message : undefined}
+                        restrictReceivedDate={receiptType === "DMR" && receivedDateField(headerFields)?.key === field.key} attempted={attempted} lowConfidence={lowConfidence.includes(field.key)}
                         value={header[field.key]} onChange={(value) => {
                           markReviewed(field.key);
                           setHeader((current) => ({ ...current, [field.key]: value }));
@@ -697,6 +774,8 @@ function FieldInput({
   attempted = false,
   lowConfidence = false,
   restrictReceivedDate = false,
+  fieldError,
+  fieldStatus,
 }: {
   field: FieldDef;
   value: string | number | boolean | undefined;
@@ -705,17 +784,19 @@ function FieldInput({
   attempted?: boolean;
   lowConfidence?: boolean;
   restrictReceivedDate?: boolean;
+  fieldError?: string;
+  fieldStatus?: string;
 }) {
   const base = `${compact ? "h-8" : "h-9"} min-w-0 w-full rounded-md border-b bg-background px-2.5 text-sm outline-none`;
   const v = value ?? (field.type === "number" ? 0 : field.type === "boolean" ? false : "");
   const quantity = isQuantityField(field.key);
   const quantityInvalid = quantity && attempted && String(v).trim() !== "" && !isValidQuantity(v);
   const receivedInvalid = restrictReceivedDate && invalidReceivedDate(v);
-  const invalid = missingRequired(v, Boolean(field.required), attempted) || quantityInvalid || receivedInvalid;
+  const invalid = missingRequired(v, Boolean(field.required), attempted) || quantityInvalid || receivedInvalid || Boolean(fieldError);
   const errorId = useId();
   const confidenceId = useId();
   const describedBy = [invalid ? errorId : "", lowConfidence ? confidenceId : ""].filter(Boolean).join(" ") || undefined;
-  const error = invalid ? <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">{receivedInvalid ? RECEIVED_DATE_ERROR : quantityInvalid ? "Enter a quantity of 0 or more." : `${field.label || field.key} is required.`}</p> : null;
+  const error = invalid ? <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">{fieldError || (receivedInvalid ? RECEIVED_DATE_ERROR : quantityInvalid ? "Enter a quantity of 0 or more." : `${field.label || field.key} is required.`)}</p> : null;
   const confidenceWarning = lowConfidence
     ? <p id={confidenceId} className="mt-1 whitespace-normal text-[11px] font-medium text-warning">Low OCR confidence — review this value.</p>
     : null;
@@ -791,7 +872,7 @@ function FieldInput({
       value={String(v)}
       step={field.type === "number" ? "any" : undefined}
       onChange={(e) => onChange(coerce(e.target.value, field.type))}
-    />{error}{confidenceWarning}</>
+    />{error}{fieldStatus && <p role="status" className="mt-1 text-xs text-muted-foreground">{fieldStatus}</p>}{confidenceWarning}</>
   );
 }
 

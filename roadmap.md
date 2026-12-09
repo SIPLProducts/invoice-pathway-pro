@@ -1,3 +1,8 @@
+# Create DMR duplicate invoices and browser draft
+- [x] Check every configured All DMR page for the same Plant + Vendor Code + Invoice Number; block duplicates and failed/unsettled checks in the field and Save DMR preflight. The Cloud Get DMR List endpoint has no configured filter; server-specific filters remain unchanged.
+- [x] Save one user-scoped browser draft with explicit resume/delete, incomplete-entry support and version-matched successful-save cleanup; no SAP writes from draft actions.
+- [x] 80 focused regression tests passed. Signed-in desktop/mobile intercepted checks verified page-2 duplicate blocking, clear field errors, draft reload/resume/update/delete, read-failure retry and exactly one simulated SAP create with draft cleanup; zero runtime errors or live SAP/database writes. Preview build OK.
+
 # Create DMR Received Date
 - [x] Restrict the Shadcn picker and Save DMR validation to today and the previous two local calendar days, preserving configured SAP keys and other receipt/date screens.
 - [x] 17 focused date/form tests passed; signed-in desktop/mobile checks confirmed only December 7–9 enabled on December 9 and selected dates read back correctly. Preview build OK; no live SAP writes.

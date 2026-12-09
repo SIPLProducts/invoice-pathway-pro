@@ -1,3 +1,9 @@
+# Approver matrix and request stage
+- [x] Replace inline table with an Approver matrix button and read-only popup showing eligible people, actual approvers, current/next stages and rejection.
+- [x] Derive recorded actors from current-round history including decisions without comments; retain existing protected reads and keep Review/comments unchanged.
+- [x] Signed-in real DMR matrix verified with names/IDs and current final-level stage; desktop/phone intercepted checks verified actual approval author, older-round exclusion, multiple eligible people, empty assignments, rejection/completion, retry/refresh and unchanged comments. No runtime errors, approval decisions or SAP writes; background settings/log writes blocked.
+- [x] 52 focused approval/matrix regression tests passed, including missing rejection-author evidence; preview build OK. No database, middleware or SAP contract changes.
+
 # Approver table beside comments
 - [x] Add paired receipt-scoped approver names/SAP User IDs, preserve eligibility and existing names, and display every level beside Approval comments.
 - [x] Remove duplicate Decision history from Review without deleting stored history or changing actions.

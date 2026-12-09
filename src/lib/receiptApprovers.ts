@@ -13,7 +13,7 @@ export function receiptApproverRows(rows: ReceiptApprovers[], approval: Approval
     const status = approvalLevelStatus(approval, level);
     if (people?.length) return people.map(person => ({ level, current, status, name: person.name || 'Name unavailable', userId: person.sap_user_id || 'Unavailable' }));
     if (!people && row?.names.length) return row.names.map(name => ({ level, current, status, name, userId: 'Unavailable' }));
-    return [{ level, current, status, name: row ? 'No active approver assigned' : 'Approver details unavailable', userId: '—' }];
+    return [{ level, current, status, name: row ? approval.approver_user_ids ? 'Selected approver unavailable' : 'No active approver assigned' : 'Approver details unavailable', userId: '—' }];
   });
 }
 
@@ -40,6 +40,11 @@ export async function loadReceiptApprovers(gates: string[]): Promise<ReceiptAppr
 export function approverNames(rows: ReceiptApprovers[], approval: Approval, level = approval.current_level): string {
   const row = rows.find(x => x.gate_id === approval.gate_id && x.level === level && x.role_id === approval.role_ids[level - 1]);
   return row ? row.names.length ? row.names.join(', ') : 'No active approver assigned' : 'Approver names unavailable';
+}
+
+export function approverIdentityLabel(rows: ReceiptApprovers[], approval: Approval, level = approval.current_level): string {
+  return receiptApproverRows(rows, approval).filter(x => x.level === level)
+    .map(x => x.userId === '—' ? x.name : `${x.userId} · ${x.name}`).join('; ');
 }
 
 export function approvalLevelStatus(approval: Approval, level: number) {

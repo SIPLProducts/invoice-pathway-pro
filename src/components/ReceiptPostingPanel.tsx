@@ -10,7 +10,7 @@ import { automaticPostingReady, loadReceiptPostings, postingCommand, postingStat
 import { executeSapPosting } from '@/lib/sapPostingTransport';
 import { recordReceiptEvent } from '@/lib/receiptHistory';
 import { receiptDocumentSummary } from '@/lib/receiptWorklist';
-import type { Approval } from '@/lib/receiptApprovals';
+import { receiptActorAllowed, type Approval } from '@/lib/receiptApprovals';
 import { toast } from 'sonner';
 import { sapResponseDetails } from '@/lib/grnPostResult';
 import { approvalSapApis, approvalSapBody, needsApprovalSapPreparation, automaticApprovalTargets, automaticPostingBlock, savedSesPerformanceDate, type ApprovalPostingConfig } from '@/lib/approvalSapPosting';
@@ -135,12 +135,8 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
           if (kind === 'SES' && !date) continue;
           let job = snapshot.jobs.find(row => row.kind === kind);
           try {
-            const role = approval?.role_ids[approval.role_ids.length - 1];
             if (!can('grn', 'create')) {
-              if (!role || !approval) continue;
-              const allowed = await supabase.rpc('approval_actor_allowed', { _plant: approval.plant_id, _role: role });
-              if (allowed.error) throw allowed.error;
-              if (!allowed.data) continue;
+              if (!approval || !await receiptActorAllowed(gateId, approval.role_ids.length)) continue;
             }
             if (needsApprovalSapPreparation(approval, setting, snapshot.jobs)) {
               const key = `${gateId}:${approval?.round}:${kind}:${date}`;

@@ -2,7 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import type { RoleRow } from './rbac';
 
-export interface ApprovalPerson { name: string; sap_user_id: string }
+export interface ApprovalPerson { user_id?: string; name: string; sap_user_id: string }
 export interface PlantApprovalPeople { role_id: string; people: ApprovalPerson[] }
 export interface DecisionHistoryEntry {
   id: string; action: string; level: number; round: number; comment: string; created_at: string;
@@ -28,8 +28,8 @@ export async function loadPlantApprovalPeople(plant: string): Promise<PlantAppro
   return data.map(row => {
     if (!object(row) || typeof row.role_id !== 'string' || !Array.isArray(row.people)) throw new Error('Invalid approver details');
     const people = row.people.map(p => {
-      if (!object(p) || typeof p.name !== 'string' || typeof p.sap_user_id !== 'string') throw new Error('Invalid approver identity');
-      return { name: p.name, sap_user_id: p.sap_user_id };
+      if (!object(p) || typeof p.user_id !== 'string' || typeof p.name !== 'string' || typeof p.sap_user_id !== 'string') throw new Error('Invalid approver identity');
+      return { user_id: p.user_id, name: p.name, sap_user_id: p.sap_user_id };
     });
     return { role_id: row.role_id, people };
   });

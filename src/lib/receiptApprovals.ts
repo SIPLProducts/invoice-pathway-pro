@@ -4,6 +4,11 @@ import { dmrPlantCommand } from './dmrPlantCommands';
 export type Approval = Tables<'receipt_approvals'>;
 export type ApprovalAction = 'submit' | 'approve' | 'reject' | 'resubmit';
 export type ApprovalPanelMode = 'full' | 'submission';
+export async function receiptActorAllowed(gate: string, level: number): Promise<boolean> {
+  const { data, error } = await supabase.rpc('receipt_approval_actor_allowed', { _gate: gate, _level: level });
+  if (error) throw error;
+  return data === true;
+}
 /** Presentation only; every action is independently authorized by the server. */
 export function approvalControls(approval: Approval | null, userId: string | undefined, dmrView: boolean, approvalsView: boolean, currentActor: boolean, mode: ApprovalPanelMode = 'full', cancelledGrn = false) {
   return {

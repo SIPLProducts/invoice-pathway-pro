@@ -162,6 +162,13 @@
       "when": 1796806723898,
       "tag": "0022_receipt_approver_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796808347329,
+      "tag": "0023_selected_approval_users",
+      "breakpoints": true
     }
   ]
 }

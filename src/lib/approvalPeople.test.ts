@@ -5,7 +5,7 @@ const {rpc}=vi.hoisted(()=>({rpc:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc}}));
 beforeEach(()=>rpc.mockReset());
 const role={id:'r1',status:'active',deleted_at:null} as RoleRow;
-const people=[{role_id:'r1',people:[{name:'Sunil Kumar',sap_user_id:'0056'},{name:'Approver 2',sap_user_id:'002'}]}];
+const people=[{role_id:'r1',people:[{user_id:'user56',name:'Sunil Kumar',sap_user_id:'0056'},{user_id:'user2',name:'Approver 2',sap_user_id:'002'}]}];
 const event={id:'event',action:'approve',level:1,round:1,comment:'Accepted',created_at:'2026-12-09T08:00:00Z',name:'Original Approver',sap_user_id:'001'};
 it('only permits roles with eligible people',()=>{
  expect(canSelectApprovalRole(role,people)).toBe(true);

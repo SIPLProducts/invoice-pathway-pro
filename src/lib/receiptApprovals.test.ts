@@ -1,7 +1,7 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 const {rpc,invoke}=vi.hoisted(()=>({rpc:vi.fn(),invoke:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc,functions:{invoke}}}));
-import { approvalAction, approvalControls, type Approval } from './receiptApprovals';
+import { approvalAction, approvalControls, receiptActorAllowed, type Approval } from './receiptApprovals';
 describe('approval action contract', () => {
  beforeEach(()=>{rpc.mockReset();rpc.mockResolvedValue({error:null});invoke.mockReset();invoke.mockResolvedValue({data:{approvalId:'A1'},error:null});});
  it('verifies the selected DMR plant server-side before submission',async()=>{await approvalAction('G1','submit','P1');expect(invoke).toHaveBeenCalledWith('dmr-plants',expect.objectContaining({body:expect.objectContaining({action:'submit',gateId:'G1',plantId:'P1'})}));expect(rpc).not.toHaveBeenCalled();});
@@ -10,6 +10,17 @@ describe('approval action contract', () => {
  it('reverifies the plant when resubmitting with the rejected version',async()=>{await approvalAction('G1','resubmit',undefined,'Corrected',{current_level:2,round:1} as Approval);expect(invoke).toHaveBeenCalledWith('dmr-plants',expect.objectContaining({body:expect.objectContaining({action:'resubmit',expectedLevel:2,expectedRound:1})}));expect(rpc).not.toHaveBeenCalled();});
  it('does not fall back to unverified submission after plant verification fails',async()=>{invoke.mockResolvedValue({data:{error:'DMR plant differs'},error:null});await expect(approvalAction('G1','submit','P2')).rejects.toThrow('DMR plant differs');expect(rpc).not.toHaveBeenCalled();});
  it('propagates server rejection without claiming success',async()=>{rpc.mockResolvedValue({error:new Error('Not authorized')});await expect(approvalAction('G1','approve')).rejects.toThrow('Not authorized');});
+ it('checks the specific receipt and level rather than authorizing everyone sharing the role',async()=>{
+  rpc.mockResolvedValue({data:true,error:null});
+  expect(await receiptActorAllowed('2007260081',2)).toBe(true);
+  expect(rpc).toHaveBeenCalledWith('receipt_approval_actor_allowed',{_gate:'2007260081',_level:2});
+  rpc.mockResolvedValue({data:false,error:null});
+  expect(await receiptActorAllowed('2007260081',2)).toBe(false);
+ });
+ it('does not authorize a decision when the selected-user eligibility read fails',async()=>{
+  rpc.mockResolvedValue({data:null,error:new Error('Eligibility unavailable')});
+  await expect(receiptActorAllowed('2007260081',1)).rejects.toThrow('Eligibility unavailable');
+ });
 });
 describe('receipt approval action eligibility',()=>{
  const request=(status:string)=>({status,submitted_by:'owner'} as Approval);

@@ -1,3 +1,12 @@
+# Specific users at approval levels
+- [x] Replace role-only choices with eligible user/role choices; display only the selected identity and support distinct users sharing a role.
+- [x] Save and snapshot user assignments; enforce assigned-user eligibility across decisions, inbox and posting authorization while preserving legacy rounds.
+- [x] Package the Production update and verify SQL, focused tests and signed-in desktop/mobile save/readback without live SAP or real approval writes.
+
+- 130 focused approval/posting regressions and 12 deployment checks passed; all 43 canonical files packaged. Disposable PostgreSQL verified same-role user saves/readback, per-round snapshots, unselected-user rejection, next-level routing, stale rounds, new-round assignments, posting reservations, legacy compatibility and grants.
+- Signed-in real-user choices and legacy Review/matrix checked; intercepted two-user same-role save/readback, duplicate disabling, paired reorder, phone layout, error/retry and selected current/next matrix verified without runtime errors, real hierarchy saves, approval decisions or SAP writes. Preview build OK.
+- Separate Production rollout requires the operator to back up, verify prerequisites through 0022, apply packaged 0023 and deploy the frontend. Remote server access is not available here. Existing hierarchies need explicit user selections before new rounds; existing role-based rounds are unchanged.
+
 # Clear hierarchy role/person details
 - [x] Keep role selectors/options role-only and show each eligible person's Role, User ID and Name below the selected level; preserve loading/errors, missing assignments and disabled roles.
 - [x] Nine hierarchy/eligibility regressions passed; signed-in real role-only selector and labelled people verified on desktop/phone. Eight ineligible role options remain disabled; intercepted long-name, empty-assignment, error/retry checks passed without overflow or runtime errors. No hierarchy saves or SAP writes; background settings/log writes blocked. Preview build OK.

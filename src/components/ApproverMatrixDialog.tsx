@@ -15,7 +15,7 @@ function LevelPeople({ level }: { level: Matrix['levels'][number] }) {
 }
 
 export function ApproverMatrixDialog({ gateId, onClose }: { gateId:string; onClose:()=>void }) {
-  const [data,setData]=useState<{ matrix:Matrix; round:number }|null>(null);
+  const [data,setData]=useState<{ matrix:Matrix; round:number; roleBased:boolean }|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
   const [version,setVersion]=useState(0);
@@ -30,7 +30,7 @@ export function ApproverMatrixDialog({ gateId, onClose }: { gateId:string; onClo
         ]);
         if(result.error)throw result.error;
         if(!result.data)throw new Error('Approval request unavailable');
-        if(!cancelled)setData({matrix:approvalMatrix(result.data,approvers,history),round:result.data.round});
+        if(!cancelled)setData({matrix:approvalMatrix(result.data,approvers,history),round:result.data.round,roleBased:!result.data.approver_user_ids});
       } catch { if(!cancelled)setError('Approver matrix could not be loaded.'); }
       finally { if(!cancelled)setLoading(false); }
     }
@@ -38,7 +38,7 @@ export function ApproverMatrixDialog({ gateId, onClose }: { gateId:string; onClo
   },[gateId,version]);
   return <Dialog open onOpenChange={open=>{if(!open)onClose();}}><DialogContent className="max-h-[85dvh] max-w-4xl overflow-y-auto"><DialogHeader><DialogTitle className="break-words pr-6">Approver matrix — {gateId}</DialogTitle><DialogDescription>{data ? `Round ${data.round} · ${data.matrix.summary}` : 'Approval stages'}</DialogDescription></DialogHeader>
     {loading ? <p role="status">Loading approver matrix…</p> : error ? <div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm text-destructive">{error}</p><Button variant="outline" onClick={()=>setVersion(x=>x+1)}>Retry</Button></div> : data && <>
-      <div className="flex items-start justify-between gap-3"><div className="min-w-0 space-y-2 text-sm">
+      {data.roleBased&&<p className="text-sm text-muted-foreground">Role-based approval round</p>}<div className="flex items-start justify-between gap-3"><div className="min-w-0 space-y-2 text-sm">
         {data.matrix.current ? <><p className="font-semibold text-primary">Currently with · Level {data.matrix.current.level}</p><LevelPeople level={data.matrix.current}/>{data.matrix.next ? <><p className="font-medium">Next level · Level {data.matrix.next.level}</p><LevelPeople level={data.matrix.next}/></> : <p className="text-muted-foreground">Final level</p>}</> : <p className="font-semibold">{data.matrix.summary}</p>}
       </div><Button variant="outline" size="icon" aria-label="Refresh approver matrix" title="Refresh approver matrix" onClick={()=>setVersion(x=>x+1)}><RefreshCw aria-hidden="true" className="h-4 w-4"/></Button></div>
       <table aria-label="Approval level matrix" className="w-full table-fixed text-left text-xs sm:text-sm"><colgroup><col className="w-[12%]"/><col className="w-[14%]"/><col className="w-[24%]"/><col className="w-[25%]"/><col className="w-[25%]"/></colgroup><thead className="border-b text-muted-foreground"><tr>{['Level','User ID','Name','Approved by','Stage'].map(label=><th key={label} scope="col" className="break-words px-1 py-2 font-medium sm:px-2">{label}</th>)}</tr></thead><tbody>{data.matrix.levels.map(level=><tr key={level.level} aria-current={level.current?'step':undefined} className={`border-b ${level.current?'bg-muted text-primary':''}`}>

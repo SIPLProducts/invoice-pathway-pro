@@ -58,6 +58,7 @@ export type Database = {
       }
       approval_hierarchies: {
         Row: {
+          approver_user_ids: string[] | null
           id: string
           plant_id: string
           posting_kind: string
@@ -69,6 +70,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          approver_user_ids?: string[] | null
           id?: string
           plant_id: string
           posting_kind?: string
@@ -79,6 +81,7 @@ export type Database = {
           updated_by: string
         }
         Update: {
+          approver_user_ids?: string[] | null
           id?: string
           plant_id?: string
           posting_kind?: string
@@ -354,6 +357,7 @@ export type Database = {
       }
       receipt_approvals: {
         Row: {
+          approver_user_ids: string[] | null
           created_at: string
           current_level: number
           gate_id: string
@@ -368,6 +372,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          approver_user_ids?: string[] | null
           created_at?: string
           current_level?: number
           gate_id: string
@@ -381,6 +386,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          approver_user_ids?: string[] | null
           created_at?: string
           current_level?: number
           gate_id?: string
@@ -841,6 +847,10 @@ export type Database = {
         Args: { _plant: string; _role: string }
         Returns: boolean
       }
+      approval_user_eligible: {
+        Args: { _plant: string; _role: string; _user: string }
+        Returns: boolean
+      }
       bind_dmr_approval_plant: {
         Args: { _actor: string; _code: string; _gate: string }
         Returns: string
@@ -909,6 +919,10 @@ export type Database = {
         }
         Returns: string
       }
+      receipt_approval_actor_allowed: {
+        Args: { _gate: string; _level: number }
+        Returns: boolean
+      }
       receipt_posting_command: {
         Args: {
           _action: string
@@ -954,10 +968,20 @@ export type Database = {
         Returns: Json
       }
       resolve_login_email: { Args: { _login: string }; Returns: string }
-      save_approval_hierarchy: {
-        Args: { _plant: string; _roles: string[]; _type: string }
-        Returns: undefined
-      }
+      save_approval_hierarchy:
+        | {
+            Args: { _plant: string; _roles: string[]; _type: string }
+            Returns: undefined
+          }
+        | {
+            Args: {
+              _plant: string
+              _roles: string[]
+              _type: string
+              _users: string[]
+            }
+            Returns: undefined
+          }
       save_approval_posting_configs: {
         Args: { _plant: string; _rows: Json; _type: string }
         Returns: undefined
@@ -971,6 +995,10 @@ export type Database = {
         Returns: number
       }
       touch_last_login: { Args: Record<PropertyKey, never>; Returns: undefined }
+      validate_approval_user_chain: {
+        Args: { _plant: string; _roles: string[]; _users: string[] }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

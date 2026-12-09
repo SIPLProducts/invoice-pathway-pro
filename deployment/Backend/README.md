@@ -5,7 +5,7 @@ This folder contains byte-exact deployment copies, not a new Docker stack:
 ```text
 Backend/
   migrations/baseline/      # 3 original SQL migrations, for prerequisite review
-  migrations/incremental/   # 0000 through 0019, complete SQL files
+  migrations/incremental/   # 0000 through 0020, complete SQL files
   functions/
     _shared/
     admin-users/
@@ -40,6 +40,7 @@ Back up the actual Quality database first. Compare its migration history AND sch
 - `0017_verified_existing_dmr_registration.sql`: protected existing-receipt registration.
 - `0018_independent_approval_posting_targets.sql`: independent GRN/SES rows.
 - `0019_serialize_legacy_posting_settings.sql`: compatible serialized legacy saves.
+- `0020_receipt_approver_names.sql`: receipt-scoped eligible approver names, without opening the user directory. For a self-hosted database already verified through 0019, apply this file once and deploy the updated frontend; no middleware or function-runner changes are needed for this feature.
 
 For a database verified complete through **0017**, apply **0018 and 0019 together** using the existing helper from the full repository checkout:
 

@@ -883,6 +883,7 @@ export type Database = {
         Args: { _plant: string; _type: string }
         Returns: Json
       }
+      get_receipt_approver_names: { Args: { _gates: string[] }; Returns: Json }
       has_permission: {
         Args: { _action: string; _screen_key: string; _user_id: string }
         Returns: boolean

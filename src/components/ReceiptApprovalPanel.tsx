@@ -17,12 +17,15 @@ import { resolveDmrApprovalPlant } from '@/lib/dmrPlants';
 import { DmrPlantSourceStatus } from './DmrPlantSourceStatus';
 import { MessageInfo } from './MessageInfo';
 import { InfoIcon } from './InfoIcon';
+import { loadReceiptApprovers, approverNames, approvalLevelStatus, type ReceiptApprovers } from '@/lib/receiptApprovers';
 export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full' }: { gateId: string; onClose: () => void; onChanged?: () => void; mode?: ApprovalPanelMode }) {
  const { user, can } = useAuth();
  const source=useDmrPlants();
  const [approval,setApproval] = useState<Approval|null>(null);
  const [plants,setPlants] = useState<PlantRow[]>([]);
  const [roles,setRoles] = useState<RoleRow[]>([]);
+ const [approvers,setApprovers] = useState<ReceiptApprovers[]>([]);
+ const [approverError,setApproverError] = useState('');
  const [events,setEvents] = useState<Tables<'approval_decisions'>[]>([]);
  const [receiptType,setReceiptType] = useState('');
  const [hierarchyReady,setHierarchyReady] = useState(false);
@@ -38,7 +41,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  useReceiptUpdates(()=>setVersion(v=>v+1));
  useEffect(() => {
   let cancelled=false;
-  setLoading(true);setError('');setAllowed(false);
+  setLoading(true);setError('');setAllowed(false);setApprovers([]);setApproverError('');
   async function load() {
    try {
     const [result,p,r,posting,receipt] = await Promise.all([supabase.from('receipt_approvals').select('*').eq('gate_id',gateId).maybeSingle(),fetchPlants(),fetchRoles(),supabase.from('receipt_postings').select('state,verified_cancellation').eq('gate_id',gateId).eq('kind','GRN').maybeSingle(),supabase.from('receipt_records').select('receipt_type').eq('gate_id',gateId).maybeSingle()]);
@@ -46,6 +49,10 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
     if(receipt.error) throw receipt.error;
     if(!cancelled)setReceiptType(receipt.data?.receipt_type??'');
     const a=result.data;
+    if(a) {
+     try { const names=await loadReceiptApprovers([gateId]);if(!cancelled)setApprovers(names); }
+     catch { if(!cancelled)setApproverError('Approver names unavailable'); }
+    }
     const history: Tables<'approval_decisions'>[]=[];
     if(a) {
      for(let start=0;;start+=1000) {
@@ -88,7 +95,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  const controls=approvalControls(approval,user?.id,can('dmr'),can('approvals'),allowed,mode,grnState==='Cancelled');
  return <Dialog open onOpenChange={open=>!open&&!busy&&onClose()}><DialogContent className="max-h-[85dvh] max-w-2xl overflow-auto"><DialogHeader><DialogTitle className="break-words pr-6">{mode === 'submission' ? 'Submit for approval' : 'Receipt approval'} — {gateId}</DialogTitle><div className="flex items-center gap-1"><DialogDescription>{approval ? `${approval.receipt_type} · ${plants.find(p=>p.id===approval.plant_id)?.code??'Plant'} · ${approval.status} · Round ${approval.round}` : 'Not submitted'}</DialogDescription><InfoIcon label="Approval status"><p>{approval?.status === 'Approved' ? 'Approved means all configured approval levels are complete. It does not by itself mean SAP posting succeeded; check SAP posting below for the actual outcome and Material Document.' : approval?.status === 'Pending' ? 'Pending means the request is waiting for the current approval level’s decision.' : approval?.status === 'Rejected' ? 'Rejected means an approver rejected the request. Review the reason before submitting again.' : 'Not submitted means this receipt has not been sent through the approval levels.'}</p><p>Round is the submission or resubmission cycle. Level is the configured approval step.</p></InfoIcon></div></DialogHeader>
  {loading?<p role="status">Loading approval…</p>:error?<div className="flex flex-wrap items-center gap-2"><MessageInfo summary="Approval could not be loaded"><p>{error}</p><p>Resolve the issue above, then retry. No approval decision or SAP posting was sent.</p></MessageInfo><Button variant="outline" onClick={()=>setVersion(v=>v+1)}>Retry</Button></div>:<>
- {approval ? <ol className="space-y-2">{approval.role_ids.map((id,i)=><li key={id} className="text-sm">{i+1}. {roleName(id)} {approval.status==='Pending'&&i+1===approval.current_level?'— Awaiting decision':''}</li>)}</ol>:can('dmr')&&<Select value={resolvedId??''} disabled><SelectTrigger aria-label="Approval plant"><SelectValue placeholder="DMR plant unavailable"/></SelectTrigger><SelectContent>{resolvedPlant&&<SelectItem value={resolvedPlant.id}>{resolvedPlant.code}{resolvedPlant.name!==resolvedPlant.code?` — ${resolvedPlant.name}`:''}</SelectItem>}</SelectContent></Select>}
+ {approval ? <section aria-label="DMR approver list" className="space-y-3"><h3 className="font-semibold">Approvers</h3><ol className="space-y-3">{approval.role_ids.map((id,i)=>{const current=approval.status==='Pending'&&i+1===approval.current_level;return <li key={`${id}:${i}`} aria-current={current?'step':undefined} className={`border-l-2 pl-3 text-sm ${current?'border-primary':'border-border'}`}><p className={current?'font-semibold text-primary':'font-medium'}>Level {i+1} · {roleName(id)} · {approvalLevelStatus(approval,i+1)}</p><p className="whitespace-pre-wrap break-words">{approverError||approverNames(approvers,approval,i+1)}</p></li>;})}</ol>{approverError&&<Button variant="outline" onClick={()=>setVersion(v=>v+1)}>Retry approver names</Button>}</section>:can('dmr')&&<Select value={resolvedId??''} disabled><SelectTrigger aria-label="Approval plant"><SelectValue placeholder="DMR plant unavailable"/></SelectTrigger><SelectContent>{resolvedPlant&&<SelectItem value={resolvedPlant.id}>{resolvedPlant.code}{resolvedPlant.name!==resolvedPlant.code?` — ${resolvedPlant.name}`:''}</SelectItem>}</SelectContent></Select>}
  {(controls.submit||controls.resubmit)&&<><DmrPlantSourceStatus loading={source.loading||hierarchyLoading} error={plantError} refresh={()=>{source.refresh();setVersion(v=>v+1);}}/>{hierarchyError&&<MessageInfo summary="Approval hierarchy unavailable"><p>{hierarchyError}</p><p>Ask an administrator to configure the approval levels for plant {resolvedPlant?.code} and receipt type {receiptType}, then reopen this request.</p></MessageInfo>}{!receiptType&&<MessageInfo summary="Receipt type needs updating."><p><strong>Why submission is blocked:</strong> Receipt {gateId} exists in SAP, but its receipt type has not been registered in this app.</p><p><strong>What to do:</strong> Ask an administrator to open All DMR, click “Update Unknown to DMR”, review the receipt list, and click “Confirm DMR update”. Then reopen this request and submit it for approval.</p><p><strong>Do not create the DMR again.</strong> Changing the plant or retrying plants will not fix this issue.</p></MessageInfo>}{!source.loading&&!source.sourceError&&!plantError&&!resolvedPlant&&<p role="alert" className="text-sm text-destructive">DMR plant unavailable.</p>}</>}
  {(controls.submit || controls.decide || controls.resubmit)&&<Textarea aria-label="Approval comment" placeholder="Comment / rejection reason" maxLength={2000} value={comment} onChange={e=>setComment(e.target.value)} disabled={busy}/>}
  <div className="flex flex-wrap gap-2">

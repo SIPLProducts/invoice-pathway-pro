@@ -1,3 +1,10 @@
+# DMR approver names
+- [x] Add a receipt-scoped authorized name lookup without widening directory permissions or changing approval/SAP actions.
+- [x] Display the complete level list and current pending approver names in the window and inbox.
+- [x] 41 focused tests and 12 deployment checks passed; disposable SQL tests verified receipt scoping, plant/global roles, inactive/deleted users, empty assignments, grants and viewer authorization. All 40 canonical package checksums generated; preview build OK.
+- [x] Signed-in read-only checks of real DMR 2007260081 showed Sunil Kumar in inbox and window on desktop/phone, with no runtime errors. Intercepted three-name phone check fit without overflow; no approval decisions or SAP writes sent.
+- Separate Production server rollout is an operator action: apply packaged 0020 only after confirming prerequisites through 0019, and deploy the updated frontend. No middleware/function-runner update required for this feature.
+
 # Create DMR duplicate invoices and browser draft
 - [x] Check every configured All DMR page for the same Plant + Vendor Code + Invoice Number; block duplicates and failed/unsettled checks in the field and Save DMR preflight. The Cloud Get DMR List endpoint has no configured filter; server-specific filters remain unchanged.
 - [x] Save one user-scoped browser draft with explicit resume/delete, incomplete-entry support and version-matched successful-save cleanup; no SAP writes from draft actions.

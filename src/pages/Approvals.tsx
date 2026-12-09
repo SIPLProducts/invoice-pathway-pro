@@ -15,6 +15,7 @@ import { useReceiptUpdates } from '@/lib/receiptUpdates';
 import { useDmrPlants } from '@/hooks/useDmrPlants';
 import { dmrPlantOptions } from '@/lib/dmrPlants';
 import { DmrPlantSourceStatus } from '@/components/DmrPlantSourceStatus';
+import { loadReceiptApprovers, approverNames, type ReceiptApprovers } from '@/lib/receiptApprovers';
 export default function Approvals() {
  const {user}=useAuth();
  const source=useDmrPlants();
@@ -22,10 +23,13 @@ export default function Approvals() {
  const selectedGate=params.get("gate")?.trim() || null;
  const [rows,setRows]=useState<Approval[]>([]);const [plants,setPlants]=useState<PlantRow[]>([]);const [roles,setRoles]=useState<RoleRow[]>([]);
  const [eligible,setEligible]=useState<Set<string>>(new Set());
+ const [approvers,setApprovers]=useState<ReceiptApprovers[]>([]);
+ const [approverError,setApproverError]=useState('');
  const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [gate,setGate]=useState<string|null>(selectedGate);
  const [status,setStatus]=useState(selectedGate?'All':'Pending');const [type,setType]=useState('All');const [plant,setPlant]=useState('All');const [scope,setScope]=useState('All');const [search,setSearch]=useState(selectedGate??'');
- const load=useCallback(async()=>{setLoading(true);setError('');try{
+ const load=useCallback(async()=>{setLoading(true);setError('');setApprovers([]);setApproverError('');try{
   const [a,p,r]=await Promise.all([loadApprovals(),fetchPlants(),fetchRoles()]);
+  try { setApprovers(await loadReceiptApprovers(a.map(x=>x.gate_id))); } catch { setApproverError('Approver names unavailable'); }
   const pairs=[...new Map(a.filter(x=>x.status==='Pending').map(x=>[`${x.plant_id}:${x.role_ids[x.current_level-1]}`,x])).values()];
   const allowed=await Promise.all(pairs.map(async x=>{const role=x.role_ids[x.current_level-1];if(!role)return '';const res=await supabase.rpc('approval_actor_allowed',{_plant:x.plant_id,_role:role});if(res.error)throw res.error;return res.data?`${x.plant_id}:${role}`:'';}));
   setRows(a);setPlants(p);setRoles(r);setEligible(new Set(allowed.filter(Boolean)));
@@ -42,6 +46,6 @@ export default function Approvals() {
  <Select value={status} onValueChange={setStatus}><SelectTrigger aria-label="Approval status" className="w-40"><SelectValue/></SelectTrigger><SelectContent>{['All','Pending','Approved','Rejected'].map(v=><SelectItem key={v} value={v}>{v==='All'?'All statuses':v}</SelectItem>)}</SelectContent></Select>
  <Select value={type} onValueChange={setType}><SelectTrigger aria-label="Approval receipt type" className="w-32"><SelectValue/></SelectTrigger><SelectContent>{['All','DMR','DSR','DER'].map(v=><SelectItem key={v} value={v}>{v==='All'?'All types':v}</SelectItem>)}</SelectContent></Select>
  <Select value={plant} onValueChange={setPlant}><SelectTrigger aria-label="Approval plant filter" className="w-48"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="All">All plants</SelectItem>{plantOptions.map(p=><SelectItem key={p.value} value={p.value} disabled={!p.id}>{p.label}</SelectItem>)}</SelectContent></Select></div>
- {loading?<p role="status">Loading approvals…</p>:error?<p role="alert">{error}</p>:!filtered.length?<p className="py-8 text-muted-foreground">No matching approval requests.</p>:<div className="space-y-3">{filtered.map(x=><article key={x.id} className="flex flex-wrap items-center justify-between gap-4 rounded-md border bg-card p-4"><div className="min-w-0"><p className="break-all font-semibold">{x.gate_id} <Badge variant="outline">{x.receipt_type}</Badge> <Badge variant="outline">{x.status}</Badge></p><p className="text-sm text-muted-foreground">{plants.find(p=>p.id===x.plant_id)?.code??'Plant'} · Level {x.current_level}/{x.role_ids.length} · {roles.find(r=>r.id===x.role_ids[x.current_level-1])?.name??'Unavailable role'} · Round {x.round}</p></div><Button variant="outline" onClick={()=>setGate(x.gate_id)}>Review</Button></article>)}</div>}
+ {loading?<p role="status">Loading approvals…</p>:error?<p role="alert">{error}</p>:!filtered.length?<p className="py-8 text-muted-foreground">No matching approval requests.</p>:<div className="space-y-3">{filtered.map(x=><article key={x.id} className="flex flex-wrap items-center justify-between gap-4 rounded-md border bg-card p-4"><div className="min-w-0 flex-1 basis-64"><p className="break-all font-semibold">{x.gate_id} <Badge variant="outline">{x.receipt_type}</Badge> <Badge variant="outline">{x.status}</Badge></p><p className="text-sm text-muted-foreground">{plants.find(p=>p.id===x.plant_id)?.code??'Plant'} · Level {x.current_level}/{x.role_ids.length} · {roles.find(r=>r.id===x.role_ids[x.current_level-1])?.name??'Unavailable role'} · Round {x.round}</p>{x.status==='Pending'&&<p className="break-words text-sm"><span className="font-medium">Awaiting approval from: </span>{approverError||approverNames(approvers,x)}</p>}</div><Button variant="outline" onClick={()=>setGate(x.gate_id)}>Review</Button></article>)}</div>}
  {gate&&<ReceiptApprovalPanel gateId={gate} onClose={()=>{setGate(null);setParams(previous=>{const next=new URLSearchParams(previous);next.delete("gate");return next;},{replace:true});}} onChanged={()=>void load()}/>}</>;
 }

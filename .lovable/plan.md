@@ -4,11 +4,12 @@
 Choose **one person per approval level**, so having two or three users with the same Approver role does not make the assignment unclear.
 
 ## Approval Hierarchy
-- Keep the role selector and add an **Approver user** selector for each level.
-- List only active, eligible users for that role and selected plant, showing **User ID · Name** so similar names are distinguishable.
-- Below the selectors, show only the selected person: **Role: Approver · User ID: 0056 · Name: Sunil Kumar**.
+- Replace each level's role-only dropdown with one **Approver user** dropdown that directly lists eligible users for the selected plant.
+- Show **User ID · Name · Role** in the options so similar names are distinguishable. If a user has multiple eligible roles, keep each user/role choice explicit.
+- Below the dropdown, show only the selected person: **Role: Approver · User ID: 0056 · Name: Sunil Kumar**.
 - Require an explicit person selection before saving. Do not automatically choose someone when several people qualify.
 - Allow the same role at multiple levels with different selected people; prevent assigning the same person twice in one hierarchy.
+- For example, select Sunil at Level 1 and another user with the same Approver role at Level 2, then apply both selections with **Save hierarchy**.
 - Moving or removing a level moves or removes its role and person together.
 - If a selected person becomes unavailable, keep the saved assignment visible with a warning; never silently replace them.
 

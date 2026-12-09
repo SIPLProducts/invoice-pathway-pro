@@ -1,4 +1,4 @@
-# Show approver names for each DMR
+# Show a clear DMR approver list
 
 ## Current finding
 - DMR **2007260081** is Pending at Level 1 for plant **2007**.

@@ -1,22 +1,32 @@
-# Fix Production middleware access through the public IP
+# Show approver names for each DMR
 
-## What the screenshots confirm
-- All DMR loads through `https://192.168.1.40:9000`.
-- The portal opens through `https://182.74.18.67:9000`, but its failed middleware request still targets `https://192.168.1.40:9000`.
-- Both screenshots show a browser certificate warning. The exact certificate fault and network/CORS failure are not yet confirmed.
-- The checked Production Nginx template already forwards `/api/` to `127.0.0.1:8081`. The installed server configuration still needs verification.
+## Current finding
+- DMR **2007260081** is Pending at Level 1 for plant **2007**.
+- Its current eligible approver is **Sunil Kumar**, assigned the **Approver** role.
+- The approval window currently shows only “1. Approver — Awaiting decision”; the Approvals inbox also shows only the role, so the person responsible is not visible.
 
-## Plan
-1. **Confirm the server connection before changing it.** Obtain read-only results from the Production server: middleware `/api/health` on localhost, public HTTPS `/api/health`, Nginx validation and relevant error logs. Check the browser’s failed request and certificate details. Do not share secrets or full environment files.
-2. **Correct the shared middleware address.** After public health and trusted HTTPS are verified, save `https://182.74.18.67:9000` in Production’s Connection & Credentials. Keep the existing proxy secret private and leave SAP credentials in the middleware. This full address works for browser and server-side calls; do not replace it with `/api` globally because server-side verification requires a complete URL.
-3. **Correct only the confirmed server fault.** Check that the installed Nginx `/api/` forwarding matches the template. Allow both exact Production portal origins in middleware CORS if both LAN and public access are required. Repair certificate trust, forwarding or firewall configuration only if the checks demonstrate a problem. Keep middleware port 8081, backend gateway and database private; do not disable certificate validation or open all origins.
-4. **Provide precise deployment instructions.** Supply the exact settings, affected files and narrowly scoped validation/reload commands. Change deployment templates or application code only if investigation proves they need correction. Preserve Quality, PMS, existing data and API definitions.
-5. **Verify the result.** Test from outside the office network and on LAN: public `/api/health`, signed-in All DMR loading real SAP records, and the existing read-only connection/plant checks. Confirm requests use the intended address, with no certificate or CORS error. Do not create DMRs, approve receipts, post or cancel SAP documents during testing.
+## Changes
+1. **Show assigned people in the approval window**
+   - Beside each configured approval level, show the role and its eligible active user name(s), for example: **“1. Approver — Sunil Kumar — Awaiting decision.”**
+   - Clearly identify the current level; if several users share that role and plant, list all eligible names.
+   - If nobody is actively assigned and authorized for that level, show **“No active approver assigned”** rather than implying a person is reviewing it.
 
-## Technical safeguards
-- No blanket replacement of saved SAP API URLs, database migration, credential reset or container-volume deletion.
-- Keep server-side LAN allowlisting and TLS trust in place for existing LAN verification.
-- If code changes are needed, add targeted tests for URL resolution and run the affected tests and deployment checks.
+2. **Show the current approver in the Approvals inbox**
+   - Add the current level’s approver name(s) to each DMR row, while retaining the plant, level, role, round and status.
+   - Refresh these names through the existing approval reload/update flow after assignments or decisions change.
 
-## Access limitation
-The remote Ubuntu server is not accessible from this workspace. Server-specific diagnosis and validation require read-only command results from your administrator; approval does not automatically change that server. A frontend rebuild is needed only if application code changes, not for a saved connection setting.
+3. **Keep user-directory permissions intact**
+   - Add a narrowly scoped, server-authorized read function that returns only approver display names for the requested receipt’s configured levels.
+   - Match the existing approval eligibility rules: active profile, active plant, matching plant-specific or global role assignment, active role, and approval permission.
+   - Do not expose emails, passwords, other users, or unrelated profile/role records; do not relax existing table access policies.
+
+## Technical details
+- Update `src/components/ReceiptApprovalPanel.tsx` and `src/pages/Approvals.tsx`.
+- Add a small migration for a receipt-specific approver-name RPC, with explicit execute grants for signed-in users and no anonymous access.
+- No changes to approval decisions, hierarchy configuration, SAP payloads, automatic GRN/SES posting, cancellation, or printing.
+
+## Verification
+- Test one approver, multiple eligible approvers, and no active approver.
+- Verify DMR 2007260081 displays **Sunil Kumar** at Level 1 without changing its approval status.
+- Check the inbox and approval window on desktop and mobile, including long/multiple names.
+- Run focused tests and the build; use intercepted application data only, with no live SAP writes.

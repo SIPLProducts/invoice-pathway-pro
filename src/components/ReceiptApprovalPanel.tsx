@@ -17,7 +17,6 @@ import { DmrPlantSourceStatus } from './DmrPlantSourceStatus';
 import { MessageInfo } from './MessageInfo';
 import { InfoIcon } from './InfoIcon';
 import { loadReceiptApprovers, approverNames, approvalLevelStatus, type ReceiptApprovers } from '@/lib/receiptApprovers';
-import { ApprovalDecisionHistory } from './ApprovalDecisionHistory';
 export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full' }: { gateId: string; onClose: () => void; onChanged?: () => void; mode?: ApprovalPanelMode }) {
  const { user, can } = useAuth();
  const source=useDmrPlants();
@@ -96,8 +95,6 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  {controls.resubmit&&<Button variant="success" disabled={busy||source.loading||!!plantError||!resolvedId||!hierarchyReady||hierarchyLoading} onClick={()=>void act('resubmit')}>{grnState==='Cancelled' ? 'Submit again for approval' : 'Resubmit'}</Button>}
  {mode === 'submission' && grnState === 'Posted' && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={()=>setVersion(v=>v+1)}/>}
  </div>
- <div className="flex items-center gap-1"><h3 className="font-semibold">Decision history</h3><InfoIcon label="Decision history"><p>Submit or Resubmit sends the request to the configured approvers. Approve records a decision for one level; Reject records a rejection.</p><p>Level is the approval step, and Round is the submission cycle. Final approval can trigger the configured automatic SAP posting; only a successful SAP response supplies the Material Document shown below.</p></InfoIcon></div>
- <ApprovalDecisionHistory gateId={gateId} refreshVersion={version}/>
  </>}
  {mode === 'full' && <ReceiptPostingPanel gateId={gateId} approval={approval}/>}
  </DialogContent></Dialog>;

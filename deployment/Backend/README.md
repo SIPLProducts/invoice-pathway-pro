@@ -5,7 +5,7 @@ This folder contains byte-exact deployment copies, not a new Docker stack:
 ```text
 Backend/
   migrations/baseline/      # 3 original SQL migrations, for prerequisite review
-  migrations/incremental/   # 0000 through 0021, complete SQL files
+  migrations/incremental/   # 0000 through 0022, complete SQL files
   functions/
     _shared/
     admin-users/
@@ -42,6 +42,7 @@ Back up the actual Quality database first. Compare its migration history AND sch
 - `0019_serialize_legacy_posting_settings.sql`: compatible serialized legacy saves.
 - `0020_receipt_approver_names.sql`: receipt-scoped eligible approver names, without opening the user directory. For a self-hosted database already verified through 0019, apply this file once and deploy the updated frontend; no middleware or function-runner changes are needed for this feature.
 - `0021_approval_people_and_comments.sql`: named decision history and plant-scoped approver names/SAP User IDs. Back up and confirm prerequisites through 0020, apply only the missing migration, then deploy the updated frontend. No user data import, directory-policy relaxation, middleware change or function-runner restart is required.
+- `0022_receipt_approver_identities.sql`: paired names and SAP User IDs for all receipt approval levels beside Approval comments. After a backup and prerequisite verification through 0021, apply this missing migration and deploy the frontend. Existing names, decisions and permissions are preserved; no middleware or function-runner change is needed.
 
 For a database verified complete through **0017**, apply **0018 and 0019 together** using the existing helper from the full repository checkout:
 

@@ -1,3 +1,10 @@
+# Approver table beside comments
+- [x] Add paired receipt-scoped approver names/SAP User IDs, preserve eligibility and existing names, and display every level beside Approval comments.
+- [x] Remove duplicate Decision history from Review without deleting stored history or changing actions.
+- [x] 43 focused tests, disposable SQL identity/eligibility/isolation/grant tests and 12 deployment checks passed; migration 0022 packaged with all 42 canonical checksums. Preview build OK.
+- [x] Signed-in real receipt table and named comments verified; Review has no Decision history. Intercepted two-level/multiple-person desktop and phone checks fit without overflow or runtime errors; no approval decisions or SAP writes attempted, background settings/log writes blocked.
+- Separate Production server rollout remains an operator action: verify prerequisites through 0021, back up, apply packaged 0022 and deploy the updated frontend; no middleware or function-runner change needed.
+
 # Approver details and named comments
 - [x] Move current approvers beside Review and add a read-only named-comments popup with shared named decision history.
 - [x] Show plant-scoped role/person details in Approval Hierarchy, disable ineligible new selections and preserve existing levels; refresh on focus, visible-page polling and explicit refresh.

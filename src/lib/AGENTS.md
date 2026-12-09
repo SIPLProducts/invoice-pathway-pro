@@ -13,3 +13,4 @@
 
 - Group user plant-role assignments as arrays in userPlantRoles and serialize unique selected pairs through the existing admin contract; why: preserve multiple roles per plant on edit without changing authorization storage.
 - Store approval posting modes in per-hierarchy target rows and authorize each requested target server-side; coordinate automatic targets sequentially with independent reservations and results so one operation cannot overwrite or replay another.
+- Share Create DMR Received Date range checks between its Shadcn picker and submit preflight using local calendar days and safe configured-key resolution; why: prefilled values must obey the picker restriction without changing SAP contracts or other receipt screens.

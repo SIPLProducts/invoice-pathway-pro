@@ -3,6 +3,8 @@ import { dmrEntryFields, dmrEntryItems, dmrOcrHeader, isDmrHeaderWeight, isTrans
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { vehicleDateTimePair, updateVehicleDateTime } from "@/lib/dmrVehicleDateTime";
 import { DmrVehicleDateTimeField } from "@/components/DmrVehicleDateTimeField";
+import { DmrReceivedDateField } from "@/components/DmrReceivedDateField";
+import { invalidReceivedDate, receivedDateField, RECEIVED_DATE_ERROR } from "@/lib/dmrReceivedDate";
 import { useSapConnection } from "@/lib/sapConnection";
 import { buildGateCreatePayload, isGateCreate } from "@/lib/gateCreatePayload";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -366,6 +368,12 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     }
     // Validate required fields
     setAttempted(true);
+    const receivedField = receiptType === "DMR" ? receivedDateField(headerFields) : undefined;
+    if (receivedField && invalidReceivedDate(header[receivedField.key])) {
+      toast.error(RECEIVED_DATE_ERROR);
+      document.querySelector<HTMLElement>(`[data-dmr-field="${CSS.escape(receivedField.key)}"]`)?.focus();
+      return;
+    }
     const invalidQuantity = items.some((row) => invalidQuantityFields(row, itemFields).length > 0)
       || invalidQuantityFields(header, headerFields).length > 0;
     if (invalidQuantity) {
@@ -547,7 +555,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                           </>
                         ) : (
                           <Field label={`${field.label}${field.required ? " *" : ""}`}>
-                            <FieldInput field={field} attempted={attempted} lowConfidence={lowConfidence.includes(field.key)}
+                            <FieldInput field={field} restrictReceivedDate={receiptType === "DMR" && receivedDateField(headerFields)?.key === field.key} attempted={attempted} lowConfidence={lowConfidence.includes(field.key)}
                               value={header[field.key]} onChange={(value) => {
                                 markReviewed(field.key);
                                 setHeader((current) => ({ ...current, [field.key]: value }));
@@ -562,7 +570,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                 {formFields.extras.length > 0 && <Grid>
                   {formFields.extras.map((field) => (
                     <Field key={field.key} label={`${field.label || field.key}${field.required ? " *" : ""}`}>
-                      <FieldInput field={field} attempted={attempted} lowConfidence={lowConfidence.includes(field.key)}
+                      <FieldInput field={field} restrictReceivedDate={receiptType === "DMR" && receivedDateField(headerFields)?.key === field.key} attempted={attempted} lowConfidence={lowConfidence.includes(field.key)}
                         value={header[field.key]} onChange={(value) => {
                           markReviewed(field.key);
                           setHeader((current) => ({ ...current, [field.key]: value }));
@@ -688,6 +696,7 @@ function FieldInput({
   compact,
   attempted = false,
   lowConfidence = false,
+  restrictReceivedDate = false,
 }: {
   field: FieldDef;
   value: string | number | boolean | undefined;
@@ -695,20 +704,28 @@ function FieldInput({
   compact?: boolean;
   attempted?: boolean;
   lowConfidence?: boolean;
+  restrictReceivedDate?: boolean;
 }) {
   const base = `${compact ? "h-8" : "h-9"} min-w-0 w-full rounded-md border-b bg-background px-2.5 text-sm outline-none`;
   const v = value ?? (field.type === "number" ? 0 : field.type === "boolean" ? false : "");
   const quantity = isQuantityField(field.key);
   const quantityInvalid = quantity && attempted && String(v).trim() !== "" && !isValidQuantity(v);
-  const invalid = missingRequired(v, Boolean(field.required), attempted) || quantityInvalid;
+  const receivedInvalid = restrictReceivedDate && invalidReceivedDate(v);
+  const invalid = missingRequired(v, Boolean(field.required), attempted) || quantityInvalid || receivedInvalid;
   const errorId = useId();
   const confidenceId = useId();
   const describedBy = [invalid ? errorId : "", lowConfidence ? confidenceId : ""].filter(Boolean).join(" ") || undefined;
-  const error = invalid ? <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">{quantityInvalid ? "Enter a quantity of 0 or more." : `${field.label || field.key} is required.`}</p> : null;
+  const error = invalid ? <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">{receivedInvalid ? RECEIVED_DATE_ERROR : quantityInvalid ? "Enter a quantity of 0 or more." : `${field.label || field.key} is required.`}</p> : null;
   const confidenceWarning = lowConfidence
     ? <p id={confidenceId} className="mt-1 whitespace-normal text-[11px] font-medium text-warning">Low OCR confidence — review this value.</p>
     : null;
   const confidenceClass = lowConfidence ? "border-warning bg-warning/10" : "";
+
+  if (restrictReceivedDate) {
+    return <><DmrReceivedDateField value={v} onChange={onChange} fieldKey={field.key}
+      invalid={invalid} describedBy={describedBy} lowConfidence={lowConfidence}
+      className={`${base} ${confidenceClass}`} />{error}{confidenceWarning}</>;
+  }
 
   if (isTransportModeField(field.key)) {
     const selected = String(v);

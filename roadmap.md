@@ -1,3 +1,7 @@
+# Create DMR Received Date
+- [x] Restrict the Shadcn picker and Save DMR validation to today and the previous two local calendar days, preserving configured SAP keys and other receipt/date screens.
+- [x] 17 focused date/form tests passed; signed-in desktop/mobile checks confirmed only December 7–9 enabled on December 9 and selected dates read back correctly. Preview build OK; no live SAP writes.
+
 # LAN middleware verification
 - [x] Share exact-origin server allowlisting across plant verification, existing-DMR registration and GRN cancellation reads; keep Cloud restrictions and authorization unchanged.
 - [x] Add self-hosted instructions for function-source updates, environment mapping, runner-only recreation and trusted TLS.

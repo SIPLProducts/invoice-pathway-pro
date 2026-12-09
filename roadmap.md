@@ -1,3 +1,7 @@
+# Clear hierarchy role/person details
+- [x] Keep role selectors/options role-only and show each eligible person's Role, User ID and Name below the selected level; preserve loading/errors, missing assignments and disabled roles.
+- [x] Nine hierarchy/eligibility regressions passed; signed-in real role-only selector and labelled people verified on desktop/phone. Eight ineligible role options remain disabled; intercepted long-name, empty-assignment, error/retry checks passed without overflow or runtime errors. No hierarchy saves or SAP writes; background settings/log writes blocked. Preview build OK.
+
 # Approver matrix and request stage
 - [x] Replace inline table with an Approver matrix button and read-only popup showing eligible people, actual approvers, current/next stages and rejection.
 - [x] Derive recorded actors from current-round history including decisions without comments; retain existing protected reads and keep Review/comments unchanged.

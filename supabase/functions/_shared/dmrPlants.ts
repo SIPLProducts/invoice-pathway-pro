@@ -1,3 +1,5 @@
+import { middlewareOrigin } from './middlewareOrigin.ts';
+
 type Row = Record<string, unknown>;
 export const asRecord = (v: unknown): Row => v && typeof v === 'object' && !Array.isArray(v) ? v as Row : {};
 export function fieldValue(obj: unknown, path: string): unknown {
@@ -34,12 +36,9 @@ export function gatePlantCode(rows: Row[], gate: string, rowKey: string, field: 
   return codes[0];
 }
 /** Only configured cookie-free GETs, with bounded service-scoped pagination. */
-export async function readDmrPlants(api: Row, connection: Row, fetcher: typeof fetch = fetch): Promise<Row[]> {
+export async function readDmrPlants(api: Row, connection: Row, fetcher: typeof fetch = fetch, allowedOrigins = ''): Promise<Row[]> {
   const middleware = asRecord(api.middleware);
-  const base = String(connection.middlewareUrl || middleware.url || '').trim().replace(/\/+$/, '').replace(/\/api$/i, '');
-  let proxy: URL;
-  try { proxy = new URL(base); } catch { throw new Error('Plant verification requires a public HTTPS middleware URL in Connection & Credentials.'); }
-  if (proxy.protocol !== 'https:' || proxy.username || proxy.password || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[)/i.test(proxy.hostname)) throw new Error('Plant verification requires a public HTTPS middleware URL in Connection & Credentials.');
+  const base = middlewareOrigin(String(connection.middlewareUrl || middleware.url || ''), allowedOrigins);
   const sap = new URL(String(api.baseUrl || connection.sapHost || ''));
   if (sap.protocol !== 'https:' || sap.username || sap.password) throw new Error('Configure a valid HTTPS SAP read origin.');
   const initial = new URL(String(api.endpoint || ''), sap);

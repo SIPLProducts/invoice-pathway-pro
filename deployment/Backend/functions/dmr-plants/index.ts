@@ -31,7 +31,7 @@ Deno.serve(async req => {
     const {data:settings,error:settingsError}=await service.from('sap_api_configs').select('name,config').order('created_at');
     if(settingsError)throw new Error('SAP settings could not be loaded.');
     const api=selectDmrApi(settings??[]);const connection=asRecord(settings?.find(s=>s.name==='__connection__')?.config);
-    const rows=await readDmrPlants(api,connection);const field=plantField(api);
+    const rows=await readDmrPlants(api,connection,fetch,Deno.env.get('DMR_MIDDLEWARE_ALLOWED_ORIGINS') ?? '');const field=plantField(api);
     if(body.action==='sync'){
       const {data:count,error}=await service.rpc('sync_dmr_plants',{_actor:actor,_codes:sapPlantCodes(rows,field)});
       if(error)throw new Error(error.message);return json({registered:count});

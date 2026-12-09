@@ -2,6 +2,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3.25.76';
 import { verifiedGrnReversals } from '../_shared/grnCancellation.ts';
+import { middlewareOrigin } from '../_shared/middlewareOrigin.ts';
 
 const input = z.object({ gateId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }).strict();
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -46,10 +47,7 @@ Deno.serve(async req => {
     const api = record(settings?.find(s => s.name === 'Get Material Documents By Gate ID')?.config);
     if (api.status !== 'Active' || api.method !== 'GET') throw new Error('Activate Get Material Documents By Gate ID in SAP API Settings.');
     const middleware = record(api.middleware);
-    const base = String(connection.middlewareUrl || middleware.url || '').trim().replace(/\/+$/, '').replace(/\/api$/, '');
-    if (!base.startsWith('https://')) throw new Error('Cancellation verification requires a configured public HTTPS middleware URL. Relative same-origin URLs cannot be reached by the verification server.');
-    const proxy = new URL(base);
-    if (proxy.protocol !== 'https:' || proxy.username || proxy.password || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|\[)/i.test(proxy.hostname)) throw new Error('Cancellation verification requires a configured public HTTPS middleware URL.');
+    const base = middlewareOrigin(String(connection.middlewareUrl || middleware.url || ''), Deno.env.get('DMR_MIDDLEWARE_ALLOWED_ORIGINS') ?? '');
     const sapBase = new URL(String(api.baseUrl || connection.sapHost || ''));
     if (sapBase.protocol !== 'https:' || sapBase.username || sapBase.password) throw new Error('Configure a valid HTTPS SAP read origin.');
     const raw = String(api.endpoint || '');

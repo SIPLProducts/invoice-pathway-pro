@@ -1,3 +1,9 @@
+# LAN middleware verification
+- [x] Share exact-origin server allowlisting across plant verification, existing-DMR registration and GRN cancellation reads; keep Cloud restrictions and authorization unchanged.
+- [x] Add self-hosted instructions for function-source updates, environment mapping, runner-only recreation and trusted TLS.
+- [x] 56 focused URL/plant/cancellation tests, two authenticated intercepted function tests and 12 offline deployment tests passed; all 39 canonical file checksums matched. Preview build OK; no live SAP or database changes.
+- [ ] Install on the user's Production server and validate authenticated SAP plant reads; blocked on operator access to the remote server and its function-runner/certificate configuration.
+
 # Production deployment on public IP
 - [x] Provide isolated Production environment and HTTPS Nginx templates, port checks and clear server steps.
 - [x] Preserve canonical migrations/functions, authorization, Quality/PMS stacks and secret-free packaging.

@@ -68,6 +68,8 @@ Identify the current runner's bind mount and routing before copying. Copy `funct
 
 Keep the local backend URL, service credentials and provider secrets exclusively in the runner's server-side environment. Preserve signed-in-user and permission checks; do not enable anonymous access to work around configuration errors. OCR requires `LLM_KEY_ENCRYPTION_KEY` and configured provider access. Managed Cloud AI availability is not guaranteed on this server.
 
+For private LAN middleware, follow [LAN-MIDDLEWARE.md](LAN-MIDDLEWARE.md). Private origins require an exact server-owned allowlist; merely saving a browser-reachable URL does not enable server access.
+
 ## 4. Verify safely
 
 Sign in at `http://192.168.1.40:8082`. Verify Users and Approval Hierarchy load and saved GRN/SES rows read back from the local database. Check runner logs for missing imports/configuration without printing environment values. Do not approve, post, cancel, register real receipts or invoke paid OCR as smoke tests.

@@ -13,3 +13,7 @@ Frontend changes alone do not install server functionality. Review existing sche
 Deploy/review server functions from repository `supabase/functions/` using your existing self-hosted function runner: `admin-users`, `dmr-plants`, `register-existing-dmrs`, `verify-grn-cancellation`, `llm-settings`, `ocr-invoice` and `_shared`. Preserve authenticated access checks and function-specific configuration. They require local backend URLs/keys server-side; service keys must never enter frontend configuration. OCR needs server-side encryption/provider settings; managed Cloud AI access is not automatically available on a local server. Do not test using paid OCR or live SAP writes.
 
 Previously shared backend private credentials should be rotated through a coordinated server procedure; changing signing keys invalidates sessions and requires matching gateway/auth/runtime configuration. Do not commit those credentials or rotate them blindly during this deployment.
+
+## LAN middleware verification (no public IP required)
+
+See [LAN middleware setup](../../Backend/LAN-MIDDLEWARE.md) for the exact-origin server allowlist, function-source update, TLS checks and restart procedure. Keep the portal's saved LAN middleware URL; a frontend rebuild and database migration are not required for this change.

@@ -25,7 +25,7 @@ Deno.serve(async req => {
     if (settingsError) throw new Error('SAP settings could not be loaded.');
     const api = selectDmrApi(settings ?? []);
     const connection = asRecord(settings?.find(s => s.name === '__connection__')?.config);
-    const rows = await readDmrPlants(api, connection);
+    const rows = await readDmrPlants(api, connection, fetch, Deno.env.get('DMR_MIDDLEWARE_ALLOWED_ORIGINS') ?? '');
     const ids = verifiedDmrIds(rows, String(api.rowKey || 'gate_id'));
     const result = parsed.data.action === 'preview'
       ? await service.rpc('preview_existing_dmrs', { _actor: actor, _gates: ids })

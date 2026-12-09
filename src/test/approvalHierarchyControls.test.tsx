@@ -9,6 +9,7 @@ vi.mock('@/lib/alerts', () => ({ confirmAction: confirm }));
 vi.mock('@/lib/approvalPostingConfig', () => ({ loadApprovalPostingConfigs: async () => [{ posting_kind: 'GRN', posting_mode: 'Automatic' }, { posting_kind: 'SES', posting_mode: 'Manual' }], saveApprovalPostingConfigs: save }));
 vi.mock('@/hooks/useDmrPlants', () => ({ useDmrPlants: () => ({ loading: false, sourceError: null, data: { codes: ['2007'], plants: [{ id: '2007', code: '2007', name: '2007', status: 'active', deleted_at: null }] } }) }));
 vi.mock('@/components/DmrPlantSourceStatus', () => ({ DmrPlantSourceStatus: () => null }));
+vi.mock('@/lib/approvalPeople', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/approvalPeople')>(), loadPlantApprovalPeople: async () => [{ role_id: 'approver', people: [{ name: 'Sunil Kumar', sap_user_id: '0056' }] }] }));
 vi.mock('@/components/ui/select', () => ({
   Select: ({ children, value, onValueChange, disabled }: any) => <div><select aria-label="Test selection" value={value} onChange={e => onValueChange(e.target.value)} disabled={disabled}><option value="" /><option value="2007">2007</option><option value="DMR">DMR</option><option value="Manual">Manual</option><option value="Automatic">Automatic</option><option value="GRN">GRN</option><option value="SES">SES</option></select>{children}</div>,
   SelectTrigger: ({ children }: any) => <span>{children}</span>, SelectContent: () => null, SelectItem: () => null, SelectValue: () => null,

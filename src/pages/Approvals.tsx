@@ -9,13 +9,15 @@ import { loadApprovals, type Approval } from '@/lib/receiptApprovals';
 import { fetchPlants, fetchRoles, type PlantRow, type RoleRow } from '@/lib/rbac';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/integrations/supabase/client';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, MessageSquare } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useReceiptUpdates } from '@/lib/receiptUpdates';
 import { useDmrPlants } from '@/hooks/useDmrPlants';
 import { dmrPlantOptions } from '@/lib/dmrPlants';
 import { DmrPlantSourceStatus } from '@/components/DmrPlantSourceStatus';
 import { loadReceiptApprovers, approverNames, type ReceiptApprovers } from '@/lib/receiptApprovers';
+import { ApprovalCommentsDialog } from '@/components/ApprovalCommentsDialog';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 export default function Approvals() {
  const {user}=useAuth();
  const source=useDmrPlants();
@@ -25,6 +27,7 @@ export default function Approvals() {
  const [eligible,setEligible]=useState<Set<string>>(new Set());
  const [approvers,setApprovers]=useState<ReceiptApprovers[]>([]);
  const [approverError,setApproverError]=useState('');
+ const [commentsGate,setCommentsGate]=useState<string|null>(null);
  const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [gate,setGate]=useState<string|null>(selectedGate);
  const [status,setStatus]=useState(selectedGate?'All':'Pending');const [type,setType]=useState('All');const [plant,setPlant]=useState('All');const [scope,setScope]=useState('All');const [search,setSearch]=useState(selectedGate??'');
  const load=useCallback(async()=>{setLoading(true);setError('');setApprovers([]);setApproverError('');try{
@@ -46,6 +49,7 @@ export default function Approvals() {
  <Select value={status} onValueChange={setStatus}><SelectTrigger aria-label="Approval status" className="w-40"><SelectValue/></SelectTrigger><SelectContent>{['All','Pending','Approved','Rejected'].map(v=><SelectItem key={v} value={v}>{v==='All'?'All statuses':v}</SelectItem>)}</SelectContent></Select>
  <Select value={type} onValueChange={setType}><SelectTrigger aria-label="Approval receipt type" className="w-32"><SelectValue/></SelectTrigger><SelectContent>{['All','DMR','DSR','DER'].map(v=><SelectItem key={v} value={v}>{v==='All'?'All types':v}</SelectItem>)}</SelectContent></Select>
  <Select value={plant} onValueChange={setPlant}><SelectTrigger aria-label="Approval plant filter" className="w-48"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="All">All plants</SelectItem>{plantOptions.map(p=><SelectItem key={p.value} value={p.value} disabled={!p.id}>{p.label}</SelectItem>)}</SelectContent></Select></div>
- {loading?<p role="status">Loading approvals…</p>:error?<p role="alert">{error}</p>:!filtered.length?<p className="py-8 text-muted-foreground">No matching approval requests.</p>:<div className="space-y-3">{filtered.map(x=><article key={x.id} className="flex flex-wrap items-center justify-between gap-4 rounded-md border bg-card p-4"><div className="min-w-0 flex-1 basis-64"><p className="break-all font-semibold">{x.gate_id} <Badge variant="outline">{x.receipt_type}</Badge> <Badge variant="outline">{x.status}</Badge></p><p className="text-sm text-muted-foreground">{plants.find(p=>p.id===x.plant_id)?.code??'Plant'} · Level {x.current_level}/{x.role_ids.length} · {roles.find(r=>r.id===x.role_ids[x.current_level-1])?.name??'Unavailable role'} · Round {x.round}</p>{x.status==='Pending'&&<p className="break-words text-sm"><span className="font-medium">Awaiting approval from: </span>{approverError||approverNames(approvers,x)}</p>}</div><Button variant="outline" onClick={()=>setGate(x.gate_id)}>Review</Button></article>)}</div>}
+ {loading?<p role="status">Loading approvals…</p>:error?<p role="alert">{error}</p>:!filtered.length?<p className="py-8 text-muted-foreground">No matching approval requests.</p>:<div className="space-y-3">{filtered.map(x=><article key={x.id} className="flex flex-wrap items-center justify-between gap-4 rounded-md border bg-card p-4"><div className="min-w-0 flex-1 basis-64"><p className="break-all font-semibold">{x.gate_id} <Badge variant="outline">{x.receipt_type}</Badge> <Badge variant="outline">{x.status}</Badge></p><p className="text-sm text-muted-foreground">{plants.find(p=>p.id===x.plant_id)?.code??'Plant'} · Level {x.current_level}/{x.role_ids.length} · {roles.find(r=>r.id===x.role_ids[x.current_level-1])?.name??'Unavailable role'} · Round {x.round}</p></div><div className="flex max-w-full flex-wrap items-center gap-3">{x.status==='Pending'&&<div className="min-w-0 max-w-sm text-sm"><p className="text-xs text-muted-foreground">Awaiting approval · Level {x.current_level}</p><p className="break-words font-medium">{approverError||approverNames(approvers,x)}</p></div>}<div className="flex items-center gap-2"><Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" aria-label={`Approval comments for ${x.gate_id}`} onClick={()=>setCommentsGate(x.gate_id)}><MessageSquare aria-hidden="true" className="h-4 w-4"/></Button></TooltipTrigger><TooltipContent>Approval comments</TooltipContent></Tooltip><Button variant="outline" onClick={()=>setGate(x.gate_id)}>Review</Button></div></div></article>)}</div>}
+ {commentsGate&&<ApprovalCommentsDialog gateId={commentsGate} onClose={()=>setCommentsGate(null)}/>}
  {gate&&<ReceiptApprovalPanel gateId={gate} onClose={()=>{setGate(null);setParams(previous=>{const next=new URLSearchParams(previous);next.delete("gate");return next;},{replace:true});}} onChanged={()=>void load()}/>}</>;
 }

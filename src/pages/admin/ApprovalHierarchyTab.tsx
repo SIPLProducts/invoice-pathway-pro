@@ -5,13 +5,14 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import type { PlantRow, RoleRow } from '@/lib/rbac';
 import { toast } from 'sonner';
-import { ArrowUp, ArrowDown, Plus, Trash2 } from 'lucide-react';
+import { ArrowUp, ArrowDown, Plus, Trash2, RefreshCw } from 'lucide-react';
 import { useDmrPlants } from '@/hooks/useDmrPlants';
 import { dmrPlantOptions } from '@/lib/dmrPlants';
 import { DmrPlantSourceStatus } from '@/components/DmrPlantSourceStatus';
 import { loadApprovalPostingConfigs, saveApprovalPostingConfigs } from '@/lib/approvalPostingConfig';
 import type { ApprovalPostingConfig } from '@/lib/approvalSapPosting';
 import { confirmAction } from '@/lib/alerts';
+import { loadPlantApprovalPeople, rolePeopleLabel, canSelectApprovalRole, type PlantApprovalPeople } from '@/lib/approvalPeople';
 export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:RoleRow[]}) {
  const {can}=useAuth();
  const source=useDmrPlants();
@@ -20,6 +21,21 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
  const options=source.sourceError?[]:dmrPlantOptions(source.data?.codes??[],source.data?.plants??plants,existingPlantIds);
  const [plant,setPlant]=useState('');const [type,setType]=useState('DMR');const [steps,setSteps]=useState<string[]>([]);
  const [postingRows,setPostingRows]=useState<ApprovalPostingConfig[]>([]);
+ const [people,setPeople]=useState<PlantApprovalPeople[]>([]);
+ const [peopleLoading,setPeopleLoading]=useState(false);
+ const [peopleError,setPeopleError]=useState('');
+ const [peopleVersion,setPeopleVersion]=useState(0);
+ useEffect(()=>{
+  const refresh=()=>{if(document.visibilityState==='visible')setPeopleVersion(v=>v+1);};
+  window.addEventListener('focus',refresh);const timer=window.setInterval(refresh,10000);
+  return()=>{window.removeEventListener('focus',refresh);window.clearInterval(timer);};
+ },[]);
+ useEffect(()=>{
+  let cancelled=false;setPeople([]);setPeopleError('');setPeopleLoading(!!plant);
+  if(!plant)return;
+  loadPlantApprovalPeople(plant).then(data=>{if(!cancelled)setPeople(data);}).catch(()=>{if(!cancelled)setPeopleError('Approver details unavailable');}).finally(()=>{if(!cancelled)setPeopleLoading(false);});
+  return()=>{cancelled=true;};
+ },[plant,roles,peopleVersion]);
  const [loading,setLoading]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState('');
  useEffect(()=>{let cancelled=false;setSteps([]);setError('');if(!plant)return;setLoading(true);
  setPostingRows([]);
@@ -32,7 +48,8 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
  async function removePostingRow(i:number){setBusy(true);try{if(await confirmAction('Are you sure you want to delete this posting row?',`${postingRows[i]?.posting_kind ?? 'This row'} will be removed from this form. Save posting settings to apply the change.`,'Yes, delete','danger'))setPostingRows(old=>old.filter((_,j)=>j!==i));}finally{setBusy(false);}}
  const locked=loading||busy||source.loading||!!source.sourceError||!options.some(p=>p.id===plant&&!p.disabled)||!can('role_management','edit');
  return <div className="max-w-3xl space-y-4"><DmrPlantSourceStatus loading={source.loading} error={source.sourceError} refresh={source.refresh} allowSync/><div className="flex flex-wrap gap-3"><Select value={plant} onValueChange={setPlant} disabled={busy||source.loading||!!source.sourceError}><SelectTrigger aria-label="Hierarchy plant" className="w-64 max-w-full"><SelectValue placeholder="Select plant"/></SelectTrigger><SelectContent>{options.map(p=><SelectItem key={p.value} value={p.value} disabled={p.disabled&&!p.historical}>{p.label}</SelectItem>)}</SelectContent></Select><Select value={type} onValueChange={setType} disabled={busy}><SelectTrigger aria-label="Hierarchy receipt type" className="w-32"><SelectValue/></SelectTrigger><SelectContent>{['DMR','DSR','DER'].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
- {loading?<p role="status">Loading hierarchy…</p>:error?<p role="alert">{error}</p>:<ol className="space-y-3">{steps.map((id,i)=><li key={i} className="flex flex-wrap items-center gap-2"><span className="w-16 text-sm">Level {i+1}</span><Select value={id||undefined} onValueChange={v=>setSteps(old=>old.map((x,j)=>j===i?v:x))} disabled={locked}><SelectTrigger aria-label={`Level ${i+1} role`} className="w-56"><SelectValue placeholder="Select approval role"/></SelectTrigger><SelectContent>{roles.filter(r=>r.status==='active'&&(!steps.includes(r.id)||r.id===id)).map(r=><SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="outline" title="Move up" aria-label={`Move level ${i+1} up`} disabled={locked||i===0} onClick={()=>move(i,-1)}><ArrowUp/></Button><Button size="icon" variant="outline" title="Move down" aria-label={`Move level ${i+1} down`} disabled={locked||i===steps.length-1} onClick={()=>move(i,1)}><ArrowDown/></Button><Button size="icon" variant="destructiveOutline" title="Remove level" aria-label={`Remove level ${i+1}`} disabled={locked} onClick={()=>void removeLevel(i)}><Trash2/></Button></li>)}</ol>}
+ {plant&&<div className="flex flex-wrap items-center gap-2">{peopleError&&<p role="alert" className="text-sm text-destructive">{peopleError}</p>}<Button size="icon" variant="outline" title="Refresh approver details" aria-label="Refresh approver details" disabled={peopleLoading||busy} onClick={()=>setPeopleVersion(v=>v+1)}><RefreshCw className="h-4 w-4"/></Button></div>}
+ {loading?<p role="status">Loading hierarchy…</p>:error?<p role="alert">{error}</p>:<ol className="space-y-4">{steps.map((id,i)=><li key={i} className="space-y-2"><div className="flex flex-wrap items-center gap-2"><span className="w-16 text-sm">Level {i+1}</span><Select value={id||undefined} onValueChange={v=>{const role=roles.find(r=>r.id===v);if(role&&canSelectApprovalRole(role,people))setSteps(old=>old.map((x,j)=>j===i?v:x));}} disabled={locked||peopleLoading||!!peopleError}><SelectTrigger aria-label={`Level ${i+1} role`} className="h-auto min-h-10 w-80 max-w-full [&>span]:!line-clamp-none [&>span]:min-w-0 [&>span]:break-words [&>span]:whitespace-normal [&>span]:text-left"><SelectValue placeholder="Select approval role"/></SelectTrigger><SelectContent className="w-96 max-w-[calc(100vw-2rem)]">{roles.filter(r=>!steps.includes(r.id)||r.id===id).map(r=><SelectItem key={r.id} value={r.id} disabled={!canSelectApprovalRole(r,people)} className="max-w-full whitespace-normal"><span className="block font-medium">{r.name}</span><span className="block break-words text-xs text-muted-foreground">{peopleLoading?'Loading approver details…':peopleError||rolePeopleLabel(people,r.id)}</span></SelectItem>)}{id&&!roles.some(r=>r.id===id)&&<SelectItem value={id} disabled>Unavailable role — No eligible approver assigned</SelectItem>}</SelectContent></Select><Button size="icon" variant="outline" title="Move up" aria-label={`Move level ${i+1} up`} disabled={locked||i===0} onClick={()=>move(i,-1)}><ArrowUp/></Button><Button size="icon" variant="outline" title="Move down" aria-label={`Move level ${i+1} down`} disabled={locked||i===steps.length-1} onClick={()=>move(i,1)}><ArrowDown/></Button><Button size="icon" variant="destructiveOutline" title="Remove level" aria-label={`Remove level ${i+1}`} disabled={locked} onClick={()=>void removeLevel(i)}><Trash2/></Button></div>{id&&<p className={`break-words text-sm ${!peopleLoading&&!peopleError&&!people.find(x=>x.role_id===id)?.people.length?'text-destructive':'text-muted-foreground'}`}>{roles.find(r=>r.id===id)?.name??'Unavailable role'} — {peopleLoading?'Loading approver details…':peopleError||(people.some(x=>x.role_id===id)?rolePeopleLabel(people,id):'No eligible approver assigned')}</p>}</li>)}</ol>}
  <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={locked||!plant||steps.length>=20||!!error} onClick={()=>setSteps(old=>[...old,''])}><Plus/>Add level</Button><Button variant="success" disabled={locked||!plant||!steps.length||steps.some(x=>!x)||!!error} onClick={()=>void save()}>Save hierarchy</Button></div>
  <section className="space-y-3 border-t pt-4"><h3 className="font-semibold">SAP posting</h3><div className="flex flex-wrap gap-3">
  {postingRows.map((row,i)=><div key={i} className="flex w-full flex-wrap items-end gap-3">

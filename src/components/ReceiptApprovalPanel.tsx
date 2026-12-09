@@ -7,7 +7,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { fetchPlants, fetchRoles, type PlantRow, type RoleRow } from '@/lib/rbac';
 import { approvalAction, approvalControls, type Approval, type ApprovalAction, type ApprovalPanelMode } from '@/lib/receiptApprovals';
-import type { Tables } from '@/integrations/supabase/types';
 import { toast } from 'sonner';
 import { ReceiptPostingPanel } from './ReceiptPostingPanel';
 import { notifyReceiptUpdate, useReceiptUpdates } from '@/lib/receiptUpdates';
@@ -18,6 +17,7 @@ import { DmrPlantSourceStatus } from './DmrPlantSourceStatus';
 import { MessageInfo } from './MessageInfo';
 import { InfoIcon } from './InfoIcon';
 import { loadReceiptApprovers, approverNames, approvalLevelStatus, type ReceiptApprovers } from '@/lib/receiptApprovers';
+import { ApprovalDecisionHistory } from './ApprovalDecisionHistory';
 export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full' }: { gateId: string; onClose: () => void; onChanged?: () => void; mode?: ApprovalPanelMode }) {
  const { user, can } = useAuth();
  const source=useDmrPlants();
@@ -26,7 +26,6 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  const [roles,setRoles] = useState<RoleRow[]>([]);
  const [approvers,setApprovers] = useState<ReceiptApprovers[]>([]);
  const [approverError,setApproverError] = useState('');
- const [events,setEvents] = useState<Tables<'approval_decisions'>[]>([]);
  const [receiptType,setReceiptType] = useState('');
  const [hierarchyReady,setHierarchyReady] = useState(false);
  const [hierarchyLoading,setHierarchyLoading] = useState(false);
@@ -53,19 +52,12 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
      try { const names=await loadReceiptApprovers([gateId]);if(!cancelled)setApprovers(names); }
      catch { if(!cancelled)setApproverError('Approver names unavailable'); }
     }
-    const history: Tables<'approval_decisions'>[]=[];
-    if(a) {
-     for(let start=0;;start+=1000) {
-      const e=await supabase.from('approval_decisions').select('*').eq('approval_id',a.id).order('created_at',{ascending:false}).order('id').range(start,start+999);
-      if(e.error) throw e.error;history.push(...(e.data??[]));if(!e.data || e.data.length<1000) break;
-     }
-    }
     let eligible=false;
     if(mode === 'full' && a?.status==='Pending') {
      const role=a.role_ids[a.current_level-1];
      if(role){const res=await supabase.rpc('approval_actor_allowed',{_plant:a.plant_id,_role:role});if(res.error) throw res.error;eligible=res.data;}
     }
-    if(!cancelled){setApproval(a);setPlants(p);setRoles(r);setEvents(history);setAllowed(eligible);setGrnState(posting.error ? '' : posting.data?.state === 'Cancelled' && posting.data.verified_cancellation ? 'Cancelled' : posting.data?.state ?? '');}
+    if(!cancelled){setApproval(a);setPlants(p);setRoles(r);setAllowed(eligible);setGrnState(posting.error ? '' : posting.data?.state === 'Cancelled' && posting.data.verified_cancellation ? 'Cancelled' : posting.data?.state ?? '');}
    } catch(e){if(!cancelled)setError(e instanceof Error ? e.message : String((e as {message?:string}).message??'Approval could not be loaded'));}
    finally{if(!cancelled)setLoading(false);}
   }
@@ -105,7 +97,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  {mode === 'submission' && grnState === 'Posted' && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={()=>setVersion(v=>v+1)}/>}
  </div>
  <div className="flex items-center gap-1"><h3 className="font-semibold">Decision history</h3><InfoIcon label="Decision history"><p>Submit or Resubmit sends the request to the configured approvers. Approve records a decision for one level; Reject records a rejection.</p><p>Level is the approval step, and Round is the submission cycle. Final approval can trigger the configured automatic SAP posting; only a successful SAP response supplies the Material Document shown below.</p></InfoIcon></div>
- {!events.length?<p className="text-sm text-muted-foreground">No decisions recorded.</p>:<ol className="space-y-3">{events.map(e=><li key={e.id} className={`border-l-2 pl-3 ${e.action === 'reject' ? 'border-destructive' : 'border-primary'}`}><p className="font-medium capitalize">{e.action} · Level {e.level} · Round {e.round}</p><p className="break-all text-xs text-muted-foreground">{new Date(e.created_at).toLocaleString()} · User {e.user_id}</p>{e.comment&&<p className="whitespace-pre-wrap break-words text-sm">{e.comment}</p>}</li>)}</ol>}
+ <ApprovalDecisionHistory gateId={gateId} refreshVersion={version}/>
  </>}
  {mode === 'full' && <ReceiptPostingPanel gateId={gateId} approval={approval}/>}
  </DialogContent></Dialog>;

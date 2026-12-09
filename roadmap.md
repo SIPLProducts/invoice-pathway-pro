@@ -1,3 +1,10 @@
+# Approver details and named comments
+- [x] Move current approvers beside Review and add a read-only named-comments popup with shared named decision history.
+- [x] Show plant-scoped role/person details in Approval Hierarchy, disable ineligible new selections and preserve existing levels; refresh on focus, visible-page polling and explicit refresh.
+- [x] 50 focused tests, disposable SQL attribution/eligibility/scope/grant tests and 12 deployment checks passed; all 41 canonical files packaged. Preview build OK.
+- [x] Signed-in real inbox/comments/history checked on desktop/phone. Hierarchy used real assignments with intercepted SAP plant reads; verified eligible identities, eight disabled roles, full labels and preserved empty-assignment level. Intercepted comment failures/retry, empty and long-comment states passed without approval/SAP writes or runtime errors.
+- Separate Production server update remains an operator action: confirm prerequisites through 0020, apply packaged 0021 and deploy frontend; no middleware/function-runner changes required. Live SAP plant-source availability was not validated in the hierarchy check.
+
 # DMR approver names
 - [x] Add a receipt-scoped authorized name lookup without widening directory permissions or changing approval/SAP actions.
 - [x] Display the complete level list and current pending approver names in the window and inbox.

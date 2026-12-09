@@ -6,10 +6,11 @@
 - The approval window currently shows only “1. Approver — Awaiting decision”; the Approvals inbox also shows only the role, so the person responsible is not visible.
 
 ## Changes
-1. **Show assigned people in the approval window**
-   - Beside each configured approval level, show the role and its eligible active user name(s), for example: **“1. Approver — Sunil Kumar — Awaiting decision.”**
-   - Clearly identify the current level; if several users share that role and plant, list all eligible names.
-   - If nobody is actively assigned and authorized for that level, show **“No active approver assigned”** rather than implying a person is reviewing it.
+1. **Display the complete approver list in the DMR approval window**
+   - Show every configured level in order, with the role and eligible active user name(s), for example: **“Level 1 · Approver · Sunil Kumar · Awaiting decision.”**
+   - Make the current pending approver visually clear so users can immediately see who needs to approve; show future levels as upcoming and completed levels as completed.
+   - If several users share a role and plant, list all eligible names; if nobody is actively assigned and authorized, show **“No active approver assigned.”**
+   - Keep the existing Approve and Reject actions available only to the currently eligible approver, without changing authorization or approval sequencing.
 
 2. **Show the current approver in the Approvals inbox**
    - Add the current level’s approver name(s) to each DMR row, while retaining the plant, level, role, round and status.

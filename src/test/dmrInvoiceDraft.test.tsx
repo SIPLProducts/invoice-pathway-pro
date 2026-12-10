@@ -7,7 +7,7 @@ import type { SapApi } from "@/lib/sapApisStore";
 import { loadDmrDraft } from "@/lib/dmrDraft";
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), submit: vi.fn(), confirm: vi.fn(), success: vi.fn(), error: vi.fn(), userId: "draft-user", history: vi.fn(), apis: [] as SapApi[] }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: mocks.userId } }) }));
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: { id: mocks.userId } }) }));
 vi.mock("@/lib/sapConnection", () => ({ useSapConnection: () => ({ updatedAt: "v1", middlewareUrl: "https://middleware.example.test" }) }));
 vi.mock("@/lib/sapApisStore", () => ({ GATE_AMOUNT_KEYS: [], useSapApis: () => mocks.apis }));
 vi.mock("@/lib/sapConfiguredRead", () => ({ readSapConfigured: mocks.read }));

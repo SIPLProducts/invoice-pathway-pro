@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth";
 import { recordReceiptEvent } from "@/lib/receiptHistory";
 import { receiptDocumentSummary } from "@/lib/receiptWorklist";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -21,6 +22,8 @@ const blank = (): SesSheet => ({ id: "", name: "", supplier: "", poNumber: "", p
   approvalStatus: "Workflow not yet started (10)", createdBy: "", createdOn: "", origin: "Manual", editingStatus: "Draft", items: [] });
 
 export default function SESCreate() {
+  const {can} = useAuth();
+  const canPost = can("ses_create", "create");
   const [sheets, setSheets] = useState<SesSheet[]>([]);
   const [draft, setDraft] = useState<SesFilterValues>(emptyFilters);
   const [applied, setApplied] = useState<SesFilterValues>(emptyFilters);
@@ -69,7 +72,7 @@ export default function SESCreate() {
   const listed = selectedDraft && !filtered.some((sheet) => sheet.gateId === selectedDraft.gateId) ? [selectedDraft, ...filtered] : filtered;
 
   const postSes = async (sheet: SesSheet | null, prepareOnly = false) => {
-    if (action !== "post" || sesPost.loading || postLock.current || !sheet?.gateId || (open && openMode === "display")) return;
+    if (!canPost || action !== "post" || sesPost.loading || postLock.current || !sheet?.gateId || (open && openMode === "display")) return;
     postLock.current = true;
     try {
       if (!postApi) { await alertError("Post SES is not configured", "Configure an active postServiceEntrySheet POST API in SAP API Settings."); return; }
@@ -94,14 +97,14 @@ export default function SESCreate() {
 
   if (open) return (
     <SesForm key={open.id || open.gateId || "new"} initial={open} mode={openMode} initialTab={openTab} onBack={() => setOpen(null)} action={action} onReset={() => void resetScreen()}
-      onPost={(sheet) => void postSes(sheet)} onPrepare={(sheet) => void postSes(sheet, true)} posting={sesPost.loading}
+      onPost={canPost ? (sheet) => void postSes(sheet) : undefined} onPrepare={canPost ? (sheet) => void postSes(sheet, true) : undefined} posting={sesPost.loading}
       onSaved={(s) => setSheets((all) => [s, ...all.filter((x) => x.id !== s.id && x.id !== open.id)])}
       onDeleted={(id) => { setSheets((all) => all.filter((x) => x.id !== id)); setOpen(null); }} />
   );
   return (
     <div className="space-y-4">
       <PageHeader title="Service Entry Sheets" description="Find existing service entry sheets or create a new one."
-        actions={<SesActions action={action} onReset={() => void resetScreen()} onPost={() => void postSes(selectedDraft)} canPost={action === "post" && !!selectedDraft} busy={sesPost.loading} />} />
+        actions={<SesActions action={action} onReset={() => void resetScreen()} onPost={() => void postSes(selectedDraft)} canPost={canPost && action === "post" && !!selectedDraft} busy={sesPost.loading} />} />
       <div className="grid min-w-0 items-start gap-4 md:grid-cols-12">
         <div className="min-w-0 md:col-span-8 lg:col-span-9">
           <SesFilters value={draft} onChange={setDraft} onGo={() => setApplied(draft)} onClear={clearFilters}

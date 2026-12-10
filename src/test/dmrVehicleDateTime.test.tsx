@@ -74,3 +74,4 @@ describe("Create DMR combined vehicle values", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 });
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: {id:"form-test-user"} }) }));

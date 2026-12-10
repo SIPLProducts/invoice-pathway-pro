@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DMRNew from '@/pages/DMRNew';
 import { transferInvoice } from '@/lib/dmrAttachments';
 const mocks = vi.hoisted(() => ({ stage: vi.fn(), finish: vi.fn(), submit: vi.fn(), history: vi.fn(), success: vi.fn() }));
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'attachment-user' } }) }));
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ can: () => true, user: { id: 'attachment-user' } }) }));
 vi.mock('@/lib/dmrAttachments', async original => ({ ...await original<typeof import('@/lib/dmrAttachments')>(), stageInvoice: mocks.stage, finalizeInvoice: mocks.finish }));
 vi.mock('@/hooks/useDmrDraft', () => ({ useDmrDraft: () => ({ available: false, draft: null, error: '' }) }));
 vi.mock('@/hooks/useDmrInvoiceCheck', () => ({ useDmrInvoiceCheck: () => ({ blocked: false, needsVerification: false }) }));

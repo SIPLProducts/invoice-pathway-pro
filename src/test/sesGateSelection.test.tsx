@@ -265,3 +265,5 @@ describe("Post SES", () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 });
+
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: {id:"form-test-user"} }) }));

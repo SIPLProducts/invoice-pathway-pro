@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth";
 import { recordReceiptEvent } from "@/lib/receiptHistory";
 import { receiptDocumentSummary } from "@/lib/receiptWorklist";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -202,8 +203,10 @@ export default function GRNCreate() {
     if (issues.length) { await alertError("Check found issues", issues.join("\n")); return; }
     await alertSuccess("Check completed", isDisplay ? "Display is read-only. No SAP write was sent." : "No errors found. No SAP write was sent.");
   };
+  const {can} = useAuth();
+  const canPost = can("grn_create", "create");
   const onPost = async (prepareOnly = false) => {
-    if (!gateId || !canWriteGrn(h.action) || busy) return;
+    if (!canPost || !gateId || !canWriteGrn(h.action) || busy) return;
     const id = gateId;
     if (isCancel) {
       if (prepareOnly) return;
@@ -276,8 +279,8 @@ export default function GRNCreate() {
             <Button variant="info" size="sm" disabled={busy || poLookup.loading} onClick={onCheck}>Check</Button>
             <Button variant="warning" size="sm" disabled={busy} onClick={async () => { if (await confirmAction("Reset the screen?", "All entered data will be cleared.", "Yes, reset", "warning")) resetScreen(); }}><RotateCcw className="h-4 w-4" />Reset</Button>
             {gateId && !isCancel && !isDisplay && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={()=>proxy.refresh()}/>}
-            {!isCancel && <Button variant="outline" size="sm" disabled={!gateId || !canWriteGrn(h.action) || busy} onClick={() => void onPost(true)}>Prepare posting</Button>}
-            <Button variant={isCancel ? "destructive" : "success"} size="sm" disabled={!gateId || !canWriteGrn(h.action) || busy} onClick={() => void onPost()}><Save className="h-4 w-4" />{busy ? "Working…" : isCancel ? "Cancel GRN" : "Post"}</Button>
+            {!isCancel && <Button variant="outline" size="sm" disabled={!canPost || !gateId || !canWriteGrn(h.action) || busy} onClick={() => void onPost(true)}>Prepare posting</Button>}
+            <Button variant={isCancel ? "destructive" : "success"} size="sm" disabled={!canPost || !gateId || !canWriteGrn(h.action) || busy} onClick={() => void onPost()}><Save className="h-4 w-4" />{busy ? "Working…" : isCancel ? "Cancel GRN" : "Post"}</Button>
           </>
         }
       />

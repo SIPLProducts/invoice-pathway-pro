@@ -28,7 +28,7 @@ export function PostedGrnCancelButton({ job, disabled, onBusyChange, onChanged }
   current.current = job.gate_id;
   const key = cancellationAttemptKey(job);
   useEffect(() => { setResult(null); setBusy(false); setConfirming(false); }, [key]);
-  const eligible = canCancelPostedGrn(job, can('grn', 'create'));
+  const eligible = canCancelPostedGrn(job, can('grn_create', 'create'));
   const documents = Array.isArray(job.documents) ? job.documents.filter((row): row is Record<string, string> => !!row && typeof row === 'object' && !Array.isArray(row)) : [];
   const hasOriginal = documents.length > 0 && documents.every(row => ['material_doc', 'material_doc_year'].every(key => { const value = String(getPath(row, key) ?? '').trim(); return value !== '' && !/^0+$/.test(value); }));
   function openConfirmation() {

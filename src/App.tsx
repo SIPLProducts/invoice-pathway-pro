@@ -46,23 +46,23 @@ const App = () => (
             <Route element={<RequireAuth><AppShell /></RequireAuth>}>
               <Route path="/" element={<RequirePermission screen="dashboard" label="Dashboard"><Dashboard /></RequirePermission>} />
               <Route path="/dmr" element={<Navigate to="/dmr/sap-gate-entries" replace />} />
-              <Route path="/dmr/sap-gate-entries" element={<RequirePermission screen="dmr" label="DMR"><SapGateEntries /></RequirePermission>} />
-              <Route path="/dmr/new" element={<RequirePermission screen="dmr" action="create" label="DMR"><DMRNew /></RequirePermission>} />
-              <Route path="/dmr/update" element={<RequirePermission screen="dmr" action="edit" label="DMR"><DMRUpdate /></RequirePermission>} />
-              <Route path="/dmr/:id" element={<RequirePermission screen="dmr" label="DMR"><DMRDetail /></RequirePermission>} />
+              <Route path="/dmr/sap-gate-entries" element={<RequirePermission screen="dmr_all" label="All DMR"><SapGateEntries /></RequirePermission>} />
+              <Route path="/dmr/new" element={<RequirePermission screen="dmr_create" label="Create DMR"><DMRNew /></RequirePermission>} />
+              <Route path="/dmr/update" element={<RequirePermission screen="dmr_change" label="Change DMR"><DMRUpdate /></RequirePermission>} />
+              <Route path="/dmr/:id" element={<RequirePermission screen="dmr_display" label="Display DMR"><DMRDetail /></RequirePermission>} />
               <Route path="/ocr" element={<RequirePermission screen="gate_entries" label="Gate Entries"><OCRCapture /></RequirePermission>} />
-              <Route path="/grn/new" element={<RequirePermission screen="grn" label="GRN"><GRNCreate /></RequirePermission>} />
-              <Route path="/ses/new" element={<RequirePermission screen="grn" label="Service Entry Sheet"><SESCreate /></RequirePermission>} />
-              <Route path="/grn" element={<RequirePermission screen="grn" label="GRN"><GRN /></RequirePermission>} />
-              <Route path="/grn/material-documents" element={<RequirePermission screen="grn" label="GRN"><AllMatDoc /></RequirePermission>} />
-              <Route path="/grn/po-list" element={<RequirePermission screen="grn" label="GRN"><AllPoList /></RequirePermission>} />
+              <Route path="/grn/new" element={<RequirePermission screen="grn_create" label="Create GRN"><GRNCreate /></RequirePermission>} />
+              <Route path="/ses/new" element={<RequirePermission screen="ses_create" label="Create SES"><SESCreate /></RequirePermission>} />
+              <Route path="/grn" element={<RequirePermission screen="grn_list" label="GRN"><GRN /></RequirePermission>} />
+              <Route path="/grn/material-documents" element={<RequirePermission screen="grn_material_documents" label="All Mat Doc"><AllMatDoc /></RequirePermission>} />
+              <Route path="/grn/po-list" element={<RequirePermission screen="grn_po_list" label="All Po List"><AllPoList /></RequirePermission>} />
               <Route path="/tracker" element={<RequirePermission screen="sap_tracker" label="SAP Tracker"><Tracker /></RequirePermission>} />
               <Route path="/approvals" element={<RequirePermission screen="approvals" label="Approvals"><Approvals /></RequirePermission>} />
               <Route path="/documents" element={<RequirePermission screen="documents" label="Documents"><Documents /></RequirePermission>} />
               <Route path="/reports" element={<RequirePermission screen="reports" label="Reports"><Reports /></RequirePermission>} />
-              <Route path="/sap/settings" element={<RequirePermission screen="sap_module" label="SAP Module"><SAPSettings /></RequirePermission>} />
-              <Route path="/sap/settings/edit/:id" element={<RequirePermission screen="sap_module" action="edit" label="SAP Module"><SAPApiEdit /></RequirePermission>} />
-              <Route path="/sap/monitor" element={<RequirePermission screen="sap_module" label="SAP Module"><SAPSyncMonitor /></RequirePermission>} />
+              <Route path="/sap/settings" element={<RequirePermission screen="sap_settings" label="API Settings"><SAPSettings /></RequirePermission>} />
+              <Route path="/sap/settings/edit/:id" element={<RequirePermission screen="sap_settings" action="edit" label="API Settings"><SAPApiEdit /></RequirePermission>} />
+              <Route path="/sap/monitor" element={<RequirePermission screen="sap_monitor" label="Sync Monitor"><SAPSyncMonitor /></RequirePermission>} />
               <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
               <Route path="/admin/users" element={<Admin />} />
               <Route path="/admin/llm-settings" element={<RequirePermission screen="llm_settings" label="LLM Settings"><LLMSettings /></RequirePermission>} />

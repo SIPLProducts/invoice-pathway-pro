@@ -5,7 +5,7 @@ This folder contains byte-exact deployment copies, not a new Docker stack:
 ```text
 Backend/
   migrations/baseline/      # 3 original SQL migrations, for prerequisite review
-  migrations/incremental/   # 0000 through 0025, complete SQL files
+  migrations/incremental/   # 0000 through 0027, complete SQL files
   functions/
     _shared/
     admin-users/
@@ -49,6 +49,8 @@ Back up the actual Quality database first. Compare its migration history AND sch
 - `0024_dmr_invoice_attachments.sql`: private invoice metadata, uploader-owned staging and idempotent receipt-owned finalization. Follow [INVOICE-ATTACHMENTS.md](INVOICE-ATTACHMENTS.md) for bucket creation through the Storage API, storage persistence/backups, frontend rollout and exact changed files. Preserve existing DMR view permissions; no SAP middleware or function-runner changes.
 
 - `0025_serialize_dmr_invoice_cleanup.sql`: serialize staged-file cleanup against final attachment linking so linked evidence cannot be deleted by a racing cleanup request. Apply after 0024.
+
+- `0026_independent_screen_permissions.sql` and `0027_screen_permission_role_union.sql`: separate screen access in module cards, safe initialization from legacy route permissions and additive active-role checks. Apply after 0025 and deploy the matching frontend plus the two changed server functions; follow [SCREEN-PERMISSIONS.md](SCREEN-PERMISSIONS.md).
 
 For a database verified complete through **0017**, apply **0018 and 0019 together** using the existing helper from the full repository checkout:
 

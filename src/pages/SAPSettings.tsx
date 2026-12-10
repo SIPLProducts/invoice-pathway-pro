@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth";
 import { logTag } from "@/lib/sapCallLog";
 import { getSapTargetHeaders } from "@/lib/sapTarget";
 import { useEffect, useState } from "react";
@@ -75,6 +76,7 @@ type AuthError = {
 };
 
 export default function SAPSettings() {
+  const {can} = useAuth();
   const apis = useSapApis();
   const session = useSapSession();
   const [tab, setTab] = useState("connection");
@@ -198,7 +200,7 @@ export default function SAPSettings() {
   const scheduledApis = apis.filter((a) => a.autoSync.enabled);
 
   const confirmDelete = () => {
-    if (!pendingDelete) return;
+    if (!pendingDelete || !can("sap_settings", "delete")) return;
     deleteApi(pendingDelete);
     toast.success(`API "${pendingDelete}" deleted`);
     setPendingDelete(null);
@@ -376,7 +378,9 @@ export default function SAPSettings() {
               <Button
                 variant="upload"
                 size="sm"
+                disabled={!can("sap_settings", "create") || !can("sap_settings", "edit")}
                 onClick={() => {
+                  if (!can("sap_settings", "create") || !can("sap_settings", "edit")) return;
                   const input = document.createElement("input");
                   input.type = "file";
                   input.accept = "application/json,.json";
@@ -396,7 +400,7 @@ export default function SAPSettings() {
               >
                 <Upload className="mr-2 h-4 w-4" /> Import APIs
               </Button>
-              <AddApiDialog />
+              {can("sap_settings", "create") && <AddApiDialog />}
             </div>
 
             <div className="rounded-xl border bg-card shadow-card">
@@ -462,8 +466,8 @@ export default function SAPSettings() {
                         </td>
                         <td className="px-5 py-4">
                           <div className="flex items-center justify-end gap-1">
-                            <Link to={`/sap/settings/edit/${encodeURIComponent(api.name)}`}>
-                              <Button variant="ghost" size="sm" className="gap-1.5">
+                            <Link aria-disabled={!can("sap_settings", "edit")} onClick={e => { if (!can("sap_settings", "edit")) e.preventDefault(); }} to={`/sap/settings/edit/${encodeURIComponent(api.name)}`}>
+                              <Button variant="ghost" size="sm" disabled={!can("sap_settings", "edit")} className="gap-1.5">
                                 <Edit3 className="h-3.5 w-3.5" /> Edit
                               </Button>
                             </Link>
@@ -482,7 +486,8 @@ export default function SAPSettings() {
                               variant="destructiveOutline"
                               size="icon"
                               className="h-8 w-8"
-                              onClick={() => setPendingDelete(api.name)}
+                              disabled={!can("sap_settings", "delete")}
+                              onClick={() => { if (can("sap_settings", "delete")) setPendingDelete(api.name); }}
                               aria-label={`Delete ${api.name}`}
                               title={`Delete ${api.name}`}
                             >
@@ -873,6 +878,7 @@ export default function SAPSettings() {
 }
 
 function ConnectionCard({ onTest, testing }: { onTest: () => void; testing: boolean }) {
+  const {can} = useAuth();
   const conn = useSapConnection();
   const [form, setForm] = useState(conn);
   const [saving, setSaving] = useState(false);
@@ -908,6 +914,7 @@ function ConnectionCard({ onTest, testing }: { onTest: () => void; testing: bool
   const appIsLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 
   const save = async () => {
+    if (!can("sap_settings", "edit")) return;
     setSaving(true);
     try {
       await saveSapConnection(form);
@@ -995,7 +1002,7 @@ function ConnectionCard({ onTest, testing }: { onTest: () => void; testing: bool
           <Button variant="outline" size="sm" className="gap-2" onClick={onTest} disabled={testing}>
             <Activity className="h-4 w-4" /> {testing ? "Testing…" : "Test connection"}
           </Button>
-          <Button variant="success" size="sm" onClick={save} disabled={saving}>
+          <Button variant="success" size="sm" onClick={save} disabled={saving || !can("sap_settings", "edit")}>
             {saving ? "Saving…" : "Save connection"}
           </Button>
         </div>

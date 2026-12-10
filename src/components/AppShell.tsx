@@ -1,3 +1,4 @@
+import { screenLinkActive } from "@/lib/screenAccess";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -70,9 +71,9 @@ const nav: NavItem[] = [
     prefixes: ["/ocr", "/dmr"],
     children: [
       { to: "/ocr", label: "OCR Capture", icon: Camera, screen: "gate_entries" },
-      { to: "/dmr/new", label: "Create DMR", icon: FileText, end: true, screen: "dmr" },
-      { to: "/dmr/update", label: "Change DMR", icon: FileText, end: true, screen: "dmr" },
-      { to: "/dmr/sap-gate-entries", label: "All DMR", icon: Database, end: true, screen: "dmr" },
+      { to: "/dmr/new", label: "Create DMR", icon: FileText, end: true, screen: "dmr_create" },
+      { to: "/dmr/update", label: "Change DMR", icon: FileText, end: true, screen: "dmr_change" },
+      { to: "/dmr/sap-gate-entries", label: "All DMR", icon: Database, end: true, screen: "dmr_all" },
     ],
   },
   {
@@ -81,10 +82,10 @@ const nav: NavItem[] = [
     screen: "grn",
     prefixes: ["/grn"],
     children: [
-      { to: "/grn/new", label: "Create GRN", icon: PackageCheck, end: true, screen: "grn" },
-      { to: "/grn/material-documents", label: "All Mat Doc", icon: Database, end: true, screen: "grn" },
-      { to: "/grn/po-list", label: "All Po List", icon: ListTree, end: true, screen: "grn" },
-      { to: "/grn", label: "GRN", icon: PackageCheck, end: true, screen: "grn" },
+      { to: "/grn/new", label: "Create GRN", icon: PackageCheck, end: true, screen: "grn_create" },
+      { to: "/grn/material-documents", label: "All Mat Doc", icon: Database, end: true, screen: "grn_material_documents" },
+      { to: "/grn/po-list", label: "All Po List", icon: ListTree, end: true, screen: "grn_po_list" },
+      { to: "/grn", label: "GRN", icon: PackageCheck, end: true, screen: "grn_list" },
     ],
   },
   {
@@ -92,7 +93,7 @@ const nav: NavItem[] = [
     icon: ClipboardList,
     screen: "grn",
     prefixes: ["/ses"],
-    children: [{ to: "/ses/new", label: "Create SES", icon: ClipboardList, end: true, screen: "grn" }],
+    children: [{ to: "/ses/new", label: "Create SES", icon: ClipboardList, end: true, screen: "ses_create" }],
   },
   { to: "/tracker", label: "SAP Tracker", icon: Database, screen: "sap_tracker" },
   { to: "/approvals", label: "Approvals", icon: CheckSquare, badge: 8, screen: "approvals" },
@@ -110,11 +111,16 @@ const nav: NavItem[] = [
         screen: "sap_module",
         prefixes: ["/sap"],
         children: [
-          { to: "/sap/monitor", label: "Sync Monitor", icon: Activity },
-          { to: "/sap/settings", label: "API Settings", icon: Settings },
+          { to: "/sap/monitor", label: "Sync Monitor", icon: Activity, screen: "sap_monitor" },
+          { to: "/sap/settings", label: "API Settings", icon: Settings, screen: "sap_settings" },
         ],
       },
-      { to: "/admin/users", label: "User Management", icon: Users, screen: "user_management", end: true },
+      { label: "User Management", icon: Users, screen: "user_management", prefixes: ["/admin/users"], children: [
+        {to:"/admin/users?tab=users",label:"Users",icon:Users,screen:"user_management"},
+        {to:"/admin/users?tab=roles",label:"Roles",icon:ShieldCheck,screen:"role_management"},
+        {to:"/admin/users?tab=permissions",label:"Screen Permissions",icon:CheckSquare,screen:"screen_permissions"},
+        {to:"/admin/users?tab=approvals",label:"Approval Hierarchies",icon:ListTree,screen:"approval_hierarchies"},
+      ] },
       { to: "/admin/llm-settings", label: "LLM Settings", icon: BrainCircuit, screen: "llm_settings", end: true },
     ],
   },
@@ -135,14 +141,14 @@ export function AppShell() {
       const nested = filterChildren(child.children, screen);
       return nested.length ? [{ ...child, children: nested }] : [];
     }
-    return can(screen) || (screen === "user_management" && can("role_management")) ? [child] : [];
+    return can(screen) ? [child] : [];
   });
   const visibleNav = nav
     .map((n) => n.children ? { ...n, children: filterChildren(n.children, n.screen) } : n)
     .filter((n) =>
       n.children
         ? n.children.length > 0
-        : can(n.screen) || (n.screen === "user_management" && can("role_management")),
+        : can(n.screen),
     );
   const flattenChildren = (children: NavChild[]): NavChild[] => children.flatMap((child) =>
     child.children ? flattenChildren(child.children) : [child],
@@ -151,7 +157,7 @@ export function AppShell() {
     n.children ? flattenChildren(n.children) : [n],
   );
   const current = flatNav.find((n) =>
-    n.to ? (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)) : false,
+    n.to ? screenLinkActive(location.pathname, location.search, n.to, n.end) : false,
   );
 
   const handleSignOut = async () => {
@@ -163,14 +169,14 @@ export function AppShell() {
   const renderNavLink = (child: NavChild, nested = false) => (
     <NavLink
       key={child.to}
-      to={child.to!}
+      to={child.to ?? "/"}
       end={child.end}
       onClick={() => setOpen(false)}
       className={({ isActive }) =>
         cn(
           "portal-nav flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
           nested && "py-1 text-[11px]",
-          isActive
+          (child.to?.includes('?') ? screenLinkActive(location.pathname, location.search, child.to, child.end) : isActive)
             ? "bg-sidebar-accent text-sidebar-accent-foreground"
             : "text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
         )

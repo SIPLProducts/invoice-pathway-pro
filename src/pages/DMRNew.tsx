@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth";
 import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrAttachment } from "@/hooks/useDmrAttachment";
 import { DmrOcrFiles } from "@/components/DmrOcrFiles";
@@ -347,6 +348,8 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ocr, api, ocrApplied, itemFields.length]);
 
+  const {can} = useAuth();
+  const canSave = can("dmr_create", "create");
   const { submit, loading, proxyConfigured } = useSapCreate(api ?? null);
   const invoiceCheck = useDmrInvoiceCheck(receiptType === "DMR", apis, header, headerFields);
   const poLookup = useSapPoLookup();
@@ -419,6 +422,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const [attempted, setAttempted] = useState(false);
 
   const onSubmit = async () => {
+    if (!canSave) { toast.error("You do not have permission to save DMR."); return; }
     if (!api || loading || poLookup.loading || submitLock.current || attachment.pending || attachment.busy) return;
     const submittedVersion = formVersion.current;
     if (invoiceCheck.blocked) { toast.error(invoiceCheck.message || "Check the invoice number before saving DMR."); return; }
@@ -552,7 +556,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
               size="sm"
               variant="success"
               onClick={onSubmit}
-              disabled={loading || preparing || poLookup.loading || !api || invoiceCheck.blocked || attachment.busy || !!attachment.pending}
+              disabled={!canSave || loading || preparing || poLookup.loading || !api || invoiceCheck.blocked || attachment.busy || !!attachment.pending}
             >
               <Send className="h-4 w-4" />
               {loading ? "Submitting…" : attachment.busy ? "Uploading…" : preparing ? "Checking…" : `Save ${receiptType}`}

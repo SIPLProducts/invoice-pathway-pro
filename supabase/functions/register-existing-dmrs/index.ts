@@ -17,7 +17,7 @@ Deno.serve(async req => {
     if (authError || !auth.user) return json({ error: 'Sign in to register existing DMRs.' }, 401);
     const service = createClient(url, key, { auth: { persistSession: false } });
     const actor = auth.user.id;
-    const [{ data: profile }, admin, permission] = await Promise.all([service.from('profiles').select('status,deleted_at').eq('id', actor).maybeSingle(), service.rpc('is_master_admin', { _user_id: actor }), service.rpc('has_permission', { _user_id: actor, _screen_key: 'dmr', _action: 'view' })]);
+    const [{ data: profile }, admin, permission] = await Promise.all([service.from('profiles').select('status,deleted_at').eq('id', actor).maybeSingle(), service.rpc('is_master_admin', { _user_id: actor }), service.rpc('has_permission', { _user_id: actor, _screen_key: 'dmr_all', _action: 'view' })]);
     if (profile?.status !== 'active' || profile.deleted_at || admin.error || admin.data !== true || permission.error || permission.data !== true) return json({ error: 'Active administrator required to register existing DMRs.' }, 403);
     const parsed = schema.safeParse(await req.json());
     if (!parsed.success) return json({ error: 'Invalid DMR registration request.' }, 400);

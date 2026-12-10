@@ -259,3 +259,4 @@ describe("M2 receipt forms", () => {
     expect(mocks.history).toHaveBeenCalledWith("2008260036", "created", { type: "DSR" }, "DSR");
   });
 });
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: {id:"form-test-user"} }) }));

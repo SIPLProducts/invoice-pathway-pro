@@ -25,7 +25,7 @@ import {
 export default function Admin() {
   const { can, loading: authLoading } = useAuth();
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") ?? "users";
+  const requestedTab = params.get("tab");
 
   const [users, setUsers] = useState<UserRow[]>([]);
   const [plants, setPlants] = useState<PlantRow[]>([]);
@@ -36,12 +36,17 @@ export default function Admin() {
 
   const canUsers = can("user_management");
   const canRoles = can("role_management");
+  const canPermissions = can("screen_permissions");
+  const canHierarchies = can("approval_hierarchies");
+  const allowedTabs = {users:canUsers,roles:canRoles,permissions:canPermissions,approvals:canHierarchies};
+  const tab = requestedTab ?? Object.entries(allowedTabs).find(([,allowed]) => allowed)?.[0] ?? 'users';
+  const tabAllowed = allowedTabs[tab as keyof typeof allowedTabs] ?? false;
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const [u, p, r, s, perms] = await Promise.all([
-        fetchUsers(true),
+        canUsers ? fetchUsers(true) : Promise.resolve([]),
         fetchPlants(),
         fetchRoles(),
         fetchScreens(),
@@ -57,14 +62,14 @@ export default function Admin() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canUsers]);
 
   useEffect(() => {
-    if (!authLoading && (canUsers || canRoles)) load();
-  }, [authLoading, canUsers, canRoles, load]);
+    if (!authLoading && (canUsers || canRoles || canPermissions || canHierarchies)) load();
+  }, [authLoading, canUsers, canRoles, canPermissions, canHierarchies, load]);
 
   if (authLoading) return null;
-  if (!canUsers && !canRoles) return <NoAccess screen="User Management" />;
+  if (!tabAllowed) return <NoAccess screen="the selected administration tab" />;
 
   return (
     <>
@@ -77,8 +82,8 @@ export default function Admin() {
         <TabsList className="h-auto flex-wrap">
           {canUsers && <TabsTrigger value="users">Users</TabsTrigger>}
           {canRoles && <TabsTrigger value="roles">Roles</TabsTrigger>}
-          {canRoles && <TabsTrigger value="permissions">Screen Permissions</TabsTrigger>}
-          {canRoles && <TabsTrigger value="approvals">Approval Hierarchies</TabsTrigger>}
+          {canPermissions && <TabsTrigger value="permissions">Screen Permissions</TabsTrigger>}
+          {canHierarchies && <TabsTrigger value="approvals">Approval Hierarchies</TabsTrigger>}
         </TabsList>
 
         {canUsers && (
@@ -91,7 +96,7 @@ export default function Admin() {
             <RolesTab roles={roles} users={users} loading={loading} reload={load} />
           </TabsContent>
         )}
-        {canRoles && (
+        {canPermissions && (
           <TabsContent value="permissions" className="mt-5">
             <PermissionsTab
               roles={roles}
@@ -102,7 +107,7 @@ export default function Admin() {
             />
           </TabsContent>
         )}
-        {canRoles && <TabsContent value="approvals" className="mt-5"><ApprovalHierarchyTab plants={plants} roles={roles} /></TabsContent>}
+        {canHierarchies && <TabsContent value="approvals" className="mt-5"><ApprovalHierarchyTab plants={plants} roles={roles} /></TabsContent>}
       </Tabs>
     </>
   );

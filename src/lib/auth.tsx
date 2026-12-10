@@ -1,3 +1,4 @@
+import { screenPermissionAllowed } from './screenAccess';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -169,7 +170,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const can = useCallback(
     (screenKey: string, action: PermAction = "view") => {
       if (isMaster) return true;
-      return permissions[screenKey]?.[action] ?? false;
+      return screenPermissionAllowed(permissions, screenKey, action);
     },
     [isMaster, permissions],
   );

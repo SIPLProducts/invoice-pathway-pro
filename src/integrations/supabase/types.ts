@@ -970,6 +970,10 @@ export type Database = {
         Returns: boolean
       }
       is_master_admin: { Args: { _user_id: string }; Returns: boolean }
+      permission_screen_targets: {
+        Args: { _action: string; _key: string }
+        Returns: string[]
+      }
       preview_existing_dmrs: {
         Args: { _actor: string; _gates: string[] }
         Returns: Json

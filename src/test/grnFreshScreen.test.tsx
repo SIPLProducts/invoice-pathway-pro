@@ -287,3 +287,7 @@ describe("updated screen GRN posting", () => {
     expect(mocks.post).not.toHaveBeenCalled(); expect(mocks.prepare).not.toHaveBeenCalled();
   });
 });
+
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: {id:"form-test-user"} }) }));
+
+vi.mock("@/lib/grnCancellation", () => ({ verifyGrnCancellation: vi.fn().mockResolvedValue({verified:true}), cancellationMessage: () => ({summary:"Unavailable", details:"Unavailable"}) }));

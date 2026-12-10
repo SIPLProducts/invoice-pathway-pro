@@ -29,7 +29,7 @@ Deno.serve(async req => {
     const gateId = parsed.data.gateId;
     const service = createClient(url, key, { auth: { persistSession: false } });
     const { data: profile } = await service.from('profiles').select('status,deleted_at').eq('id', auth.user.id).maybeSingle();
-    const permissions = await Promise.all(['grn', 'dmr'].map(screen => service.rpc('has_permission', { _user_id: auth.user.id, _screen_key: screen, _action: screen === 'grn' ? 'create' : 'edit' })));
+    const permissions = await Promise.all(['grn_create', 'dmr'].map(screen => service.rpc('has_permission', { _user_id: auth.user.id, _screen_key: screen, _action: screen === 'grn_create' ? 'create' : 'edit' })));
     if (profile?.status !== 'active' || profile.deleted_at || !permissions.some(p => !p.error && p.data === true)) return json({ error: 'Cancellation recovery permission required.' }, 403);
     const { data: approval, error: approvalError } = await service.from('receipt_approvals').select('plant_id').eq('gate_id', gateId).maybeSingle();
     if (approvalError) throw new Error('Approval status could not be checked.');

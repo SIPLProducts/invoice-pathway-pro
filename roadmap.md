@@ -1,3 +1,11 @@
+# Independent screen permissions and module cards
+- [x] Replace the shared table with module cards and one independent screen checkbox per row.
+- [x] Migrate existing access safely and enforce separate routes, menu entries, actions and server-side permissions.
+- [x] Verify save/reload, direct-address denial, approval compatibility and desktop/mobile layout; package Quality/Production rollout.
+
+- 275 focused frontend/approval regressions, seven disposable PostgreSQL migration tests, two isolated function tests and 12 deployment checks passed. Existing roles had zero migration access mismatches. Signed-in temporary-user checks saved/reloaded separate grants, blocked six direct addresses, opened permitted screens, verified authenticated server permissions and read-only controls, and checked desktop/phone layouts without runtime errors or live SAP writes. Temporary roles, permissions and profile removed; preview build OK.
+- Cloud migrations 0026/0027 and the two changed functions are deployed. Quality/Production require the operator rollout in deployment/Backend/SCREEN-PERMISSIONS.md; remote server access is unavailable here.
+
 # Clearer role permissions
 - [x] Group modules and shared screens; replace global Approve with Approvals-only control and preserve stored access.
 - [x] Verify matrix rules, permission save/reload, read-only controls and desktop/mobile layout.

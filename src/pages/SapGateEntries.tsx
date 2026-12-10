@@ -114,8 +114,8 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
                 key={refreshKey}
                 api={selectedApi}
                 schema={selectedSchema ?? buildSchemaFromApi(selectedApi)}
-                onEdit={!report && updateApi && can("dmr", "edit") ? (row) => { const { receipt_type: _type, ...sapRow } = row; setEditing({ row: sapRow }); } : undefined}
-                itemUpdateApi={!report && can("dmr", "edit") ? itemUpdateApi ?? undefined : undefined}
+                onEdit={!report && updateApi && can("dmr_all", "edit") ? (row) => { const { receipt_type: _type, ...sapRow } = row; setEditing({ row: sapRow }); } : undefined}
+                itemUpdateApi={!report && can("dmr_all", "edit") ? itemUpdateApi ?? undefined : undefined}
                 onItemSaved={() => setRefreshKey((k) => k + 1)}
                 onDataChange={onDataChange}
                 selectable
@@ -124,7 +124,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
                 editAllowed={receiptEditable}
                 actionsAfterColumn={!report ? statusColumnPath(selectedSchema?.columns ?? []) : undefined}
                 renderActions={row => <div className="flex flex-wrap items-center gap-2">
-                  {report ? <Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button> : <DmrRowActions row={row} gateId={String(getPath(row, rowKey) ?? '')} displayAvailable={getPath(row, rowKey) !== undefined} childKey={childKey} apis={apis} onHistory={() => setHistory(row)} onAttachments={() => setAttachmentGate(String(getPath(row, rowKey) ?? ''))} onPreview={setPrintedGrn} onSubmitApproval={() => setApprovalGate(String(getPath(row, rowKey) ?? ''))} />}
+                  {report ? <Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button> : <DmrRowActions row={row} gateId={String(getPath(row, rowKey) ?? '')} displayAvailable={can("dmr_display") && getPath(row, rowKey) !== undefined} childKey={childKey} apis={apis} onHistory={() => setHistory(row)} onAttachments={() => setAttachmentGate(String(getPath(row, rowKey) ?? ''))} onPreview={setPrintedGrn} onSubmitApproval={() => setApprovalGate(String(getPath(row, rowKey) ?? ''))} />}
                   {canPrintDmr(row) && <Button variant="export" size="sm" onClick={() => setPrintedDmr(postedDmrReceipt(row, String(getPath(row,rowKey) ?? ''), childKey))}>Print DMR</Button>}
                 </div>}
                 rowClassName={dmrRowStatusClass}

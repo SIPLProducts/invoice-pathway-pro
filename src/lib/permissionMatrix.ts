@@ -1,3 +1,4 @@
+import { screenDefinitions, screenModules, retiredScreenKeys } from './screenAccess';
 import type { PermAction } from './auth';
 import type { PermissionRow, ScreenRow } from './rbac';
 
@@ -5,37 +6,25 @@ export const permissionActions = ['view', 'create', 'edit', 'delete'] as const;
 export type PermissionValues = Record<PermAction, boolean>;
 export type PermissionMatrix = Record<string, PermissionValues>;
 export interface PermissionGroup { key: string; name: string; screens: ScreenRow[] }
-const groups = [
-  ['dashboard', 'Dashboard', ['dashboard']],
-  ['dmr', 'DMR', ['gate_entries', 'dmr']],
-  ['grn', 'GRN / Service Entry Sheet', ['grn']],
-  ['approvals', 'Approvals', ['approvals']],
-  ['documents', 'Documents', ['documents']],
-  ['reports', 'Reports', ['reports']],
-  ['tracker', 'SAP Tracker', ['sap_tracker']],
-  ['admin', 'Admin Module', ['sap_module', 'user_management', 'role_management', 'llm_settings']],
-] as const;
-export const permissionPages: Record<string, string[]> = {
-  dmr: ['All DMR', 'Create DMR', 'Change DMR', 'Display DMR'],
-  grn: ['Create GRN', 'All Mat Doc', 'All Po List', 'GRN', 'Create SES'],
-  sap_module: ['API Settings', 'Sync Monitor'],
-};
 export function groupPermissionScreens(screens: ScreenRow[]): PermissionGroup[] {
   const seen = new Set<string>();
   const result: PermissionGroup[] = [];
-  for (const [key, name, keys] of groups) {
+  for (const module of screenModules) {
+    const keys = screenDefinitions.filter(s => s.module === module.key).map(s => s.key);
     const entries: ScreenRow[] = [];
-    for (const screenKey of keys) for (const s of screens) {
-      if (s.key === screenKey && !seen.has(s.id)) { entries.push(s); seen.add(s.id); }
+    for (const key of keys) {
+      const screen = screens.find(s => s.key === key);
+      if (screen && !seen.has(screen.id)) { entries.push(screen); seen.add(screen.id); }
     }
-    if (entries.length) result.push({ key, name, screens: entries });
+    if (entries.length) result.push({...module, screens:entries});
   }
-  const other = screens.filter(s => !seen.has(s.id) && !!seen.add(s.id));
-  if (other.length) result.push({ key: 'other', name: 'Other screens', screens: other });
+  const other = screens.filter(s => !retiredScreenKeys.includes(s.key) && !seen.has(s.id) && !!seen.add(s.id));
+  if (other.length) result.push({key:'other',name:'Other screens',screens:other});
   return result;
 }
 export function visiblePermissionActions(screen: ScreenRow): PermAction[] {
-  return screen.key === 'approvals' ? [...permissionActions, 'approve'] : [...permissionActions];
+  const definition = screenDefinitions.find(s => s.key === screen.key);
+  return definition ? ['view', ...definition.actions] : [...permissionActions];
 }
 export function permissionChecked(values: boolean[]): boolean | 'indeterminate' {
   return values.length > 0 && values.every(Boolean) ? true : values.some(Boolean) ? 'indeterminate' : false;

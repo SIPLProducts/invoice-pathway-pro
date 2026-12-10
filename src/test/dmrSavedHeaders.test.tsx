@@ -94,3 +94,4 @@ describe("saved DMR Change and Display", () => {
     expect(screen.queryByRole("textbox", { name: "DC/Invoice Number" })).not.toBeInTheDocument();
   });
 });
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: {id:"form-test-user"} }) }));

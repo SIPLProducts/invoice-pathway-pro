@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth";
 import { ApiCallHistory } from "@/components/ApiCallHistory";
 import { useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -55,6 +56,7 @@ const TABS = [
 ];
 
 export default function SAPApiEdit() {
+  const {can} = useAuth();
   const { id } = useParams();
   const navigate = useNavigate();
   const isNew = id === "new";
@@ -864,7 +866,9 @@ export default function SAPApiEdit() {
         <Button
           variant="success"
           className="gap-2"
+          disabled={!can("sap_settings", isNew ? "create" : "edit")}
           onClick={() => {
+            if (!can("sap_settings", isNew ? "create" : "edit")) return;
             setAttempted(true);
             if (api.name === GRN_POST_API) {
               try { validateGrnRequestConfig(api); } catch (e) {

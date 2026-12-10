@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth";
 import { receiptEditable } from "@/lib/receiptWorklist";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -20,6 +21,8 @@ const show = (v: unknown) => (v === null || v === undefined || v === "" ? "—" 
 const norm = (v: unknown) => String(v ?? "").trim().replace(/^0+(?=.)/, "").toLowerCase();
 
 export default function DMRUpdate() {
+  const {can} = useAuth();
+  const editable = can("dmr_change", "edit");
   const { apis, selectedApi, updateApi, itemUpdateApi } = useGateApis();
   const schema = useMemo(() => (selectedApi ? buildSchemaFromApi(selectedApi) : null), [selectedApi]);
   const proxy = useSapProxy<Row>(selectedApi, schema ?? { proxyPath: "", columns: [] } as never);
@@ -90,7 +93,7 @@ export default function DMRUpdate() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0">
                   <CardTitle className="text-base">DMR {show(getPath(found, keyPath))}</CardTitle>
-                  {receiptEditable(found) ? <Button onClick={() => setEditing(true)} disabled={!updateApi}>
+                  {receiptEditable(found) ? <Button onClick={() => { if (editable) setEditing(true); }} disabled={!updateApi || !editable}>
                     <Pencil className="h-4 w-4" /> Edit & Update in SAP
                   </Button> : <span className="text-xs text-muted-foreground">Locked — posted in SAP</span>}
                 </CardHeader>
@@ -103,14 +106,14 @@ export default function DMRUpdate() {
                 <Card>
                   <CardHeader><CardTitle className="text-base">Line items</CardTitle></CardHeader>
                   <CardContent>
-                    <EditableItemsTable schema={viewSchema ?? schema} parentRow={found} items={items} itemUpdateApi={itemUpdateApi ?? undefined} onSaved={() => proxy.refresh()} />
+                    <EditableItemsTable schema={viewSchema ?? schema} parentRow={found} items={items} itemUpdateApi={editable ? itemUpdateApi ?? undefined : undefined} onSaved={() => proxy.refresh()} />
                     {!itemUpdateApi && <div className="mt-2 text-xs text-muted-foreground">No "Update Multiple DMR Line Items" API configured — set one in <Link to="/sap/settings" className="font-semibold text-primary hover:underline">SAP Settings</Link> to edit line items.</div>}
                   </CardContent>
                 </Card>
               )}
             </>
           )}
-          {editing && found && updateApi && (
+          {editable && editing && found && updateApi && (
             <EditHeaderDialog api={updateApi} row={found} headerFields={createHeaderFields} onClose={() => setEditing(false)} onSaved={() => proxy.refresh()} />
           )}
         </div>

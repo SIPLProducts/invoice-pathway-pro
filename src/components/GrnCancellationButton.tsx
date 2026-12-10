@@ -15,7 +15,7 @@ export function GrnCancellationButton({ gateId, disabled = false, onVerified }: 
   currentGate.current = gateId;
   useEffect(() => { setResult(null); setBusy(false); }, [gateId]);
   const { can } = useAuth();
-  if (!can('grn', 'create') && !can('dmr', 'edit')) return null;
+  if (!can('grn_create', 'create') && !can('dmr', 'edit')) return null;
   async function verify() {
     if (lock.current || disabled) return;
     lock.current = true;

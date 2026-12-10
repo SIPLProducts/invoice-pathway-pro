@@ -35,6 +35,7 @@ Deno.test('registration handler verifies identity, permissions, complete SAP pag
     assert((await request({ action: 'preview', gateIds: ['INVENTED'] })).status === 400, 'browser must not supply trusted Gate list');
     let response = await request({ action: 'preview' });
     assert(response.status === 200 && reads === 2, 'preview must follow both SAP pages');
+    assert(state.calls.some(call => call.name === 'has_permission' && call.args._screen_key === 'dmr_all'), 'registration requires All DMR access, not a shared module grant');
     let call = state.calls.find(call => call.name === 'preview_existing_dmrs');
     assert(JSON.stringify(call?.args._gates) === JSON.stringify(['000001', '2007260081']), 'verified exact IDs must be passed to preview');
     state.calls = []; failedRead = true;

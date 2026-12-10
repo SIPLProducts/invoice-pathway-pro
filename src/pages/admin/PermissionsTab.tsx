@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { screenDefinitions } from '@/lib/screenAccess';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Layers3, Loader2, Save, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -7,14 +8,14 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import type { PermissionRow, RoleRow, ScreenRow } from '@/lib/rbac';
-import { groupPermissionScreens, loadPermissionMatrix, permissionActions, permissionChecked, permissionPages, setAllPermissions, setPermissionAction, visiblePermissionActions, type PermissionMatrix } from '@/lib/permissionMatrix';
+import { groupPermissionScreens, loadPermissionMatrix, permissionChecked, setAllPermissions, setPermissionAction, visiblePermissionActions, type PermissionMatrix } from '@/lib/permissionMatrix';
 
 interface Props { roles: RoleRow[]; screens: ScreenRow[]; permissions: PermissionRow[]; loading: boolean; reload: () => void }
 const labels = { view: 'View', create: 'Create', edit: 'Edit', delete: 'Delete' };
 
 export function PermissionsTab({ roles, screens, permissions, loading, reload }: Props) {
   const { can, refresh } = useAuth();
-  const editable = can('role_management', 'edit');
+  const editable = can('screen_permissions', 'edit');
   const selectableRoles = useMemo(() => roles.filter(r => !r.is_master), [roles]);
   const groups = useMemo(() => groupPermissionScreens(screens), [screens]);
   const [roleId, setRoleId] = useState('');
@@ -51,43 +52,33 @@ export function PermissionsTab({ roles, screens, permissions, loading, reload }:
       {editable && <Button variant="success" size="sm" className="sm:ml-auto" onClick={() => void save()} disabled={disabled}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {saving ? 'Saving…' : 'Save permissions'}</Button>}
     </div>
     <div className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4 shrink-0" /><span>Master administrator · Full access · Protected</span></div>
-    <div className="overflow-hidden rounded-lg border bg-card">
-      <div className="portal-header-strip flex items-center gap-2"><Layers3 className="h-4 w-4" /><h3 className="text-sm font-semibold">Modules and screens</h3></div>
-      <div className="max-h-[65vh] overflow-auto">
-        <table className="w-full min-w-[700px] table-fixed text-sm">
-          <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground">
-            <tr><th className="w-[45%] px-4 py-3 text-left font-semibold">Modules and screens</th>{permissionActions.map(a => <th key={a} className="px-2 py-3 text-center font-semibold">{labels[a]}</th>)}<th className="px-2 py-3 text-center font-semibold">All</th></tr>
-          </thead>
-          <tbody>
-            {loading ? <tr><td colSpan={6} className="py-12 text-center"><Loader2 aria-label="Loading permissions" className="mx-auto h-5 w-5 animate-spin text-muted-foreground" /></td></tr> : !groups.length ? <tr><td colSpan={6} className="py-12 text-center text-muted-foreground">No screens available</td></tr> : groups.map(group => {
-              const groupAll = allState(group.screens);
-              return <Fragment key={group.key}>
-                <tr className="border-y border-border bg-muted">
-                  <th scope="row" className="px-2 py-1.5 text-left"><Button variant="ghost" size="sm" className="h-auto min-h-9 w-full justify-start gap-2 whitespace-normal text-left font-semibold" aria-expanded={!collapsed[group.key]} aria-label={`${collapsed[group.key] ? 'Expand' : 'Collapse'} ${group.name}`} onClick={() => setCollapsed(c => ({...c,[group.key]:!c[group.key]}))}>{collapsed[group.key] ? <ChevronRight className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}{group.name}</Button></th>
-                  {permissionActions.map(action => {
-                    const state = permissionChecked(group.screens.map(s => !!matrix[s.id]?.[action]));
-                    return <td key={action} className="px-2 py-2 text-center"><Checkbox checked={state} disabled={disabled} aria-label={`${group.name} module ${labels[action]}`} onCheckedChange={() => setMatrix(m => setPermissionAction(m,group.screens,action,state !== true))} /></td>;
-                  })}
-                  <td className="px-2 py-2 text-center"><Checkbox checked={groupAll} disabled={disabled} aria-label={`${group.name} module all permissions`} onCheckedChange={() => setMatrix(m => setAllPermissions(m,group.screens,groupAll !== true))} /></td>
-                </tr>
-                {!collapsed[group.key] && group.screens.map(s => {
-                  const all = allState([s]);
-                  const name = s.key === 'gate_entries' ? 'OCR Capture' : s.name;
-                  return <tr key={s.id} className="border-b border-border/70 bg-card hover:bg-muted/30">
-                    <th scope="row" className="px-4 py-3 pl-10 text-left font-normal">
-                      <div className="font-medium text-foreground">{name}</div>
-                      {permissionPages[s.key] && <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground">{permissionPages[s.key].map(page => <span key={page}>{page}</span>)}</div>}
-                      {s.key === 'approvals' && <label className="mt-2 inline-flex items-center gap-2 text-xs font-medium text-primary"><Checkbox checked={!!matrix[s.id]?.approve} disabled={disabled} aria-label="Approvals Approve / Reject DMR" onCheckedChange={() => setMatrix(m => setPermissionAction(m,[s],'approve',!m[s.id]?.approve))} />Approve / Reject DMR</label>}
-                    </th>
-                    {permissionActions.map(action => <td key={action} className="px-2 py-3 text-center"><Checkbox checked={!!matrix[s.id]?.[action]} disabled={disabled} aria-label={`${name} ${labels[action]}`} onCheckedChange={() => setMatrix(m => setPermissionAction(m,[s],action,!m[s.id]?.[action]))} /></td>)}
-                    <td className="px-2 py-3 text-center"><Checkbox checked={all} disabled={disabled} aria-label={`${name} all permissions`} onCheckedChange={() => setMatrix(m => setAllPermissions(m,[s],all !== true))} /></td>
-                  </tr>;
-                })}
-              </Fragment>;
+    {loading ? <div className="py-12"><Loader2 aria-label="Loading permissions" className="mx-auto h-5 w-5 animate-spin text-muted-foreground" /></div> : !groups.length ? <p className="py-8 text-sm text-muted-foreground">No screens available</p> : <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      {groups.map(group => {
+        const groupState = allState(group.screens);
+        return <section key={group.key} aria-label={`${group.name} module`} className={`overflow-hidden rounded-lg border bg-card ${group.key === 'admin' ? 'lg:col-span-2' : ''}`}>
+          <div className="portal-header-strip flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-inherit" aria-expanded={!collapsed[group.key]} aria-label={`${collapsed[group.key] ? 'Expand' : 'Collapse'} ${group.name}`} onClick={() => setCollapsed(c => ({...c,[group.key]:!c[group.key]}))}>
+                {collapsed[group.key] ? <ChevronRight /> : <ChevronDown />}
+              </Button>
+              <Layers3 className="h-4 w-4 shrink-0" /><h3 className="min-w-0 break-words text-sm font-semibold">{group.name}</h3>
+            </div>
+            <label className="flex shrink-0 items-center gap-2 text-xs font-medium"><Checkbox checked={groupState} disabled={disabled} aria-label={`${group.name} module all permissions`} onCheckedChange={() => setMatrix(m => setAllPermissions(m,group.screens,groupState !== true))} />Select all</label>
+          </div>
+          {!collapsed[group.key] && <div>
+            <div className="grid grid-cols-[minmax(0,1fr)_64px_minmax(100px,1fr)] items-center gap-2 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground"><span>Screen</span><span className="text-center">Access</span><span>Actions</span></div>
+            {group.screens.map(s => {
+              const name = screenDefinitions.find(d => d.key === s.key)?.name ?? s.name;
+              const actions = visiblePermissionActions(s).filter(a => a !== 'view');
+              return <div key={s.id} className="grid grid-cols-[minmax(0,1fr)_64px_minmax(100px,1fr)] items-center gap-2 border-b px-4 py-3 last:border-0 hover:bg-muted/20">
+                <span className="min-w-0 break-words text-sm font-medium">{name}</span>
+                <div className="flex justify-center"><Checkbox checked={!!matrix[s.id]?.view} disabled={disabled} aria-label={`${name} Access`} onCheckedChange={() => setMatrix(m => setPermissionAction(m,[s],'view',!m[s.id]?.view))} /></div>
+                <div className="flex flex-wrap gap-x-4 gap-y-2">{actions.length ? actions.map(action => <label key={action} className="inline-flex items-center gap-2 text-xs"><Checkbox checked={!!matrix[s.id]?.[action]} disabled={disabled} aria-label={`${name} ${action === 'approve' ? 'Approve / Reject DMR' : labels[action]}`} onCheckedChange={() => setMatrix(m => setPermissionAction(m,[s],action,!m[s.id]?.[action]))} />{action === 'approve' ? 'Approve / Reject DMR' : labels[action]}</label>) : <span className="text-xs text-muted-foreground">—</span>}</div>
+              </div>;
             })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+          </div>}
+        </section>;
+      })}
+    </div>}
   </div>;
 }

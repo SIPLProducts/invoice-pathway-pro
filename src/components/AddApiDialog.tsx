@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -34,6 +35,7 @@ import {
 } from "@/lib/sapApisStore";
 
 export function AddApiDialog() {
+  const {can} = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -66,6 +68,7 @@ export function AddApiDialog() {
     });
 
   const handleSave = (advanced = false) => {
+    if (!can("sap_settings", "create")) return;
     setAttempted(true);
     if (!form.name.trim()) {
       toast.error("API Name is required");
@@ -112,7 +115,7 @@ export function AddApiDialog() {
       }}
     >
       <DialogTrigger asChild>
-        <Button className="gap-2">
+        <Button className="gap-2" disabled={!can("sap_settings", "create")}>
           <Plus className="h-4 w-4" /> Add API Configuration
         </Button>
       </DialogTrigger>

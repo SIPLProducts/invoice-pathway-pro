@@ -5,7 +5,7 @@ import DMRNew from "@/pages/DMRNew";
 vi.mock("@/hooks/useDmrAttachment", () => ({ useDmrAttachment: () => ({ file: null, pending: null, error: "", busy: false, select: vi.fn(), prepare: vi.fn() }) }));
 vi.mock("@/hooks/useDmrDraft", () => ({ useDmrDraft: () => ({ available: false, draft: null, error: "" }) }));
 vi.mock("@/hooks/useDmrInvoiceCheck", () => ({ useDmrInvoiceCheck: () => ({ blocked: false, invoiceKey: "invoice_no", message: "", invalid: false, checking: false }) }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: "test-user" } }) }));
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: { id: "test-user" } }) }));
 import OCRCapture from "@/pages/OCRCapture";
 import type { SapApi } from "@/lib/sapApisStore";
 

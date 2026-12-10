@@ -33,3 +33,4 @@ describe("New DMR PO-only Enter", () => {
     expect(lookup).toHaveBeenCalledTimes(2);
   });
 });
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: {id:"form-test-user"} }) }));

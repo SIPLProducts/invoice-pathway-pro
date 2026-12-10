@@ -43,3 +43,4 @@ describe("Create DMR Received Date submission", () => {
     expect(error).not.toHaveBeenCalled();
   });
 });
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: {id:"form-test-user"} }) }));

@@ -1,3 +1,4 @@
+import { postingScreen } from "@/lib/screenAccess";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -80,7 +81,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
   const selectedPerformanceDate = performanceDate || savedSesPerformanceDate(jobs);
   const blocked = configs.map(config => { const reason = automaticPostingBlock(approval, config, jobs); return reason ? `${config.posting_kind}: ${reason}` : ''; }).filter(Boolean).join('\n');
   const run = useCallback(async (job: Posting, automatic: boolean) => {
-    if (job.gate_id !== gateId || currentGate.current !== gateId) return;
+    if (job.gate_id !== gateId || currentGate.current !== gateId || (!automatic && !can(postingScreen(job.kind), 'create'))) return;
     const api = apis.find(a => a.name === job.api_name && a.endpoint === job.endpoint && a.status === 'Active' && a.method === 'POST');
     if (!api) { setError('Prepared SAP action changed or is inactive; review API Settings.'); return; }
     setConfirmation(null);
@@ -108,7 +109,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
       await load();
     } catch (e) { if (!controller.signal.aborted && currentGate.current === gateId) { setTargetErrors(old => ({ ...old, [job.kind]: (e as { message?: string }).message ?? 'SAP posting failed.' })); await load(); } }
     finally { controllers.current.delete(controller); if (!controller.signal.aborted && currentGate.current === gateId && coordinating.current !== gateId) setBusy(false); }
-  }, [apis, gateId, load]);
+  }, [apis, gateId, load, can]);
   useEffect(() => {
     if (busy || coordinating.current === gateId || !apis.length || workflow?.gate !== gateId || approval?.gate_id !== gateId) return;
     const activeTargets = automaticApprovalTargets(approval, workflow.configs).filter(kind => {
@@ -135,7 +136,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
           if (kind === 'SES' && !date) continue;
           let job = snapshot.jobs.find(row => row.kind === kind);
           try {
-            if (!can('grn', 'create')) {
+            if (!can(postingScreen(kind), 'create')) {
               if (!approval || !await receiptActorAllowed(gateId, approval.role_ids.length)) continue;
             }
             if (needsApprovalSapPreparation(approval, setting, snapshot.jobs)) {
@@ -253,7 +254,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
         {canContinue && <div className="flex items-center gap-1"><Button variant="success" disabled={busy || refreshing} onClick={() => void continuePosting()}>Continue automatic posting</Button><InfoIcon label="Continue automatic posting"><p>Resumes preparation and the configured SAP posting for an already finally approved receipt. This can send a real SAP posting request and open the GRN print form after success. Existing duplicate and verification checks still apply.</p></InfoIcon></div>}
         {jobs.map(job => <div key={job.id} className="space-y-2">
           {job.review_note && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{job.review_note}</p>}
-          {job.state === 'Prepared' && (!approval || approval.status === 'Approved') && can('grn', 'create') && <Button variant="success" disabled={busy} onClick={() => setConfirmation(job.id)}>Post prepared {job.kind}</Button>}
+          {job.state === 'Prepared' && (!approval || approval.status === 'Approved') && can(postingScreen(job.kind), 'create') && <Button variant="success" disabled={busy} onClick={() => setConfirmation(job.id)}>Post prepared {job.kind}</Button>}
           {confirmation === job.id && <div role="group" aria-label="Confirm SAP posting" className="space-y-2"><p className="text-sm">Post {job.kind} for DMR {gateId}?</p><div className="flex gap-2"><Button variant="success" disabled={busy} onClick={() => void run(job, false)}>Yes, post</Button><Button variant="outline" disabled={busy} onClick={() => setConfirmation(null)}>No</Button></div></div>}
           {['InFlight', 'Uncertain', 'Posted'].includes(job.state) && adminCanVerify && <div className="space-y-2 border-t pt-3">
             <h4 className="text-sm font-semibold">SAP outcome verification</h4>

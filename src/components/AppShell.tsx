@@ -1,5 +1,6 @@
-import { screenLinkActive, screenNavigationAllowed, userManagementScreenKeys } from "@/lib/screenAccess";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { workspaceHasEdits, workspaceBusy } from '@/lib/workspaceEdits';
+import { screenDefinitions, screenLinkActive, screenNavigationAllowed, userManagementScreenKeys } from "@/lib/screenAccess";
+import { matchPath, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   FileText,
@@ -11,7 +12,6 @@ import {
   BarChart3,
   Settings,
   Bell,
-  Search,
   Menu,
   X,
   ChevronDown,
@@ -24,11 +24,13 @@ import {
   BrainCircuit,
   ListTree,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import logo from "@/assets/rithwik-logo.png";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { WorkspaceSelectors } from '@/components/WorkspaceSelectors';
+import { confirmAction } from '@/lib/alerts';
+import { scopeKey, useUserScope } from '@/lib/userScope';
 import { InstallPwaButton } from "@/components/InstallPwaButton";
 import { FullscreenButton } from "@/components/FullscreenButton";
 import {
@@ -127,7 +129,19 @@ export function AppShell() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { profile, roleNames, can, signOut } = useAuth();
+  const { profile, selectedRole, can, signOut } = useAuth();
+  const workspace = useUserScope();
+  const workspaceKey = scopeKey(workspace);
+  const previousWorkspace = useRef(workspaceKey);
+  const changedForm = useRef(false);
+  const beforeScopeChange = async () => {
+    if (workspaceBusy() || document.querySelector('main [aria-busy="true"]')) { toast.error('Please wait for the current operation to finish.'); return false; }
+    if ((changedForm.current || workspaceHasEdits()) && !await confirmAction('Change Plant or Role?', 'Unsaved entries on this screen will be discarded.', 'Change workspace', 'warning')) return false;
+    changedForm.current = false;
+    if (location.state) navigate(location.pathname + location.search, { replace: true, state: null });
+    return true;
+  };
+  useEffect(() => { changedForm.current = false; }, [location.pathname, workspaceKey]);
   const inGroup = (n: NavItem | NavChild) => (n.prefixes ?? []).some((p) => location.pathname.startsWith(p));
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(nav.filter((n) => n.children).map((n) => [n.label, inGroup(n)])),
@@ -153,6 +167,14 @@ export function AppShell() {
   const flatNav: { to?: string; end?: boolean; label: string }[] = visibleNav.flatMap<{ to?: string; end?: boolean; label: string }>((n) =>
     n.children ? flattenChildren(n.children) : [n],
   );
+  useEffect(() => {
+    if (previousWorkspace.current === workspaceKey) return;
+    previousWorkspace.current = workspaceKey;
+    if (!workspace?.ready) return;
+    const permittedDetail = screenDefinitions.some(screen => screen.route.includes(':') && matchPath(screen.route, location.pathname) && can(screen.key));
+    const allowed = permittedDetail || flatNav.some(n => n.to && screenLinkActive(location.pathname, location.search, n.to, n.end));
+    if (!allowed && flatNav[0]?.to) navigate(flatNav[0].to, { replace: true });
+  }, [workspaceKey, workspace?.ready, flatNav, location.pathname, location.search, navigate, can]);
   const current = flatNav.find((n) =>
     n.to ? screenLinkActive(location.pathname, location.search, n.to, n.end) : false,
   );
@@ -319,7 +341,7 @@ export function AppShell() {
       <div className="lg:pl-64">
         {/* Top bar */}
         <header
-          className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-card/80 px-4 backdrop-blur-md lg:px-8"
+          className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-2 py-2 sm:flex-nowrap sm:gap-3 border-b bg-card/80 px-4 backdrop-blur-md lg:px-8"
           style={{ paddingTop: "env(safe-area-inset-top)" }}
         >
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}>
@@ -332,19 +354,10 @@ export function AppShell() {
             <span className="font-medium text-foreground">{current?.label ?? "Dashboard"}</span>
           </div>
 
-          <div className="ml-auto flex items-center gap-2">
-            <div className="relative hidden md:block">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search DMR, GRN, PO, vendor…"
-                className="h-9 w-72 rounded-md border bg-background pl-9 pr-12 text-sm outline-none transition-shadow focus:shadow-glow"
-              />
-              <span className="kbd absolute right-2 top-1/2 -translate-y-1/2">⌘K</span>
-            </div>
-
+          <div className="ml-auto flex w-full min-w-0 items-center gap-2 sm:w-auto">
             <InstallPwaButton />
-
             <FullscreenButton />
+            <WorkspaceSelectors beforeChange={beforeScopeChange} />
 
             <Button variant="ghost" size="icon" className="relative" aria-label="Notifications" title="Notifications">
               <Bell className="h-4 w-4" />
@@ -360,7 +373,7 @@ export function AppShell() {
                   <div className="hidden text-xs leading-tight md:block">
                     <div className="font-semibold">{profile?.name ?? "User"}</div>
                     <div className="text-muted-foreground">
-                      {roleNames.length ? roleNames.join(", ") : "No role assigned"}
+                      {selectedRole?.name ?? "No role assigned"}
                     </div>
                   </div>
                   <ChevronDown className="hidden h-3.5 w-3.5 text-muted-foreground md:block" />
@@ -385,7 +398,9 @@ export function AppShell() {
           className="px-3 py-4 lg:px-5 lg:py-5 animate-fade-in"
           style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
         >
-          <Outlet />
+          <div key={workspaceKey} onChangeCapture={() => { if (/\/(new|update|edit)(\/|$)|^\/ocr$/.test(location.pathname)) changedForm.current = true; }}>
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

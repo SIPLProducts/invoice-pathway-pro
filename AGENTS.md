@@ -41,3 +41,5 @@
 - Derive DMR/GRN permission-card rows from explicit menu-screen lists, preserve record-detail grants separately, and disable unresolved entries without inventing IDs; why: incomplete deployments must show missing screens without saving invalid permissions.
 - Resolve consolidated admin navigation through any permitted leaf section while retaining page-level checks; why: a single menu entry must remain reachable for restricted roles without granting its other tabs.
 - Normalize displayed screens' supported permission flags from Access on explicit role save, preserving hidden grants and server checks; why: one checkbox must enable its screen operations without deployment-wide privilege changes.
+
+- Derive workspace Plant/Role from active assignments and per-role grants; scope operational reads, not validation/admin reads, reset stale UI, exclude unverified sample plants, and retain server authorization and SAP identifiers.

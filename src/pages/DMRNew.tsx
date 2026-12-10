@@ -1,3 +1,5 @@
+import { useWorkspaceEdits } from '@/lib/workspaceEdits';
+import { getUserScope, plantProperty, rowInScope, scopePlantValue, useUserScope } from '@/lib/userScope';
 import { useAuth } from "@/lib/auth";
 import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrAttachment } from "@/hooks/useDmrAttachment";
@@ -221,7 +223,13 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const headerFields = formFields.headerFields;
   const itemFields = itemFieldsRaw.filter((field) => !isDmrHeaderWeight(field.key));
 
-  const initialHeader = (fields: FieldDef[]) => dmrHeaderDefaults({ ...emptyRowFromFields(fields), ...PO_DEFAULTS }, fields, receiptType);
+  const scope = useUserScope();
+  const plantKey = plantProperty({ ...api, requestHeaderFields: headerFields } as SapApi);
+  const initialHeader = (fields: FieldDef[]) => {
+    const defaults = dmrHeaderDefaults({ ...emptyRowFromFields(fields), ...PO_DEFAULTS }, fields, receiptType);
+    if (plantKey && scope?.plant && !defaults[plantKey]) defaults[plantKey] = scope.plant.code;
+    return defaults;
+  };
   const [header, setHeader] = useState<Row>(() => initialHeader(headerFields));
   // Settings may arrive after mount; initialize newly introduced EntryType keys only.
   const entryTypeKeys = headerFields.filter(field => field.key.toLowerCase().replace(/[_\s-]/g, "") === "entrytype").map(field => field.key).join("|");
@@ -357,6 +365,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const resetLookup = poLookup.reset;
   useEffect(() => () => resetLookup(), [resetLookup]);
   const dirty = (!!attachment.file || !!attachment.pending || receiptEntryDirty(header, items, initialHeader(headerFields), emptyRowFromFields(itemFields), itemFields.length > 0));
+  useWorkspaceEdits(dirty, loading || preparing || attachment.busy || !!attachment.pending);
   useEffect(() => { reportState(dirty, loading || preparing || attachment.busy || !!attachment.pending); }, [dirty, loading, preparing, attachment.busy, attachment.pending, reportState]);
 
   const saveDraft = () => {
@@ -399,6 +408,11 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   // Fill Line Items (and Vendor/Plant in header) from the PO lines SAP returns.
   useEffect(() => {
     if (!poLookup.lines.length) return;
+    if (getUserScope() && !poLookup.lines.every(line => rowInScope(line as Row, getUserScope()))) {
+      toast.error('The PO does not belong to the selected plant.');
+      poLookup.reset();
+      return;
+    }
     const lines = poLookup.lines.map((l) => mapPoLine(l as Row, itemFields));
     setItems((current) => ocrApplied
       ? mergeReceiptPoItems(current, poLookup.lines, String(header.po_number ?? ""), (line) => mapPoLine(line as Row, itemFields))
@@ -424,6 +438,9 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const onSubmit = async () => {
     if (!canSave) { toast.error("You do not have permission to save DMR."); return; }
     if (!api || loading || poLookup.loading || submitLock.current || attachment.pending || attachment.busy) return;
+    if (scope && (!rowInScope(header, scope, plantKey) || items.some(item => scopePlantValue(item) && !rowInScope(item, scope)))) {
+      toast.error('The DMR and its items must belong to the selected plant.'); return;
+    }
     const submittedVersion = formVersion.current;
     if (invoiceCheck.blocked) { toast.error(invoiceCheck.message || "Check the invoice number before saving DMR."); return; }
     const failures = validation.filter((check) => check.state === "fail");
@@ -821,6 +838,7 @@ function FieldInput({
   fieldError?: string;
   fieldStatus?: string;
 }) {
+  const workspace = useUserScope();
   const base = `${compact ? "h-8" : "h-9"} min-w-0 w-full rounded-md border-b bg-background px-2.5 text-sm outline-none`;
   const v = value ?? (field.type === "number" ? 0 : field.type === "boolean" ? false : "");
   const quantity = isQuantityField(field.key);
@@ -836,6 +854,14 @@ function FieldInput({
     : null;
   const confidenceClass = lowConfidence ? "border-warning bg-warning/10" : "";
 
+  if (workspace && (['plant', 'plantcode'].includes(normKey(field.key)) || normKey(field.label) === 'plant')) {
+    const selected = String(v);
+    const wrong = !!selected && selected !== workspace.plant?.code;
+    return <><Select value={selected} onValueChange={onChange} disabled={!workspace.plant}>
+      <SelectTrigger data-dmr-field={field.key} aria-label={field.label || field.key} aria-invalid={invalid || wrong} className={base}><SelectValue placeholder="Select plant" /></SelectTrigger>
+      <SelectContent>{wrong && <SelectItem value={selected} disabled>{selected} — outside selected plant</SelectItem>}{workspace.plant && <SelectItem value={workspace.plant.code}>{workspace.plant.code} · {workspace.plant.name}</SelectItem>}</SelectContent>
+    </Select>{wrong && <p role="alert" className="mt-1 text-xs text-destructive">This value is outside the selected plant.</p>}{error}</>;
+  }
   if (restrictReceivedDate) {
     return <><DmrReceivedDateField value={v} onChange={onChange} fieldKey={field.key}
       invalid={invalid} describedBy={describedBy} lowConfidence={lowConfidence}

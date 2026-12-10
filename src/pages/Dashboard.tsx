@@ -1,3 +1,4 @@
+import { scopeRows, useUserScope } from '@/lib/userScope';
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -46,7 +47,14 @@ const exceptions = [
 const COLORS = ["hsl(var(--primary))", "hsl(var(--accent))", "hsl(var(--warning))", "hsl(var(--destructive))"];
 
 export default function Dashboard() {
-  const recent = dmrs.slice(0, 6);
+  const scope = useUserScope();
+  const visible = scopeRows(dmrs, undefined, scope);
+  const recent = visible.slice(0, 6);
+  const scopedKpis = kpis.map((k, index) => ({ ...k, value: index === 0 ? String(visible.length) : index === 1 ? String(visible.filter(d => d.status === 'grn_posted').length) : index === 2 ? String(visible.filter(d => d.status === 'submitted').length) : inr(visible.reduce((sum, d) => sum + d.total, 0)), delta: '—' }));
+  const trend = scope ? [] : dmrVsGrnSeries;
+  const aging = scope ? [] : agingBuckets;
+  const projects = scope ? [] : valueByProject;
+  const scopedExceptions = exceptions.map(e => ({ ...e, count: scope ? 0 : e.count }));
 
   return (
     <>
@@ -69,7 +77,7 @@ export default function Dashboard() {
 
       {/* KPI grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((k) => (
+        {scopedKpis.map((k) => (
           <div key={k.label} className="stat-card group">
             <div className="flex items-start justify-between">
               <div>
@@ -113,7 +121,7 @@ export default function Dashboard() {
             </div>
           </div>
           <ResponsiveContainer width="100%" height={260}>
-            <AreaChart data={dmrVsGrnSeries}>
+            <AreaChart data={trend}>
               <defs>
                 <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
@@ -146,8 +154,8 @@ export default function Dashboard() {
           <p className="text-xs">Pending DMRs by bucket</p></div>
           <ResponsiveContainer width="100%" height={220}>
             <PieChart>
-              <Pie data={agingBuckets} dataKey="count" nameKey="bucket" innerRadius={45} outerRadius={75} paddingAngle={2}>
-                {agingBuckets.map((_, i) => (
+              <Pie data={aging} dataKey="count" nameKey="bucket" innerRadius={45} outerRadius={75} paddingAngle={2}>
+                {aging.map((_, i) => (
                   <Cell key={i} fill={COLORS[i % COLORS.length]} />
                 ))}
               </Pie>
@@ -162,7 +170,7 @@ export default function Dashboard() {
             </PieChart>
           </ResponsiveContainer>
           <div className="mt-2 space-y-1.5">
-            {agingBuckets.map((b, i) => (
+            {aging.map((b, i) => (
               <div key={b.bucket} className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full" style={{ background: COLORS[i] }} />
@@ -185,7 +193,7 @@ export default function Dashboard() {
             </div>
           </div>
           <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={valueByProject}>
+            <BarChart data={projects}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
               <XAxis dataKey="project" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
@@ -210,7 +218,7 @@ export default function Dashboard() {
           </div>
           <p className="text-xs text-muted-foreground">Items needing immediate attention</p>
           <div className="mt-4 space-y-2">
-            {exceptions.map((e) => (
+            {scopedExceptions.map((e) => (
               <div key={e.label} className="flex items-center justify-between rounded-lg border p-3 transition-colors hover:bg-muted/50">
                 <span className="text-sm">{e.label}</span>
                 <StatusBadge status={e.tone === "destructive" ? "fail" : "warning"} />
@@ -227,7 +235,7 @@ export default function Dashboard() {
         <div className="portal-header-strip flex flex-wrap items-center justify-between gap-2 border-b p-5">
           <div>
             <h3 className="font-display text-base font-semibold">Recent DMR Activity</h3>
-            <p className="text-xs text-muted-foreground">Latest entries from all sites</p>
+            <p className="text-xs text-muted-foreground">Latest entries for the selected plant</p>
           </div>
           <Button variant="ghost" size="sm">View all</Button>
         </div>

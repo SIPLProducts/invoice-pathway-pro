@@ -1,3 +1,6 @@
+import { useWorkspaceEdits } from '@/lib/workspaceEdits';
+import { getUserScope, plantProperty, scopePlantValue } from '@/lib/userScope';
+import { toast } from 'sonner';
 import { useAuth } from "@/lib/auth";
 import { transferInvoice } from "@/lib/dmrAttachments";
 import { dmrOcrFields } from "@/lib/dmrEntryForm";
@@ -19,6 +22,7 @@ export default function OCRCapture() {
   const apis = useSapApis();
   const [receiptType, setReceiptType] = useState<ReceiptType>("DMR");
   const [busy, setBusy] = useState(false);
+  useWorkspaceEdits(false, busy);
 
   // Same API the Create DMR screen uses, so extracted keys match its fields.
   const api = useMemo(
@@ -63,9 +67,14 @@ export default function OCRCapture() {
         onBusyChange={setBusy}
         headerFields={api ? headerFields : []}
         itemFields={api ? itemFields : []}
-        onExtracted={({ files, header, items, confidence, confidenceThreshold, highlightLowConfidence }) =>
-          navigate("/dmr/new", { state: { receiptType, invoiceToken: receiptType === "DMR" && user ? transferInvoice(user.id, files) : undefined, ocr: { header, items, confidence, confidenceThreshold, highlightLowConfidence } } })
-        }
+        onExtracted={({ files, header, items, confidence, confidenceThreshold, highlightLowConfidence }) => {
+          const scope = getUserScope();
+          const code = scopePlantValue(header, plantProperty(api));
+          if (scope && (code && code !== scope.plant?.code || items.some(item => scopePlantValue(item) && scopePlantValue(item) !== scope.plant?.code))) {
+            toast.error('This invoice belongs to a different plant. Select its assigned plant before continuing.'); return;
+          }
+          navigate("/dmr/new", { state: { receiptType, invoiceToken: receiptType === "DMR" && user ? transferInvoice(user.id, files) : undefined, ocr: { header, items, confidence, confidenceThreshold, highlightLowConfidence } } });
+        }}
       />
     </>
   );

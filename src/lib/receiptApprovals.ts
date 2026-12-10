@@ -1,3 +1,4 @@
+import { getUserScope, rowInScope, scopeKey } from './userScope';
 import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
 import { dmrPlantCommand } from './dmrPlantCommands';
@@ -5,6 +6,12 @@ export type Approval = Tables<'receipt_approvals'>;
 export type ApprovalAction = 'submit' | 'approve' | 'reject' | 'resubmit';
 export type ApprovalPanelMode = 'full' | 'submission';
 export async function receiptActorAllowed(gate: string, level: number): Promise<boolean> {
+  const scope = getUserScope();
+  if (scope) {
+    const result = await supabase.from('receipt_approvals').select('plant_id,role_ids').eq('gate_id', gate).maybeSingle();
+    if (result.error) throw result.error;
+    if (!result.data || !rowInScope(result.data, scope) || result.data.role_ids[level - 1] !== scope.role?.id) return false;
+  }
   const { data, error } = await supabase.rpc('receipt_approval_actor_allowed', { _gate: gate, _level: level });
   if (error) throw error;
   return data === true;
@@ -18,6 +25,8 @@ export function approvalControls(approval: Approval | null, userId: string | und
   };
 }
 export async function approvalAction(gate: string, action: ApprovalAction, plant?: string, comment = '', approval?: Approval) {
+  const scope = getUserScope();
+  if (scope && ((!scope.plant || !scope.role) || (plant && plant !== scope.plant.id) || (approval && !rowInScope(approval, scope)) || ((action === 'approve' || action === 'reject') && approval?.role_ids[approval.current_level - 1] !== scope.role.id))) throw new Error('This action is not available for the selected plant and role.');
   if(action==='submit'||action==='resubmit'){
     await dmrPlantCommand({action,gateId:gate,plantId:plant,comment,expectedLevel:approval?.current_level,expectedRound:approval?.round});
     return;
@@ -26,11 +35,17 @@ export async function approvalAction(gate: string, action: ApprovalAction, plant
   if (error) throw error;
 }
 export async function loadApprovals() {
+  const scope = getUserScope();
+  const key = scopeKey(scope);
+  if (scope && (!scope.ready || !scope.plant || !scope.role)) return [];
   const rows: Approval[] = [];
   for (let start = 0; ; start += 1000) {
-    const { data, error } = await supabase.from('receipt_approvals').select('*').order('created_at', { ascending: false }).order('id').range(start,start+999);
+    let query = supabase.from('receipt_approvals').select('*');
+    if (scope?.plant) query = query.eq('plant_id', scope.plant.id);
+    const { data, error } = await query.order('created_at', { ascending: false }).order('id').range(start,start+999);
     if (error) throw error;
-    rows.push(...(data ?? []));
+    if (key !== scopeKey(getUserScope())) return [];
+    rows.push(...(data ?? []).filter(row => rowInScope(row, scope)));
     if (!data || data.length < 1000) return rows;
   }
 }

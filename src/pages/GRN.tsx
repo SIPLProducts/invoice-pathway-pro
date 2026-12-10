@@ -1,3 +1,4 @@
+import { scopeRows, useUserScope } from '@/lib/userScope';
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -6,6 +7,8 @@ import { inr } from "@/lib/format";
 import { Download, PackageCheck, RefreshCw } from "lucide-react";
 
 export default function GRN() {
+  const scope = useUserScope();
+  const visible = scopeRows(grns, undefined, scope);
   return (
     <>
       <PageHeader
@@ -20,10 +23,10 @@ export default function GRN() {
       />
 
       <div className="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatBlock label="Posted Today" value="34" sub="₹ 1.42 Cr" tone="success" />
-        <StatBlock label="Partial" value="6" sub="₹ 28.4 L" tone="warning" />
-        <StatBlock label="Pending" value="12" sub="₹ 64.2 L" tone="info" />
-        <StatBlock label="Failed" value="3" sub="In retry queue" tone="destructive" />
+        <StatBlock label="Posted Today" value={String(visible.filter(g => g.status === "posted").length)} sub="" tone="success" />
+        <StatBlock label="Partial" value={String(visible.filter(g => g.status === "partial").length)} sub="" tone="warning" />
+        <StatBlock label="Pending" value={String(visible.filter(g => g.status === "pending").length)} sub="" tone="info" />
+        <StatBlock label="Failed" value={String(visible.filter(g => g.status === "failed").length)} sub="" tone="destructive" />
       </div>
 
       <div className="rounded-xl border bg-card shadow-card">
@@ -46,7 +49,7 @@ export default function GRN() {
               </tr>
             </thead>
             <tbody>
-              {grns.map((g) => (
+              {visible.map((g) => (
                 <tr key={g.id} className="border-b last:border-0 transition-colors hover:bg-muted/30">
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">{g.grnNo}</td>
                   <td className="px-4 py-3 font-mono text-xs">{g.dmrNo}</td>

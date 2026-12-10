@@ -1,3 +1,4 @@
+import { useUserScope } from '@/lib/userScope';
 import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrPlants } from "@/hooks/useDmrPlants";
 import { matchesDmrPlant, statusColumnPath } from "@/lib/dmrPlantFilter";
@@ -52,6 +53,7 @@ function renderDmrCell(row: Record<string, unknown>, column: ColumnDef) {
 
 export default function SapGateEntries({ report }: { report?: ReceiptReport } = {}) {
   const { can } = useAuth();
+  const workspace = useUserScope();
   const [printedDmr, setPrintedDmr] = useState<GrnReceipt | null>(null);
   const [printedGrn, setPrintedGrn] = useState<GrnReceipt | null>(null);
   const [types, setTypes] = useState<Record<string,string>>({});
@@ -236,7 +238,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
       />
       <div className="mb-3 flex flex-wrap items-center gap-3">
         {!report && <><Select value={plantFilter} onValueChange={setPlantFilter}><SelectTrigger aria-label="Plant filter" className="w-44"><SelectValue /></SelectTrigger><SelectContent>
-          <SelectItem value="All">All plants</SelectItem>{(plantSource.data?.codes ?? []).map(code => <SelectItem key={code} value={code}>{code}</SelectItem>)}
+          <SelectItem value="All">All plants</SelectItem>{(plantSource.data?.codes ?? []).filter(code => !workspace || code === workspace.plant?.code).map(code => <SelectItem key={code} value={code}>{code}</SelectItem>)}
           {plantFilter !== "All" && !plantSource.data?.codes.includes(plantFilter) && <SelectItem value={plantFilter}>{plantFilter}</SelectItem>}
         </SelectContent></Select>
         {plantSource.loading && <span role="status" className="text-xs text-muted-foreground">Loading plants…</span>}

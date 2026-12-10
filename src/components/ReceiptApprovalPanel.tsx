@@ -1,3 +1,4 @@
+import { rowInScope, useUserScope } from '@/lib/userScope';
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,7 @@ import { InfoIcon } from './InfoIcon';
 import { loadReceiptApprovers, approverIdentityLabel, approvalLevelStatus, type ReceiptApprovers } from '@/lib/receiptApprovers';
 export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full' }: { gateId: string; onClose: () => void; onChanged?: () => void; mode?: ApprovalPanelMode }) {
  const { user, can } = useAuth();
+ const workspace = useUserScope();
  const source=useDmrPlants();
  const [approval,setApproval] = useState<Approval|null>(null);
  const [plants,setPlants] = useState<PlantRow[]>([]);
@@ -47,6 +49,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
     if(receipt.error) throw receipt.error;
     if(!cancelled)setReceiptType(receipt.data?.receipt_type??'');
     const a=result.data;
+    if(a && !rowInScope(a,workspace)) throw new Error("This DMR is outside the selected plant.");
     if(a) {
      try { const names=await loadReceiptApprovers([gateId]);if(!cancelled)setApprovers(names); }
      catch { if(!cancelled)setApproverError('Approver names unavailable'); }
@@ -64,6 +67,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  let resolvedPlant: PlantRow|undefined;
  let plantError=source.sourceError;
  if(source.data&&!plantError){try{resolvedPlant=resolveDmrApprovalPlant(source.data.rows,gateId,source.data.rowKey,source.data.path,source.data.plants,approval?.plant_id);}catch(e){plantError=e instanceof Error?e.message:'DMR plant could not be resolved.';}}
+ if (workspace && resolvedPlant && resolvedPlant.id !== workspace.plant?.id) { resolvedPlant=undefined; plantError='This DMR is outside the selected plant.'; }
  const resolvedId=resolvedPlant?.id;
  useEffect(()=>{
   let cancelled=false;setHierarchyReady(false);setHierarchyError('');
@@ -73,7 +77,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
   return()=>{cancelled=true;};
  },[resolvedId,receiptType,version]);
  async function act(action: ApprovalAction) {
-  if (busy || loading || error) return;
+  if (busy || loading || error || (workspace && resolvedId !== workspace.plant?.id)) return;
   if ((action === 'submit' && !controls.submit) || (action === 'resubmit' && !controls.resubmit) || ((action === 'approve' || action === 'reject') && !controls.decide)) return;
   if((action==='submit'||action==='resubmit')&&(source.loading||plantError||!resolvedPlant||!hierarchyReady||hierarchyLoading)) return;
   setBusy(true);
@@ -95,6 +99,6 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  {mode === 'submission' && grnState === 'Posted' && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={()=>setVersion(v=>v+1)}/>}
  </div>
  </>}
- {mode === 'full' && <ReceiptPostingPanel gateId={gateId} approval={approval}/>}
+ {mode === 'full' && !loading && !error && (!workspace || resolvedId === workspace.plant?.id) && <ReceiptPostingPanel gateId={gateId} approval={approval}/>}
  </DialogContent></Dialog>;
 }

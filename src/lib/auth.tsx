@@ -1,5 +1,6 @@
+import { rolesForPlant, setUserScope, type ScopePlant, type ScopeRole, type ScopeAssignment } from './userScope';
 import { screenPermissionAllowed } from './screenAccess';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -24,6 +25,12 @@ export interface AuthState {
   loading: boolean;
   isMaster: boolean;
   roleNames: string[];
+  plants: ScopePlant[];
+  availableRoles: ScopeRole[];
+  selectedPlant: ScopePlant | null;
+  selectedRole: ScopeRole | null;
+  selectPlant: (id: string) => void;
+  selectRole: (id: string) => void;
   permissions: Record<string, Record<PermAction, boolean>>;
   can: (screenKey: string, action?: PermAction) => boolean;
   refresh: () => Promise<void>;
@@ -48,6 +55,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [roleNames, setRoleNames] = useState<string[]>([]);
   const [permissions, setPermissions] = useState<Record<string, Record<PermAction, boolean>>>({});
   const [loading, setLoading] = useState(true);
+  const [plants, setPlants] = useState<ScopePlant[]>([]);
+  const [assignedRoles, setAssignedRoles] = useState<ScopeRole[]>([]);
+  const [assignments, setAssignments] = useState<ScopeAssignment[]>([]);
+  const [plantId, setPlantId] = useState('');
+  const [roleId, setRoleId] = useState('');
+  const [rolePermissions, setRolePermissions] = useState<Record<string, Record<string, Record<PermAction, boolean>>>>({});
+  const selectedPlant = plants.find(p => p.id === plantId) ?? plants[0] ?? null;
+  const availableRoles = useMemo(() => rolesForPlant(assignedRoles, assignments, selectedPlant?.id ?? null), [assignedRoles, assignments, selectedPlant]);
+  const selectedRole = availableRoles.find(r => r.id === roleId) ?? availableRoles[0] ?? null;
+  useLayoutEffect(() => {
+    setPermissions(selectedRole ? rolePermissions[selectedRole.id] ?? {} : {});
+    setIsMaster(selectedRole?.is_master ?? false);
+    setUserScope(session?.user ? { userId: session.user.id, plant: selectedPlant, role: selectedRole, ready: !loading } : null);
+  }, [session?.user.id, selectedPlant, selectedRole, rolePermissions, loading]);
+  const selectPlant = useCallback((id: string) => { if (plants.some(p => p.id === id)) { setPlantId(id); setRoleId(''); } }, [plants]);
+  const selectRole = useCallback((id: string) => { if (availableRoles.some(r => r.id === id)) setRoleId(id); }, [availableRoles]);
 
   const loadContext = useCallback(async (uid: string) => {
     const { data: prof } = await supabase
@@ -59,27 +82,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const { data: urs } = await supabase
       .from("user_roles")
-      .select("role_id, roles(id,name,status,is_master,deleted_at)")
+      .select("role_id,plant_id, roles(id,name,status,is_master,deleted_at)")
       .eq("user_id", uid);
 
     const roles = (urs ?? [])
       .map((r) => (r as unknown as { roles: { id: string; name: string; status: string; is_master: boolean; deleted_at: string | null } | null }).roles)
       .filter((r): r is NonNullable<typeof r> => !!r && !r.deleted_at && r.status === "active");
 
+    const { data: memberships, error: membershipError } = await supabase.from('user_plants')
+      .select('plant_id,plants(id,code,name,status,deleted_at)').eq('user_id', uid);
+    if (membershipError) { setPlants([]); setAssignedRoles([]); setAssignments([]); setRolePermissions({}); return; }
+    const validPlants = (memberships ?? []).flatMap(m => {
+      const p = m.plants;
+      return p && p.status === 'active' && !p.deleted_at ? [{ id: p.id, code: p.code, name: p.name }] : [];
+    }).sort((a,b) => a.code.localeCompare(b.code));
+    setPlants(validPlants);
+    setAssignedRoles([...new Map(roles.map(r => [r.id, r])).values()]);
+    setAssignments((urs ?? []).map(r => ({ role_id: r.role_id, plant_id: r.plant_id })));
     setRoleNames([...new Set(roles.map((r) => r.name))]);
-    const master = roles.some((r) => r.is_master);
-    setIsMaster(master);
+
 
     const roleIds = [...new Set(roles.map((r) => r.id))];
-    const map: Record<string, Record<PermAction, boolean>> = {};
+    const maps: Record<string, Record<string, Record<PermAction, boolean>>> = {};
     if (roleIds.length) {
       const { data: perms } = await supabase
         .from("screen_permissions")
-        .select("can_view,can_create,can_edit,can_delete,can_approve,screens(key)")
+        .select("role_id,can_view,can_create,can_edit,can_delete,can_approve,screens(key)")
         .in("role_id", roleIds);
       for (const p of perms ?? []) {
         const key = (p as unknown as { screens: { key: string } | null }).screens?.key;
         if (!key) continue;
+        const map = maps[p.role_id] ?? (maps[p.role_id] = {});
         const cur = map[key] ?? emptyPerm();
         map[key] = {
           view: cur.view || p.can_view,
@@ -90,7 +123,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
       }
     }
-    setPermissions(map);
+    setRolePermissions(maps);
   }, []);
 
   useEffect(() => {
@@ -102,6 +135,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setPermissions({});
       setRoleNames([]);
       setIsMaster(false);
+      setPlants([]); setAssignedRoles([]); setAssignments([]); setRolePermissions({});
+      setPlantId(''); setRoleId(''); setUserScope(null);
       loadedFor = null;
     };
 
@@ -198,8 +233,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AuthState>(
-    () => ({ session, user: session?.user ?? null, profile, loading, isMaster, roleNames, permissions, can, refresh, signIn, signOut }),
-    [session, profile, loading, isMaster, roleNames, permissions, can, refresh, signIn, signOut],
+    () => ({ session, user: session?.user ?? null, profile, loading, isMaster, roleNames, plants, availableRoles, selectedPlant, selectedRole, selectPlant, selectRole, permissions, can, refresh, signIn, signOut }),
+    [session, profile, loading, isMaster, roleNames, plants, availableRoles, selectedPlant, selectedRole, selectPlant, selectRole, permissions, can, refresh, signIn, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

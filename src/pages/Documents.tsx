@@ -1,3 +1,4 @@
+import { scopeRows, useUserScope } from '@/lib/userScope';
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,8 @@ const docs = dmrs.slice(0, 12).flatMap((d, i) => [
 ]);
 
 export default function Documents() {
+  const scope = useUserScope();
+  const visible = scopeRows(docs, undefined, scope);
   return (
     <>
       <PageHeader
@@ -42,10 +45,10 @@ export default function Documents() {
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
-          { label: "Total Documents", value: "1,284" },
-          { label: "Storage Used", value: "12.4 GB" },
-          { label: "Linked to DMR", value: "1,206" },
-          { label: "Avg per Invoice", value: "2.3" },
+          { label: "Total Documents", value: String(visible.length) },
+          { label: "Storage Used", value: `${(visible.reduce((sum, d) => sum + d.size, 0) / 1024).toFixed(1)} MB` },
+          { label: "Linked to DMR", value: String(visible.length) },
+          { label: "Avg per Invoice", value: visible.length ? String(visible.length / new Set(visible.map(d => d.linked)).size) : "0" },
         ].map((s) => (
           <div key={s.label} className="rounded-xl border bg-card p-4 shadow-card">
             <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{s.label}</div>
@@ -62,7 +65,7 @@ export default function Documents() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {docs.map((d, i) => (
+        {visible.map((d, i) => (
           <div key={i} className="group rounded-xl border bg-card p-4 shadow-card transition-all hover:shadow-elegant">
             <div className="flex items-start gap-3">
               <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${

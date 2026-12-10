@@ -1,3 +1,4 @@
+import { scopeRows, scopeKey, useUserScope } from '@/lib/userScope';
 import { useReceiptUpdates } from "@/lib/receiptUpdates";
 import { logTag } from "@/lib/sapCallLog";
 import { ensureSapConnectionLoaded, getSapConnection, useSapConnection } from "@/lib/sapConnection";
@@ -109,6 +110,8 @@ export function useSapProxy<T = Record<string, unknown>>(
   api: SapApi | null | undefined,
   schema: SapApiSchema,
 ): UseSapProxyResult<T> {
+  const workspace = useUserScope();
+  const workspaceKey = scopeKey(workspace);
   const conn = useSapConnection();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const proxyUrl = useMemo(() => resolveProxyUrl(api), [api, conn.middlewareUrl]);
@@ -131,6 +134,8 @@ export function useSapProxy<T = Record<string, unknown>>(
   useEffect(() => {
     if (!proxyConfigured) return;
     let cancelled = false;
+    const controller = new AbortController();
+    setRows([]);
     const run = async () => {
       setLoading(true);
       setError(null);
@@ -147,7 +152,7 @@ export function useSapProxy<T = Record<string, unknown>>(
         };
         if (liveSecret) headers["x-proxy-secret"] = liveSecret;
         Object.assign(headers, logTag(api?.name, "fetch"));
-        const res = await fetch(`${proxyUrl}${schema.proxyPath}`, { headers });
+        const res = await fetch(`${proxyUrl}${schema.proxyPath}`, { headers, signal: controller.signal, credentials: "omit" });
         const text = await res.text();
         const ct = res.headers.get("content-type") ?? "";
         if (ct.includes("text/html") || /^\s*<(!doctype|html)/i.test(text)) {
@@ -179,7 +184,7 @@ export function useSapProxy<T = Record<string, unknown>>(
           if (errObj?.error?.code === "sap_auth_redirect") markSapSessionExpired();
           const detail =
             Array.isArray(errObj?.error?.details) && errObj?.error?.details?.[0]?.message
-              ? errObj!.error!.details![0]!.message
+              ? errObj?.error?.details?.[0]?.message
               : null;
           throw {
             message: detail || errObj?.error?.message || `HTTP ${res.status}`,
@@ -192,7 +197,7 @@ export function useSapProxy<T = Record<string, unknown>>(
           ? (getPath(data, schema.rowsPath) as T[])
           : ((Array.isArray(data) ? data : [data]) as T[]);
         if (!cancelled) {
-          setRows(Array.isArray(collection) ? collection : []);
+          setRows(scopeRows(Array.isArray(collection) ? collection : [], api, workspace));
           setLastFetched(new Date());
         }
       } catch (e) {
@@ -218,8 +223,9 @@ export function useSapProxy<T = Record<string, unknown>>(
     run();
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [proxyUrl, proxyConfigured, secret, schema.proxyPath, schema.rowsPath, tick, sessionKey, api?.endpoint]);
+  }, [proxyUrl, proxyConfigured, secret, schema.proxyPath, schema.rowsPath, tick, sessionKey, api?.endpoint, workspaceKey]);
 
-  return { rows, loading, error, lastFetched, proxyConfigured, proxyUrl, refresh };
+  return { rows: scopeRows(rows, api, workspace), loading, error, lastFetched, proxyConfigured, proxyUrl, refresh };
 }

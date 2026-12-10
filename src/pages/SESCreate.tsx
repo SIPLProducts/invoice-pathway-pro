@@ -1,3 +1,5 @@
+import { useWorkspaceEdits } from '@/lib/workspaceEdits';
+import { getUserScope, rowInScope } from '@/lib/userScope';
 import { useAuth } from "@/lib/auth";
 import { recordReceiptEvent } from "@/lib/receiptHistory";
 import { receiptDocumentSummary } from "@/lib/receiptWorklist";
@@ -39,6 +41,7 @@ export default function SESCreate() {
   [apis, selectedApi]);
   const sesPost = useSapGrnPost(postApi);
   const postLock = useRef(false);
+  useWorkspaceEdits(!!open || !!selection.gate.row || !!draft.poNumber, sesPost.loading);
   const openSheet = (sheet: SesSheet, mode: "edit" | "display" = "edit", tab = "general") => {
     setOpenMode(mode); setOpenTab(tab); setOpen(sheet);
   };
@@ -73,6 +76,7 @@ export default function SESCreate() {
 
   const postSes = async (sheet: SesSheet | null, prepareOnly = false) => {
     if (!canPost || action !== "post" || sesPost.loading || postLock.current || !sheet?.gateId || (open && openMode === "display")) return;
+    if (getUserScope() && (!selection.gate.row || !rowInScope(selection.gate.row, getUserScope()) || sheet.gateId !== selection.gate.id)) { await alertError('Selected plant required', 'Choose a DMR belonging to the selected plant.'); return; }
     postLock.current = true;
     try {
       if (!postApi) { await alertError("Post SES is not configured", "Configure an active postServiceEntrySheet POST API in SAP API Settings."); return; }

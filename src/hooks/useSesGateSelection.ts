@@ -1,12 +1,14 @@
+import { scopeKey, useUserScope } from '@/lib/userScope';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useGateApis } from "./useGateApis";
-import { readSapConfigured } from "@/lib/sapConfiguredRead";
+import { readSapScoped } from "@/lib/sapConfiguredRead";
 import { buildSchemaFromApi } from "@/lib/sapApiSchemas";
 import { uniqueGrnGateIds } from "@/lib/grnPoSearch";
 import { sesGateItems, sesGatePo, sesGateText } from "@/lib/sesGateData";
 
 /** Service Entry reads all Gates independently of GRN write eligibility. */
 export function useSesGateSelection(poNumber: string, editing: boolean) {
+  const workspaceKey = scopeKey(useUserScope());
   const { selectedApi } = useGateApis();
   const schema = useMemo(() => selectedApi ? buildSchemaFromApi(selectedApi) : null, [selectedApi]);
   const request = useRef<AbortController | null>(null);
@@ -27,7 +29,7 @@ export function useSesGateSelection(poNumber: string, editing: boolean) {
         if (!selectedApi) throw new Error("Configure the DMR read API in SAP API Settings.");
         const url = new URL(selectedApi.endpoint, selectedApi.baseUrl || window.location.origin);
         if (schema?.childKey && !url.searchParams.has("$expand")) url.searchParams.set("$expand", schema.childKey);
-        const result = await readSapConfigured(selectedApi, url.pathname + url.search, controller.signal);
+        const result = await readSapScoped(selectedApi, url.pathname + url.search, controller.signal);
         if (!controller.signal.aborted) setRows(result);
       } catch (e) {
         if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e));
@@ -36,7 +38,7 @@ export function useSesGateSelection(poNumber: string, editing: boolean) {
     return () => controller.abort();
     // The configured read alone owns the full, expanded Gate collection.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedApi, schema, reloadVersion]);
+  }, [selectedApi, schema, reloadVersion, workspaceKey]);
   useEffect(() => {
     setSearchedPo("");
     // Filling the selected Gate's own PO must not clear that selection.

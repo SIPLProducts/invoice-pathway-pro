@@ -13,7 +13,7 @@ const { read, dmrApi, postApi, confirm, success, error, post, prepare } = vi.hoi
 }));
 vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ apis: [dmrApi, postApi], selectedApi: dmrApi }) }));
 vi.mock("@/hooks/useSapGrnPost", () => ({ useSapGrnPost: () => ({ post, prepare, loading: false }) }));
-vi.mock("@/lib/sapConfiguredRead", () => ({ readSapConfigured: read }));
+vi.mock("@/lib/sapConfiguredRead", () => ({ readSapScoped: read }));
 vi.mock("@/lib/alerts", () => ({ confirmAction: confirm, alertSuccess: success, alertError: error }));
 // Keep successful posting tests isolated from real receipt-history network writes.
 vi.mock("@/lib/receiptHistory", () => ({ recordReceiptEvent: vi.fn().mockResolvedValue(true) }));

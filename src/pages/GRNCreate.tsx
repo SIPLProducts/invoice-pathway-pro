@@ -1,3 +1,5 @@
+import { useWorkspaceEdits } from '@/lib/workspaceEdits';
+import { getUserScope, rowInScope } from '@/lib/userScope';
 import { useAuth } from "@/lib/auth";
 import { recordReceiptEvent } from "@/lib/receiptHistory";
 import { receiptDocumentSummary } from "@/lib/receiptWorklist";
@@ -22,7 +24,7 @@ import { grnResultDetails, sapResponseDetails } from "@/lib/grnPostResult";
 import { GRN_ACTIONS, canWriteGrn, isGrnDisplay, grnMovementForAction } from "@/lib/grnActions";
 import { useGrnPoSearch } from "@/hooks/useGrnPoSearch";
 import { GRN_PO_GATE_API, checkGrnSelection, singleGrnGate, uniqueGrnGateIds } from "@/lib/grnPoSearch";
-import { readSapConfigured } from "@/lib/sapConfiguredRead";
+import { readSapScoped } from "@/lib/sapConfiguredRead";
 import { Badge } from "@/components/ui/badge";
 import { dmrRowStatusTone } from "@/lib/dmrRowStatus";
 import { buildGrnReceipt, canPreviewGrnReceipt, type GrnReceipt } from "@/lib/grnReceipt";
@@ -144,6 +146,7 @@ export default function GRNCreate() {
   const isCancel = h.action.startsWith("A04");
   const isDisplay = isGrnDisplay(h.action);
   const busy = grnPost.loading || grnCancel.loading || gateLoading;
+  useWorkspaceEdits(!!selectedDmr || !!h.poNumber, busy);
   const schema = useMemo(() => (selectedApi ? buildSchemaFromApi(selectedApi) : null), [selectedApi]);
   const proxy = useSapProxy<Record<string, unknown>>(selectedApi, schema ?? ({ proxyPath: "", columns: [] } as never));
   const dmrs = useMemo(() => sortNewestFirst(proxy.rows as Record<string, unknown>[]), [proxy.rows]);
@@ -179,7 +182,7 @@ export default function GRNCreate() {
     setGateId(id);
     try {
       if (!selectedApi) throw new Error("Configure the DMR read API in SAP API Settings.");
-      const all = await readSapConfigured(selectedApi, grnGateReadPath(selectedApi, schema?.childKey), controller.signal);
+      const all = await readSapScoped(selectedApi, grnGateReadPath(selectedApi, schema?.childKey), controller.signal);
       if (controller.signal.aborted) return;
       const dmr = findGrnGate(all, id, selectedApi.rowKey || "gate_id");
       if (!dmr) throw new Error(`Gate ${id} was not found in the configured DMR read.`);
@@ -207,6 +210,7 @@ export default function GRNCreate() {
   const canPost = can("grn_create", "create");
   const onPost = async (prepareOnly = false) => {
     if (!canPost || !gateId || !canWriteGrn(h.action) || busy) return;
+    if (getUserScope() && (!selectedDmr || !rowInScope(selectedDmr, getUserScope()))) { await alertError('Selected plant required', 'Choose a DMR belonging to the selected plant.'); return; }
     const id = gateId;
     if (isCancel) {
       if (prepareOnly) return;

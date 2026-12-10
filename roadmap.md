@@ -1,3 +1,8 @@
+# Plant and Role workspace selection
+- [ ] Add assigned Plant and Role dropdowns beside Full Screen and remove top-bar search.
+- [ ] Apply selected-role screen access and shared plant scope to operational readers, forms and record details without changing SAP contracts.
+- [ ] Verify role switching, plant filtering, direct addresses, exports and desktop/phone layouts; report exact delivery files.
+
 # Access-only screen permissions
 - [x] Remove Actions and show one Access checkbox per screen; preserve module lists, Select all and the single User Management link.
 - [x] Normalize supported screen operations from Access when an administrator saves, preserving hidden flags and approval safeguards.

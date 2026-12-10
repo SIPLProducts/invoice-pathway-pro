@@ -1,3 +1,4 @@
+import { scopeRows, scopeKey, useUserScope } from '@/lib/userScope';
 import { useReceiptUpdates } from "@/lib/receiptUpdates";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSapApis } from "@/lib/sapApisStore";
@@ -8,6 +9,8 @@ import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, materialDocumentKey, materialDocumen
 import { describeFetchError, resolveProxySecret, resolveProxyUrl } from "./useSapProxy";
 
 export function useMaterialDocuments() {
+  const scope = useUserScope();
+  const workspaceKey = scopeKey(scope);
   const apis = useSapApis();
   const connection = useSapConnection();
   const allApi = useMemo(() => apis.find((a) => a.name === ALL_MAT_DOC_API), [apis]);
@@ -60,13 +63,13 @@ export function useMaterialDocuments() {
         for (const row of page.rows) accumulated.set(materialDocumentKey(row), row);
         path = page.next ? materialDocumentNextPath(page.next, path, api.baseUrl || connection.sapHost) : null;
       }
-      if (!controller.signal.aborted) { setRows([...accumulated.values()]); setLastFetched(new Date()); }
+      if (!controller.signal.aborted) { setRows(scopeRows([...accumulated.values()], api, scope)); setLastFetched(new Date()); }
     } catch (e) {
       if (!controller.signal.aborted) setError(describeFetchError(e, proxy));
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [allApi, gateApi, connection.sapHost]);
+  }, [allApi, gateApi, connection.sapHost, workspaceKey]);
 
   const currentGate = useRef("");
   currentGate.current = gateId;
@@ -77,7 +80,7 @@ export function useMaterialDocuments() {
     setGateId(currentGate.current);
     setMode(next);
   };
-  return { rows, loading, error, gateId, mode, selectMode, lastFetched, load: (gate: string) => load(mode, gate), refresh: () => load(mode, gateId) };
+  return { rows: scopeRows(rows, mode === "all" ? allApi : gateApi, scope), loading, error, gateId, mode, selectMode, lastFetched, load: (gate: string) => load(mode, gate), refresh: () => load(mode, gateId) };
 }
 
 function getErrorMessage(data: unknown): string {

@@ -1,3 +1,4 @@
+import { scopeRows, useUserScope } from '@/lib/userScope';
 import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -195,10 +196,11 @@ function columnsFor(tab: Tab): Col[] {
 }
 
 export default function Tracker() {
+  const scopedEntries = scopeRows(sapEntries, undefined, useUserScope());
   const [tab, setTab] = useState<Tab>("All");
   const [q, setQ] = useState("");
   const cols = columnsFor(tab);
-  const filtered = sapEntries.filter(
+  const filtered = scopedEntries.filter(
     (e) =>
       !q ||
       [e.siteDocNo, e.dmrNo, e.invoiceNo, e.vendor, e.poNo ?? "", e.miroDocNo ?? ""].some((v) =>
@@ -284,7 +286,7 @@ export default function Tracker() {
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
-        Showing {filtered.length} of {sapEntries.length} entries · {cols.length} columns · Tip: scroll horizontally to see all fields
+        Showing {filtered.length} of {scopedEntries.length} entries · {cols.length} columns · Tip: scroll horizontally to see all fields
       </p>
     </>
   );

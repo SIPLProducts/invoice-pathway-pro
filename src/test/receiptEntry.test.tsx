@@ -45,7 +45,7 @@ function api(endpoint = "/sap/example/GateHeader", entryType?: string): SapApi {
     name: "Create DMR", endpoint, childKey: "_Item",
     requestHeaderFields: [
       { key: "Plant", label: "Plant", type: "string", required: true },
-      ...(entryType ? [{ key: "EntryType", label: "Entry Type", type: "string" as const, defaultValue: entryType }] : []),
+      ...(entryType !== undefined ? [{ key: "EntryType", label: "Entry Type", type: "string" as const, defaultValue: entryType }] : []),
     ],
     requestItemFields: [
       { key: "Material", label: "Material", type: "string", required: true },
@@ -78,6 +78,35 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M2 receipt forms", () => {
+  it("initializes EntryType when settings arrive after opening without overwriting later edits", () => {
+    mocks.apis = [];
+    const tree = <MemoryRouter><DMRNew /></MemoryRouter>;
+    const mounted = render(tree);
+    mocks.apis = [api("/configured/create", "")];
+    mounted.rerender(<MemoryRouter><DMRNew /></MemoryRouter>);
+    expect(screen.getByRole("textbox", { name: "Entry Type" })).toHaveValue("IN");
+    fireEvent.change(screen.getByRole("textbox", { name: "Entry Type" }), { target: { value: "OUT" } });
+    mounted.rerender(<MemoryRouter><DMRNew /></MemoryRouter>);
+    expect(screen.getByRole("textbox", { name: "Entry Type" })).toHaveValue("OUT");
+  });
+  it("starts blank EntryType at IN and sends the user's changed value", async () => {
+    mocks.apis = [api("/configured/create", "")];
+    mount();
+    expect(screen.getByRole("textbox", { name: "Entry Type" })).toHaveValue("IN");
+    fireEvent.change(screen.getByRole("textbox", { name: "Entry Type" }), { target: { value: "OUT" } });
+    fill();
+    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0].EntryType).toBe("OUT");
+  });
+  it("defaults response-derived EntryType to IN", () => {
+    const configured = api("/configured/create");
+    configured.requestHeaderFields = [];
+    configured.responseHeaderFields = [{ key: "entry_type", label: "Entry Type", type: "string" }];
+    mocks.apis = [configured];
+    mount();
+    expect(screen.getByRole("textbox", { name: "Entry Type" })).toHaveValue("IN");
+  });
   it("sends entered invoice, transport, weights and calculated totals in GateHeader creation", async () => {
     const configured = api();
     configured.requestHeaderFields?.push(

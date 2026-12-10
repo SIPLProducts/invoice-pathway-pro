@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { dmrEntryFields, dmrEntryItems, dmrOcrFields, dmrOcrHeader, isTransportModeField, TRANSPORT_MODES } from "./dmrEntryForm";
+import { dmrEntryFields, dmrEntryItems, dmrHeaderDefaults, dmrOcrFields, dmrOcrHeader, isTransportModeField, TRANSPORT_MODES } from "./dmrEntryForm";
 import { buildGateCreatePayload } from "./gateCreatePayload";
+
+describe("DMR EntryType initialization", () => {
+  it.each(["EntryType", "entry_type"])("defaults blank %s to IN without changing the configured key", key => {
+    expect(dmrHeaderDefaults({ [key]: "" }, [{ key, label: "Entry Type", type: "string" }], "DMR")).toEqual({ [key]: "IN" });
+  });
+  it("preserves explicit defaults, OCR and draft overrides", () => {
+    const fields = [{ key: "EntryType", label: "Entry Type", type: "string" as const }];
+    expect(dmrHeaderDefaults({ EntryType: "CUSTOM" }, fields, "DMR")).toEqual({ EntryType: "CUSTOM" });
+    const initial = dmrHeaderDefaults({ EntryType: "" }, fields, "DMR");
+    expect({ ...initial, ...dmrOcrHeader({ EntryType: "OUT" }, [], fields) }).toEqual({ EntryType: "OUT" });
+  });
+  it("does not add unconfigured fields or change other receipt types", () => {
+    expect(dmrHeaderDefaults({}, [], "DMR")).toEqual({});
+    expect(dmrHeaderDefaults({ EntryType: "" }, [{ key: "EntryType", label: "Entry Type", type: "string" }], "DSR")).toEqual({ EntryType: "" });
+  });
+});
 
 describe("transport modes", () => {
   it("provides exactly the requested transport values in order", () => {

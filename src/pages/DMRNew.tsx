@@ -2,7 +2,7 @@ import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrAttachment } from "@/hooks/useDmrAttachment";
 import { DmrOcrFiles } from "@/components/DmrOcrFiles";
 import { recordReceiptEvent } from "@/lib/receiptHistory";
-import { dmrEntryFields, dmrEntryItems, dmrOcrHeader, isDmrHeaderWeight, isTransportModeField, TRANSPORT_MODES } from "@/lib/dmrEntryForm";
+import { dmrEntryFields, dmrEntryItems, dmrHeaderDefaults, dmrOcrHeader, isDmrHeaderWeight, isTransportModeField, TRANSPORT_MODES } from "@/lib/dmrEntryForm";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { vehicleDateTimePair, updateVehicleDateTime } from "@/lib/dmrVehicleDateTime";
 import { DmrVehicleDateTimeField } from "@/components/DmrVehicleDateTimeField";
@@ -220,10 +220,20 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const headerFields = formFields.headerFields;
   const itemFields = itemFieldsRaw.filter((field) => !isDmrHeaderWeight(field.key));
 
-  const [header, setHeader] = useState<Row>(() => ({
-    ...emptyRowFromFields(headerFields),
-    ...PO_DEFAULTS,
-  }));
+  const initialHeader = (fields: FieldDef[]) => dmrHeaderDefaults({ ...emptyRowFromFields(fields), ...PO_DEFAULTS }, fields, receiptType);
+  const [header, setHeader] = useState<Row>(() => initialHeader(headerFields));
+  // Settings may arrive after mount; initialize newly introduced EntryType keys only.
+  const entryTypeKeys = headerFields.filter(field => field.key.toLowerCase().replace(/[_\s-]/g, "") === "entrytype").map(field => field.key).join("|");
+  useEffect(() => {
+    if (receiptType !== "DMR" || !entryTypeKeys) return;
+    setHeader(previous => {
+      const missing = headerFields.filter(field => !Object.prototype.hasOwnProperty.call(previous, field.key));
+      const defaults = dmrHeaderDefaults(emptyRowFromFields(missing), missing, receiptType);
+      return { ...defaults, ...previous };
+    });
+    // The key list changes when saved settings introduce a new EntryType property.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryTypeKeys, receiptType]);
   const [items, setItems] = useState<Row[]>(() =>
     itemFields.length ? [emptyRowFromFields(itemFields)] : [],
   );
@@ -263,7 +273,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     }
     setDerivedHeaderFields(hf);
     setDerivedItemFields(itf);
-    setHeader({ ...emptyRowFromFields(hf), ...PO_DEFAULTS });
+    setHeader(initialHeader(hf));
     setItems(itf.length ? [emptyRowFromFields(itf)] : []);
     toast.success(
       `Generated ${hf.length} header + ${itf.length} item field(s) from response schema`,
@@ -282,7 +292,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     if (!hasReqHeader && hasRespHeader) {
       const hf = (api.responseHeaderFields ?? []).map((f) => ({ ...f, showInForm: true }));
       setDerivedHeaderFields(hf);
-      setHeader({ ...emptyRowFromFields(hf), ...PO_DEFAULTS });
+      setHeader(initialHeader(hf));
     }
     if (!hasReqItem && hasRespItem) {
       const itf = (api.responseItemFields ?? []).map((f) => ({ ...f, showInForm: true }));
@@ -343,7 +353,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   // Reset invalidates pending lookups; keyed sessions isolate late results as well.
   const resetLookup = poLookup.reset;
   useEffect(() => () => resetLookup(), [resetLookup]);
-  const dirty = (!!attachment.file || !!attachment.pending || receiptEntryDirty(header, items, { ...emptyRowFromFields(headerFields), ...PO_DEFAULTS }, emptyRowFromFields(itemFields), itemFields.length > 0));
+  const dirty = (!!attachment.file || !!attachment.pending || receiptEntryDirty(header, items, initialHeader(headerFields), emptyRowFromFields(itemFields), itemFields.length > 0));
   useEffect(() => { reportState(dirty, loading || preparing || attachment.busy || !!attachment.pending); }, [dirty, loading, preparing, attachment.busy, attachment.pending, reportState]);
 
   const saveDraft = () => {
@@ -366,7 +376,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     if (draft.apiName !== api.name) { toast.error("This draft belongs to a different Create DMR configuration."); return; }
     if ((dirty || ocrApplied) && !await confirmAction("Resume saved draft?", "Replace the unsaved entries on this screen with your saved DMR draft?", "Resume Draft", "warning")) return;
     poLookup.reset();
-    setHeader({ ...emptyRowFromFields(headerFields), ...PO_DEFAULTS, ...dmrOcrHeader(draft.header, draft.items, headerFields) });
+    setHeader({ ...initialHeader(headerFields), ...dmrOcrHeader(draft.header, draft.items, headerFields) });
     setItems(draft.items.map((row) => ({ ...emptyRowFromFields(itemFields), ...row })));
     setLowConfidence(draft.lowConfidence);
     setOcrApplied(draft.ocrApplied);

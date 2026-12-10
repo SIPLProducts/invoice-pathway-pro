@@ -35,3 +35,4 @@
 - Auto-select only a single GRN lookup Gate via shared expanded hydration; why: one match needs no manual pick.
 - Compose multiple OCR pages locally into one ordered document while retaining all original private DMR attachments and per-attachment recovery identifiers; why: OCR must read one invoice without losing originals or repeating SAP creation during attachment retries.
 - Show transferred OCR originals read-only in Create DMR using temporary local preview URLs with lifecycle cleanup; why: viewing must preserve exact files and avoid storage or SAP writes before Save DMR.
+- Apply blank EntryType defaults only during Create DMR header initialization and dirty-baseline creation; why: configured keys, explicit defaults, OCR/drafts and subsequent user edits must remain intact.

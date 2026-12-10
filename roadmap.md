@@ -1,3 +1,8 @@
+# Editable Create DMR EntryType default
+- [x] Initialize blank configured EntryType to IN, preserve explicit defaults/OCR/drafts and user edits, and keep other receipt types unchanged.
+- [x] Verify default/edit/save and response-derived fields with focused regressions and simulated SAP browser checks.
+- Signed-in test-account browser verified IN on initial and fresh opening, edited OUT in one simulated SAP request and successful list navigation, with no runtime errors. Focused tests cover delayed settings, response fallback, explicit defaults, OCR/drafts and unchanged receipt/payload behavior; no live SAP writes or database changes. Preview build OK.
+
 # Read-only OCR originals in Create DMR
 - [x] Replace manual Create DMR attachment controls with transferred OCR filenames, sizes and local View links; retain All DMR attachments.
 - [x] Verify edited form save, multiple-original linking, retry safety and desktop/mobile preview without live SAP writes.

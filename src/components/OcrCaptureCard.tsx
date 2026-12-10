@@ -1,3 +1,4 @@
+import { invoiceFileError, INVOICE_ACCEPT } from "@/lib/dmrInvoiceFileRules";
 import { useRef, useState } from "react";
 import { Camera, Upload, Sparkles, X, FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ interface Props {
   itemFields: FieldDef[];
   onBusyChange?: (busy: boolean) => void;
   onExtracted: (data: {
+    file: File;
     header: Row;
     items: Row[];
     confidence: Record<string, number>;
@@ -75,8 +77,9 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted, onBusyCh
       setPreviewUrl(null);
       return;
     }
-    if (f.size > 20 * 1024 * 1024) {
-      toast.error("File is too large", { description: "Maximum size is 20 MB." });
+    const problem = invoiceFileError(f);
+    if (problem) {
+      toast.error(problem);
       return;
     }
     setFile(f);
@@ -162,6 +165,7 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted, onBusyCh
       const summaryText = `${detected} header field${detected === 1 ? "" : "s"} · ${itemRows.length} line item${itemRows.length === 1 ? "" : "s"}${avg !== null ? ` · ${avg}% avg confidence` : ""}${reviewCount ? ` · ${reviewCount} to review` : ""}`;
       setSummary(summaryText);
       onExtracted({
+        file,
         header: headerRow,
         items: itemRows,
         confidence: data.confidence ?? {},
@@ -206,7 +210,7 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted, onBusyCh
           <input
             ref={cameraRef}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             capture="environment"
             className="hidden"
             onChange={(e) => stageFile(e.target.files?.[0] ?? null)}
@@ -214,7 +218,7 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted, onBusyCh
           <input
             ref={fileRef}
             type="file"
-            accept="application/pdf,image/*"
+            accept={INVOICE_ACCEPT}
             className="hidden"
             onChange={(e) => stageFile(e.target.files?.[0] ?? null)}
           />

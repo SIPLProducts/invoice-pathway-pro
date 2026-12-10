@@ -165,6 +165,51 @@ export type Database = {
           },
         ]
       }
+      dmr_invoice_attachments: {
+        Row: {
+          created_at: string
+          file_name: string
+          gate_id: string | null
+          id: string
+          linked_at: string | null
+          mime_type: string
+          object_path: string
+          size_bytes: number
+          uploaded_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_name: string
+          gate_id?: string | null
+          id?: string
+          linked_at?: string | null
+          mime_type: string
+          object_path: string
+          size_bytes: number
+          uploaded_by?: string
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          gate_id?: string | null
+          id?: string
+          linked_at?: string | null
+          mime_type?: string
+          object_path?: string
+          size_bytes?: number
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dmr_invoice_attachments_gate_id_fkey"
+            columns: ["gate_id"]
+            isOneToOne: false
+            referencedRelation: "receipt_records"
+            referencedColumns: ["gate_id"]
+          },
+        ]
+      }
       dmr_registration_previews: {
         Row: {
           actor_id: string
@@ -885,6 +930,27 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "receipt_postings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      dmr_invoice_stage_removable: { Args: { _path: string }; Returns: boolean }
+      finalize_dmr_invoice_attachment: {
+        Args: { _attachment: string; _gate: string }
+        Returns: {
+          created_at: string
+          file_name: string
+          gate_id: string | null
+          id: string
+          linked_at: string | null
+          mime_type: string
+          object_path: string
+          size_bytes: number
+          uploaded_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "dmr_invoice_attachments"
           isOneToOne: true
           isSetofReturn: false
         }

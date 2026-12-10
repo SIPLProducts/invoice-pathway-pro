@@ -1,0 +1,70 @@
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useDmrAttachment } from '@/hooks/useDmrAttachment';
+import { transferInvoice, transferredInvoice } from '@/lib/dmrAttachments';
+const mocks = vi.hoisted(() => ({ stage: vi.fn(), finish: vi.fn(), remove: vi.fn(), userId: 'user-a' }));
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: mocks.userId } }) }));
+vi.mock('@/lib/dmrAttachments', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/dmrAttachments')>(), stageInvoice: mocks.stage, finalizeInvoice: mocks.finish, removeStagedInvoice: mocks.remove }));
+const file = new File(['original invoice bytes'], 'invoice.pdf', { type: 'application/pdf' });
+const staged = { id: 'attachment-1', file_name: 'invoice.pdf', object_path: 'user-a/attachment-1/invoice', gate_id: null };
+beforeEach(() => { localStorage.clear(); mocks.userId = 'user-a'; mocks.stage.mockResolvedValue(staged); mocks.finish.mockResolvedValue({ ...staged, gate_id: 'G123' }); mocks.remove.mockResolvedValue(undefined); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+describe('DMR attachment lifecycle', () => {
+  it('retains the exact original OCR file only for its signed-in user', () => {
+    const token = transferInvoice('user-a', file);
+    expect(transferredInvoice('user-a', token)).toBe(file);
+    expect(transferredInvoice('user-b', token)).toBeNull();
+    const { result } = renderHook(() => useDmrAttachment(true, token));
+    expect(result.current.file).toBe(file);
+  });
+  it('does not store invoice bytes in browser drafts or recovery storage', async () => {
+    const { result } = renderHook(() => useDmrAttachment(true));
+    await act(async () => { await result.current.select(file); });
+    await act(async () => { await result.current.prepare(); result.current.markSaved(staged as never, 'G123'); });
+    expect(localStorage.getItem('dmr.invoicePending.v1:user-a')).toBe('{"id":"attachment-1","gateId":"G123"}');
+  });
+  it('uploads once across a failed SAP attempt and preserves the original bytes', async () => {
+    const { result } = renderHook(() => useDmrAttachment(true));
+    await act(async () => { await result.current.select(file); });
+    await act(async () => { await result.current.prepare(); await result.current.prepare(); });
+    expect(mocks.stage).toHaveBeenCalledTimes(1);
+    expect(mocks.stage).toHaveBeenCalledWith(file, 'user-a');
+  });
+  it('keeps upload failure retryable without recording SAP success', async () => {
+    mocks.stage.mockRejectedValueOnce(new Error('Storage unavailable'));
+    const { result } = renderHook(() => useDmrAttachment(true));
+    await act(async () => { await result.current.select(file); });
+    await act(async () => { await expect(result.current.prepare()).rejects.toThrow('Storage unavailable'); });
+    expect(result.current.pending).toBeNull();
+    expect(mocks.finish).not.toHaveBeenCalled();
+    await act(async () => { await result.current.prepare(); });
+    expect(mocks.stage).toHaveBeenCalledTimes(2);
+  });
+  it('retains the exact successful DMR ID when linking fails and retries only finalization after reload', async () => {
+    mocks.finish.mockRejectedValueOnce(new Error('Link unavailable'));
+    const mounted = renderHook(() => useDmrAttachment(true));
+    await act(async () => { await mounted.result.current.select(file); });
+    await act(async () => {
+      const a = await mounted.result.current.prepare();
+      if (!a) throw new Error('Staging missing');
+      await mounted.result.current.finish(mounted.result.current.markSaved(a, 'G123'));
+    });
+    expect(mounted.result.current.pending).toEqual({ id: 'attachment-1', gateId: 'G123' });
+    await act(async () => { await expect(mounted.result.current.prepare()).rejects.toThrow('already saved'); });
+    mounted.unmount();
+    const { result } = renderHook(() => useDmrAttachment(true));
+    expect(result.current.pending?.gateId).toBe('G123');
+    await act(async () => { expect(await result.current.retry()).toBe(true); });
+    expect(mocks.finish.mock.calls).toEqual([['attachment-1', 'G123'], ['attachment-1', 'G123']]);
+    expect(mocks.stage).toHaveBeenCalledTimes(1);
+    expect(result.current.pending).toBeNull();
+    expect(localStorage.getItem('dmr.invoicePending.v1:user-a')).toBeNull();
+  });
+  it('clears file and pending recovery when the signed-in user changes', async () => {
+    const { result, rerender } = renderHook(() => useDmrAttachment(true));
+    await act(async () => { await result.current.select(file); result.current.markSaved(staged as never, 'G123'); });
+    mocks.userId = 'user-b'; rerender();
+    await waitFor(() => expect(result.current.pending).toBeNull());
+    expect(result.current.file).toBeNull();
+  });
+});

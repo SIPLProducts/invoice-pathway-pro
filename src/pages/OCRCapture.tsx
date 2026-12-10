@@ -1,3 +1,5 @@
+import { useAuth } from "@/lib/auth";
+import { transferInvoice } from "@/lib/dmrAttachments";
 import { dmrOcrFields } from "@/lib/dmrEntryForm";
 import { useSapConnection } from "@/lib/sapConnection";
 import { useMemo, useState } from "react";
@@ -13,6 +15,7 @@ export default function OCRCapture() {
   // Load the global connection before navigating to the PO lookup form.
   useSapConnection();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const apis = useSapApis();
   const [receiptType, setReceiptType] = useState<ReceiptType>("DMR");
   const [busy, setBusy] = useState(false);
@@ -60,8 +63,8 @@ export default function OCRCapture() {
         onBusyChange={setBusy}
         headerFields={api ? headerFields : []}
         itemFields={api ? itemFields : []}
-        onExtracted={({ header, items, confidence, confidenceThreshold, highlightLowConfidence }) =>
-          navigate("/dmr/new", { state: { receiptType, ocr: { header, items, confidence, confidenceThreshold, highlightLowConfidence } } })
+        onExtracted={({ file, header, items, confidence, confidenceThreshold, highlightLowConfidence }) =>
+          navigate("/dmr/new", { state: { receiptType, invoiceToken: receiptType === "DMR" && user ? transferInvoice(user.id, file) : undefined, ocr: { header, items, confidence, confidenceThreshold, highlightLowConfidence } } })
         }
       />
     </>

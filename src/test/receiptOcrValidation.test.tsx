@@ -2,8 +2,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DMRNew from "@/pages/DMRNew";
+vi.mock("@/hooks/useDmrAttachment", () => ({ useDmrAttachment: () => ({ file: null, pending: null, error: "", busy: false, select: vi.fn(), prepare: vi.fn() }) }));
 vi.mock("@/hooks/useDmrDraft", () => ({ useDmrDraft: () => ({ available: false, draft: null, error: "" }) }));
 vi.mock("@/hooks/useDmrInvoiceCheck", () => ({ useDmrInvoiceCheck: () => ({ blocked: false, invoiceKey: "invoice_no", message: "", invalid: false, checking: false }) }));
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: "test-user" } }) }));
 import OCRCapture from "@/pages/OCRCapture";
 import type { SapApi } from "@/lib/sapApisStore";
 
@@ -41,7 +43,7 @@ function mount(start = "/ocr", state?: unknown) {
 }
 async function extract(type: string) {
   fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${type} `) }));
-  const upload = document.querySelector('input[accept="application/pdf,image/*"]');
+  const upload = document.querySelector('input[accept=".pdf,.jpg,.jpeg,.png,.webp"]');
   if (!upload) throw new Error("Upload missing");
   fireEvent.change(upload, { target: { files: [new File(["invoice"], "invoice.pdf", { type: "application/pdf" })] } });
   fireEvent.click(screen.getByRole("button", { name: "Extract with AI" }));
@@ -64,7 +66,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 describe("M3 OCR and validation flows", () => {
   it("waits for saved API fields before allowing extraction", () => {
     mocks.apis = []; mount();
-    const upload = document.querySelector('input[accept="application/pdf,image/*"]');
+    const upload = document.querySelector('input[accept=".pdf,.jpg,.jpeg,.png,.webp"]');
     if (!upload) throw new Error("Upload missing");
     fireEvent.change(upload, { target: { files: [new File(["invoice"], "invoice.pdf", { type: "application/pdf" })] } });
     expect(screen.getByRole("button", { name: "Extract with AI" })).toBeDisabled();
@@ -140,7 +142,7 @@ describe("M3 OCR and validation flows", () => {
     let resolve: (data: unknown) => void = () => {};
     mocks.invoke.mockReturnValue(new Promise((done) => { resolve = done; }));
     mount();
-    const upload = document.querySelector('input[accept="application/pdf,image/*"]');
+    const upload = document.querySelector('input[accept=".pdf,.jpg,.jpeg,.png,.webp"]');
     if (!upload) throw new Error("Upload missing");
     fireEvent.change(upload, { target: { files: [new File(["invoice"], "invoice.pdf", { type: "application/pdf" })] } });
     fireEvent.click(screen.getByRole("button", { name: "Extract with AI" }));

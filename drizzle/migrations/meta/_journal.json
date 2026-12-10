@@ -169,6 +169,20 @@
       "when": 1796808347329,
       "tag": "0023_selected_approval_users",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796896637019,
+      "tag": "0024_dmr_invoice_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796897231343,
+      "tag": "0025_serialize_dmr_invoice_cleanup",
+      "breakpoints": true
     }
   ]
 }

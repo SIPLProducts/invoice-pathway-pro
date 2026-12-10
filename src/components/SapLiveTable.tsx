@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,8 @@ interface Props {
   mapRow?: (row: Record<string, unknown>) => Record<string, unknown>;
   editAllowed?: (row: Record<string, unknown>) => boolean;
   renderActions?: (row: Record<string, unknown>) => ReactNode;
+  /** Optional action placement; omitted keeps the existing trailing History column. */
+  actionsAfterColumn?: string;
   onRowClick?: (row: Record<string, unknown>) => void;
   /** Reports loaded rows, the displayed columns and the selected rows. */
   onDataChange?: (data: {
@@ -67,7 +69,7 @@ function formatCell(value: unknown, col: ColumnDef): string {
   }
 }
 
-export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName, renderCell, rowFilter, mapRow, editAllowed, renderActions }: Props) {
+export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName, renderCell, rowFilter, mapRow, editAllowed, renderActions, actionsAfterColumn }: Props) {
   const { rows: rawRows, loading, error, lastFetched, proxyConfigured, refresh } = useSapProxy(api, schema);
   // Add a derived Total Quantity (sum of line-item Quantity) to each header row.
   const rows = useMemo(() => {
@@ -153,6 +155,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allRows, selectedKey, columns, childColumns]);
+  const inlineActions = !!renderActions && !!actionsAfterColumn && columns.some(c => c.path === actionsAfterColumn);
   const extraCols = (selectable ? 1 : 0) + (hasChildren ? 1 : 0) + (onEdit ? 1 : 0) + (renderActions ? 1 : 0);
 
   return (
@@ -308,7 +311,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
                   <TableHead className="w-10" aria-label="Select row" />
                 )}
                 {columns.map((c) => (
-                  <TableHead
+                  <Fragment key={c.path}><TableHead
                     key={c.path}
                     className={cn(
                       "whitespace-nowrap text-xs uppercase tracking-wider",
@@ -316,14 +319,14 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
                     )}
                   >
                     {c.header}
-                  </TableHead>
+                  </TableHead>{inlineActions && c.path === actionsAfterColumn && <TableHead>History</TableHead>}</Fragment>
                 ))}
                 {hasChildren && (
                   <TableHead className="whitespace-nowrap text-xs uppercase tracking-wider">
                     Items
                   </TableHead>
                 )}
-                {renderActions && <TableHead>History</TableHead>}
+                {renderActions && !inlineActions && <TableHead>History</TableHead>}
                 {onEdit && (
                   <TableHead className="whitespace-nowrap text-xs uppercase tracking-wider">
                     Edit
@@ -378,7 +381,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
                       </TableCell>
                     )}
                     {columns.map((c) => (
-                      <TableCell
+                      <Fragment key={c.path}><TableCell
                         key={c.path}
                         className={cn(
                           "whitespace-nowrap text-sm",
@@ -386,7 +389,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
                         )}
                       >
                         {renderCell?.(row, c) ?? formatCell(getPath(row, c.path), c)}
-                      </TableCell>
+                      </TableCell>{inlineActions && c.path === actionsAfterColumn && <TableCell onClick={e => e.stopPropagation()}>{renderActions?.(row)}</TableCell>}</Fragment>
                     ))}
                     {hasChildren && (
                       <TableCell className="whitespace-nowrap">
@@ -402,7 +405,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
                         </Button>
                       </TableCell>
                     )}
-                    {renderActions && <TableCell onClick={e => e.stopPropagation()}>{renderActions(row)}</TableCell>}
+                    {renderActions && !inlineActions && <TableCell onClick={e => e.stopPropagation()}>{renderActions(row)}</TableCell>}
                     {onEdit && (
                       <TableCell className="whitespace-nowrap">
                         {editAllowed && !editAllowed(row) ? <span className="text-xs text-muted-foreground">Locked — posted in SAP</span> : <Button

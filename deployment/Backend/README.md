@@ -5,7 +5,7 @@ This folder contains byte-exact deployment copies, not a new Docker stack:
 ```text
 Backend/
   migrations/baseline/      # 3 original SQL migrations, for prerequisite review
-  migrations/incremental/   # 0000 through 0023, complete SQL files
+  migrations/incremental/   # 0000 through 0025, complete SQL files
   functions/
     _shared/
     admin-users/
@@ -45,6 +45,10 @@ Back up the actual Quality database first. Compare its migration history AND sch
 - `0022_receipt_approver_identities.sql`: paired names and SAP User IDs for all receipt approval levels beside Approval comments. After a backup and prerequisite verification through 0021, apply this missing migration and deploy the frontend. Existing names, decisions and permissions are preserved; no middleware or function-runner change is needed.
 
 - `0023_selected_approval_users.sql`: individual approver selection per level, with protected user identities, per-round user snapshots and selected-user decision/posting actor checks. Back up and verify prerequisites through 0022, apply this missing migration, then deploy the updated frontend. Existing role-based rounds remain unchanged. Administrators must explicitly select and save users in existing hierarchies before new approval rounds; no users are assigned automatically. Old frontend hierarchy saves are intentionally blocked. No middleware or function-runner changes are needed.
+
+- `0024_dmr_invoice_attachments.sql`: private invoice metadata, uploader-owned staging and idempotent receipt-owned finalization. Follow [INVOICE-ATTACHMENTS.md](INVOICE-ATTACHMENTS.md) for bucket creation through the Storage API, storage persistence/backups, frontend rollout and exact changed files. Preserve existing DMR view permissions; no SAP middleware or function-runner changes.
+
+- `0025_serialize_dmr_invoice_cleanup.sql`: serialize staged-file cleanup against final attachment linking so linked evidence cannot be deleted by a racing cleanup request. Apply after 0024.
 
 For a database verified complete through **0017**, apply **0018 and 0019 together** using the existing helper from the full repository checkout:
 

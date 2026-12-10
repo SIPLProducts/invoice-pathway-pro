@@ -9,14 +9,14 @@ import { dmrPlantPath, extractDmrPlants } from '@/lib/dmrPlants';
 import { grnGateReadPath } from '@/lib/grnGateData';
 import { useReceiptUpdates } from '@/lib/receiptUpdates';
 
-export function useDmrPlants() {
+export function useDmrPlants(enabled = true) {
   const { selectedApi } = useGateApis();
   const { user } = useAuth();
   const connection = useSapConnection();
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ['dmr-plants', user?.id, selectedApi?.name, selectedApi?.endpoint, selectedApi?.baseUrl, selectedApi?.rowsPath, selectedApi?.rowKey, JSON.stringify(selectedApi?.responseHeaderFields), selectedApi?.middleware?.url, selectedApi?.scripts?.authUser, connection.middlewareUrl, connection.updatedAt],
-    enabled: !!user && !!selectedApi,
+    enabled: enabled && !!user && !!selectedApi,
     staleTime: 60000,
     retry: false,
     queryFn: async ({ signal }) => {
@@ -33,5 +33,5 @@ export function useDmrPlants() {
     window.addEventListener('dmr-plants-changed', changed);
     return () => window.removeEventListener('dmr-plants-changed', changed);
   }, [client]);
-  return { ...query, refresh, sourceError: !selectedApi ? 'Activate Get DMR List in SAP API Settings.' : query.error?.message || '', loading: !!selectedApi && query.isPending };
+  return { ...query, refresh, sourceError: !enabled ? '' : !selectedApi ? 'Activate Get DMR List in SAP API Settings.' : query.error?.message || '', loading: enabled && !!selectedApi && query.isPending };
 }

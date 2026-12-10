@@ -1,3 +1,7 @@
+import { MessageInfo } from "@/components/MessageInfo";
+import { useDmrPlants } from "@/hooks/useDmrPlants";
+import { matchesDmrPlant, statusColumnPath } from "@/lib/dmrPlantFilter";
+import { DmrAttachmentsDialog } from "@/components/DmrAttachmentsDialog";
 import { Button } from "@/components/ui/button";
 import { dmrCreateApi } from "@/lib/dmrHeader";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -52,6 +56,9 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
   const [printedGrn, setPrintedGrn] = useState<GrnReceipt | null>(null);
   const [types, setTypes] = useState<Record<string,string>>({});
   const [typeFilter, setTypeFilter] = useState("All");
+  const [plantFilter, setPlantFilter] = useState("All");
+  const plantSource = useDmrPlants(!report);
+  const [attachmentGate, setAttachmentGate] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("All");
   const [history, setHistory] = useState<Record<string,unknown> | null>(null);
   const [approvalGate, setApprovalGate] = useState<string | null>(null);
@@ -74,7 +81,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
   }, [refreshKey]);
   const rowKey = selectedApi?.rowKey ?? "gate_id";
   const mapRow = useCallback((row: Record<string,unknown>) => ({ ...row, receipt_type: receiptTypeLabel(types[String(getPath(row, rowKey) ?? "")]) }), [types, rowKey]);
-  const rowFilter = useCallback((row: Record<string,unknown>) => receiptMatches(row, typeFilter, statusFilter) && (!report || receiptReportMatches(row, report)), [typeFilter, statusFilter, report]);
+  const rowFilter = useCallback((row: Record<string,unknown>) => receiptMatches(row, typeFilter, statusFilter) && (!report || receiptReportMatches(row, report)) && (!!report || matchesDmrPlant(row, plantSource.data?.path || "plant", plantFilter)), [typeFilter, statusFilter, report, plantSource.data?.path, plantFilter]);
   // Build the table schema once per selected API. Rebuilding it on every render
   // gave SapLiveTable new column arrays each time and caused an endless render loop.
   const selectedSchema = useMemo(
@@ -115,8 +122,9 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
                 mapRow={mapRow}
                 rowFilter={rowFilter}
                 editAllowed={receiptEditable}
+                actionsAfterColumn={!report ? statusColumnPath(selectedSchema?.columns ?? []) : undefined}
                 renderActions={row => <div className="flex flex-wrap items-center gap-2">
-                  {report ? <Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button> : <DmrRowActions row={row} gateId={String(getPath(row, rowKey) ?? '')} displayAvailable={getPath(row, rowKey) !== undefined} childKey={childKey} apis={apis} onHistory={() => setHistory(row)} onPreview={setPrintedGrn} onSubmitApproval={() => setApprovalGate(String(getPath(row, rowKey) ?? ''))} />}
+                  {report ? <Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button> : <DmrRowActions row={row} gateId={String(getPath(row, rowKey) ?? '')} displayAvailable={getPath(row, rowKey) !== undefined} childKey={childKey} apis={apis} onHistory={() => setHistory(row)} onAttachments={() => setAttachmentGate(String(getPath(row, rowKey) ?? ''))} onPreview={setPrintedGrn} onSubmitApproval={() => setApprovalGate(String(getPath(row, rowKey) ?? ''))} />}
                   {canPrintDmr(row) && <Button variant="export" size="sm" onClick={() => setPrintedDmr(postedDmrReceipt(row, String(getPath(row,rowKey) ?? ''), childKey))}>Print DMR</Button>}
                 </div>}
                 rowClassName={dmrRowStatusClass}
@@ -226,13 +234,21 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
           </div>
         }
       />
-      <div className="mb-3 flex flex-wrap gap-3">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        {!report && <><Select value={plantFilter} onValueChange={setPlantFilter}><SelectTrigger aria-label="Plant filter" className="w-44"><SelectValue /></SelectTrigger><SelectContent>
+          <SelectItem value="All">All plants</SelectItem>{(plantSource.data?.codes ?? []).map(code => <SelectItem key={code} value={code}>{code}</SelectItem>)}
+          {plantFilter !== "All" && !plantSource.data?.codes.includes(plantFilter) && <SelectItem value={plantFilter}>{plantFilter}</SelectItem>}
+        </SelectContent></Select>
+        {plantSource.loading && <span role="status" className="text-xs text-muted-foreground">Loading plants…</span>}
+        {plantSource.sourceError && <div className="flex items-center gap-2"><MessageInfo summary="Plant choices unavailable."><p>{plantSource.sourceError}</p></MessageInfo><Button variant="outline" size="sm" onClick={plantSource.refresh}>Retry plants</Button></div>}</>}
+
         <Select value={typeFilter} onValueChange={setTypeFilter}><SelectTrigger aria-label="Receipt type filter" className="w-40"><SelectValue /></SelectTrigger><SelectContent>{["All","DMR","DSR","DER","Unknown"].map(v => <SelectItem key={v} value={v}>{v === "All" ? "All types" : v}</SelectItem>)}</SelectContent></Select>
         <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger aria-label="SAP status filter" className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["All","Open","GR Posted","SES Posted","Cancelled"].map(v => <SelectItem key={v} value={v}>{v === "All" ? "All SAP statuses" : v}</SelectItem>)}</SelectContent></Select>
       </div>
       {body}
       {printedDmr && <GrnReceiptPreview receipt={printedDmr} kind="DMR" onClose={() => setPrintedDmr(null)} />}
       {printedGrn && <GrnReceiptPreview receipt={printedGrn} onClose={() => setPrintedGrn(null)} />}
+      {attachmentGate && <DmrAttachmentsDialog gateId={attachmentGate} onClose={() => setAttachmentGate(null)} />}
       {history && <ReceiptHistoryPanel gateId={String(getPath(history, rowKey) ?? "")} status={String(getPath(history, "gate_status") ?? "")} onClose={() => setHistory(null)} />}
       {approvalGate && <ReceiptApprovalPanel mode="submission" gateId={approvalGate} onClose={() => setApprovalGate(null)} onChanged={() => setRefreshKey(key => key + 1)} />}
     </>

@@ -1,3 +1,10 @@
+# All DMR plants and invoice attachments
+- [x] Add Plant filter and move History beside Status without changing other tables or exports.
+- [x] Add private invoice storage, protected staging/finalization, OCR transfer, manual upload and History view/download.
+- [x] Verify focused tests, signed-in save/link/download, authorization and desktop/mobile states; package Quality/Production update.
+- 108 focused tests and 12 deployment checks passed. Disposable PostgreSQL verified private staging, receipt ownership, view-only access, denied anonymous/forged writes, immutable finalized evidence and cleanup serialization. Signed-in test-account OCR and manual upload flowed through one simulated SAP create, real private storage/link/readback, signed View and exact-byte Download; attachment-only retry survived reload, with no runtime errors or live SAP writes. Test uploads/records/permissions removed.
+- Quality/Production installation remains an operator action: back up database plus storage, verify prerequisites through 0023, apply 0024 and 0025, create the private bucket through the Storage API, and deploy frontend. Instructions and exact changed files are in deployment/Backend/INVOICE-ATTACHMENTS.md; remote access is unavailable.
+
 # Specific users at approval levels
 - [x] Replace role-only choices with eligible user/role choices; display only the selected identity and support distinct users sharing a role.
 - [x] Save and snapshot user assignments; enforce assigned-user eligibility across decisions, inbox and posting authorization while preserving legacy rounds.

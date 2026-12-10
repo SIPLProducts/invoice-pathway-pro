@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardCheck, Eye, History, MoreVertical } from 'lucide-react';
+import { ClipboardCheck, Eye, History, MoreVertical, Paperclip } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -9,9 +9,9 @@ import type { SapApi } from '@/lib/sapApisStore';
 import type { GrnReceipt } from '@/lib/grnReceipt';
 import { MessageInfo } from './MessageInfo';
 
-export function DmrRowActions({ row, gateId, displayAvailable, childKey, apis, onHistory, onPreview, onSubmitApproval }: {
+export function DmrRowActions({ row, gateId, displayAvailable, childKey, apis, onHistory, onAttachments, onPreview, onSubmitApproval }: {
   row: Record<string, unknown>; gateId: string; displayAvailable: boolean; childKey?: string;
-  apis: SapApi[]; onHistory: () => void; onPreview: (receipt: GrnReceipt) => void; onSubmitApproval: () => void;
+  apis: SapApi[]; onHistory: () => void; onAttachments?: () => void; onPreview: (receipt: GrnReceipt) => void; onSubmitApproval: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [reprintError, setReprintError] = useState('');
@@ -36,6 +36,7 @@ export function DmrRowActions({ row, gateId, displayAvailable, childKey, apis, o
           <TooltipTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" aria-label="History" onClick={() => { setOpen(false); onHistory(); }}><History aria-hidden="true" /></Button></TooltipTrigger>
           <TooltipContent>History</TooltipContent>
         </Tooltip>
+        {onAttachments && <Tooltip><TooltipTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" aria-label="Invoice attachments" onClick={() => { setOpen(false); onAttachments(); }}><Paperclip aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>Invoice attachments</TooltipContent></Tooltip>}
         <Tooltip>
           <TooltipTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" aria-label="Submit for approval" onClick={() => { setOpen(false); onSubmitApproval(); }}><ClipboardCheck aria-hidden="true" /></Button></TooltipTrigger>
           <TooltipContent>Submit for approval</TooltipContent>

@@ -1,4 +1,4 @@
-import { screenLinkActive } from "@/lib/screenAccess";
+import { screenLinkActive, screenNavigationAllowed, userManagementScreenKeys } from "@/lib/screenAccess";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -48,6 +48,7 @@ type NavChild = {
   icon: typeof LayoutDashboard;
   end?: boolean;
   screen?: string;
+  accessScreens?: readonly string[];
   prefixes?: string[];
   children?: NavChild[];
 };
@@ -58,6 +59,7 @@ type NavItem = {
   end?: boolean;
   badge?: number;
   screen: string;
+  accessScreens?: readonly string[];
   children?: NavChild[];
   prefixes?: string[];
 };
@@ -115,12 +117,7 @@ const nav: NavItem[] = [
           { to: "/sap/settings", label: "API Settings", icon: Settings, screen: "sap_settings" },
         ],
       },
-      { label: "User Management", icon: Users, screen: "user_management", prefixes: ["/admin/users"], children: [
-        {to:"/admin/users?tab=users",label:"Users",icon:Users,screen:"user_management"},
-        {to:"/admin/users?tab=roles",label:"Roles",icon:ShieldCheck,screen:"role_management"},
-        {to:"/admin/users?tab=permissions",label:"Screen Permissions",icon:CheckSquare,screen:"screen_permissions"},
-        {to:"/admin/users?tab=approvals",label:"Approval Hierarchies",icon:ListTree,screen:"approval_hierarchies"},
-      ] },
+      { to: "/admin/users", label: "User Management", icon: Users, screen: "user_management", accessScreens: userManagementScreenKeys, end: true },
       { to: "/admin/llm-settings", label: "LLM Settings", icon: BrainCircuit, screen: "llm_settings", end: true },
     ],
   },
@@ -141,14 +138,14 @@ export function AppShell() {
       const nested = filterChildren(child.children, screen);
       return nested.length ? [{ ...child, children: nested }] : [];
     }
-    return can(screen) ? [child] : [];
+    return screenNavigationAllowed(can,screen,child.accessScreens) ? [child] : [];
   });
   const visibleNav = nav
     .map((n) => n.children ? { ...n, children: filterChildren(n.children, n.screen) } : n)
     .filter((n) =>
       n.children
         ? n.children.length > 0
-        : can(n.screen),
+        : screenNavigationAllowed(can,n.screen,n.accessScreens),
     );
   const flattenChildren = (children: NavChild[]): NavChild[] => children.flatMap((child) =>
     child.children ? flattenChildren(child.children) : [child],

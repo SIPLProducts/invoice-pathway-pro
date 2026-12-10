@@ -41,6 +41,10 @@ export const screenModules = [
   {key:'tracker', name:'SAP Tracker'}, {key:'admin', name:'Admin Module'},
 ];
 export const retiredScreenKeys = ['dmr','grn','sap_module'];
+export const userManagementScreenKeys = ['user_management','role_management','screen_permissions','approval_hierarchies'] as const;
+export function screenNavigationAllowed(can: (key: string) => boolean, screen: string, accessScreens?: readonly string[]): boolean {
+  return (accessScreens ?? [screen]).some(key => can(key));
+}
 export function permissionTargets(key: string, action: PermAction): string[] {
   if (key === 'dmr') return action === 'view' ? ['dmr_all','dmr_create','dmr_change','dmr_display'] : action === 'create' ? ['dmr_create'] : action === 'edit' ? ['dmr_all','dmr_change'] : [];
   if (key === 'grn') return action === 'view' ? ['grn_create','grn_material_documents','grn_po_list','grn_list','ses_create'] : action === 'create' ? ['grn_create','ses_create'] : [];

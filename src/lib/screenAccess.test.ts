@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { permissionTargets, postingScreen, screenLinkActive, screenDefinitions, screenPermissionAllowed } from './screenAccess';
+import { permissionTargets, postingScreen, screenLinkActive, screenDefinitions, screenPermissionAllowed, screenNavigationAllowed, userManagementScreenKeys } from './screenAccess';
 const access = (view:boolean, create=false, edit=false) => ({view,create,edit,delete:false,approve:false});
 describe('independent screen access', () => {
   it('All DMR access does not grant Create, Change or Display DMR', () => {
@@ -44,4 +44,30 @@ describe('independent screen access', () => {
 it('administration links select only their own tab', () => {
   expect(screenLinkActive('/admin/users','?tab=permissions','/admin/users?tab=permissions')).toBe(true);
   expect(screenLinkActive('/admin/users','?tab=permissions','/admin/users?tab=roles')).toBe(false);
+});
+
+describe('single User Management menu entry', () => {
+  it.each(['user_management','role_management','screen_permissions','approval_hierarchies'])('is available with only %s access', key => {
+    const permissions = {[key]:access(true)};
+    const can = (screen: string) => screenPermissionAllowed(permissions,screen);
+    expect(screenNavigationAllowed(can,'user_management',userManagementScreenKeys)).toBe(true);
+    for (const other of userManagementScreenKeys.filter(k=>k!==key)) expect(can(other)).toBe(false);
+  });
+  it('is hidden when no administration section is permitted', () => {
+    expect(screenNavigationAllowed(()=>false,'user_management',userManagementScreenKeys)).toBe(false);
+  });
+  it('is not granted by unrelated DMR or Approvals access', () => {
+    const permissions = {dmr_all:access(true),approvals:{...access(true),approve:true}};
+    expect(screenNavigationAllowed(key=>screenPermissionAllowed(permissions,key),'user_management',userManagementScreenKeys)).toBe(false);
+  });
+  it('does not treat an action without Access as permission to navigate', () => {
+    const permissions = {role_management:access(false,true,true)};
+    expect(screenNavigationAllowed(key=>screenPermissionAllowed(permissions,key),'user_management',userManagementScreenKeys)).toBe(false);
+  });
+  it('keeps ordinary menu entries scoped to their original screen', () => {
+    const permissions = {dmr_all:access(true)};
+    const can = (key:string) => screenPermissionAllowed(permissions,key);
+    expect(screenNavigationAllowed(can,'dmr_all')).toBe(true);
+    expect(screenNavigationAllowed(can,'dmr_create')).toBe(false);
+  });
 });

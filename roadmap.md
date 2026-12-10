@@ -1,3 +1,9 @@
+# Restore single User Management menu link
+- [x] Replace the unwanted four-item sidebar submenu with one direct User Management link; keep page tabs and permission cards unchanged.
+- [x] Keep the link available to any permitted administration section without broadening access.
+- [x] Verify focused navigation regressions, signed-in tab access and desktop/phone menus.
+- 34 focused tests passed. A signed-in temporary tester separately verified Users-only, Roles-only, Screen Permissions-only and Approval Hierarchies-only access through the single link on desktop/phone, with other tabs absent; no administration access hid the link. DMR/GRN cards were unchanged. No runtime errors, browser SAP writes or schema changes; temporary profile, role and permissions removed. Preview build OK.
+
 # Complete DMR and GRN screen lists
 - [x] Show four DMR and four GRN menu screens in module cards, retaining Access, Actions and Select all.
 - [x] Keep missing entries visible but disabled without fabricated permission IDs; preserve Display DMR grants.

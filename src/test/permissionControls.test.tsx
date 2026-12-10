@@ -1,0 +1,33 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { PermissionsTab } from '@/pages/admin/PermissionsTab';
+import type { RoleRow, ScreenRow } from '@/lib/rbac';
+const mocks = vi.hoisted(() => ({editable:true, upsert:vi.fn(), refresh:vi.fn()}));
+vi.mock('@/lib/auth', () => ({useAuth: () => ({can:()=>mocks.editable,refresh:mocks.refresh})}));
+vi.mock('@/integrations/supabase/client', () => ({supabase:{from:()=>({upsert:mocks.upsert})}}));
+const roles: RoleRow[] = [{id:'r',name:'Test role',description:null,status:'active',is_system:false,is_master:false,deleted_at:null}];
+const screens: ScreenRow[] = ['dmr','approvals'].map(key=>({id:key,key,name:key,route:null,sort_order:0}));
+const permissions = screens.map(s=>({id:s.id,role_id:'r',screen_id:s.id,can_view:true,can_create:false,can_edit:false,can_delete:false,can_approve:s.key==='dmr'}));
+beforeEach(()=>{mocks.editable=true;mocks.upsert.mockResolvedValue({error:null});});
+afterEach(()=>{cleanup();vi.clearAllMocks();});
+it('saves displayed action changes without removing legacy approval flags',async()=>{
+ const reload=vi.fn();
+ render(<PermissionsTab roles={roles} screens={screens} permissions={permissions} loading={false} reload={reload}/>);
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Save permissions'})).toBeEnabled());
+ fireEvent.click(screen.getByRole('checkbox',{name:'dmr Edit'}));
+ fireEvent.click(screen.getByRole('checkbox',{name:'Approvals Approve / Reject DMR'}));
+ fireEvent.click(screen.getByRole('button',{name:'Save permissions'}));
+ await waitFor(()=>expect(mocks.upsert).toHaveBeenCalledWith([
+  {role_id:'r',screen_id:'dmr',can_view:true,can_create:false,can_edit:true,can_delete:false,can_approve:true},
+  {role_id:'r',screen_id:'approvals',can_view:true,can_create:false,can_edit:false,can_delete:false,can_approve:true},
+ ],{onConflict:'role_id,screen_id'}));
+ expect(reload).toHaveBeenCalledOnce();
+ expect(mocks.refresh).toHaveBeenCalledOnce();
+});
+it('read-only roles cannot modify or save grants',async()=>{
+ mocks.editable=false;
+ render(<PermissionsTab roles={roles} screens={screens} permissions={permissions} loading={false} reload={()=>{}}/>);
+ await waitFor(()=>expect(screen.getByRole('checkbox',{name:'dmr View'})).toBeChecked());
+ for(const box of screen.getAllByRole('checkbox')) expect(box).toBeDisabled();
+ expect(mocks.upsert).not.toHaveBeenCalled();
+});

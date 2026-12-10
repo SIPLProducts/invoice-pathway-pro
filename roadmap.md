@@ -1,3 +1,8 @@
+# Clearer role permissions
+- [x] Group modules and shared screens; replace global Approve with Approvals-only control and preserve stored access.
+- [x] Verify matrix rules, permission save/reload, read-only controls and desktop/mobile layout.
+- 42 focused tests passed; signed-in temporary tester saved and reloaded DMR Edit and Approvals Approve/Reject, preserving the legacy DMR approval flag. Read-only controls and desktop/phone layouts verified; temporary data removed. No SAP writes or schema changes; preview build OK.
+
 # Editable Create DMR EntryType default
 - [x] Initialize blank configured EntryType to IN, preserve explicit defaults/OCR/drafts and user edits, and keep other receipt types unchanged.
 - [x] Verify default/edit/save and response-derived fields with focused regressions and simulated SAP browser checks.

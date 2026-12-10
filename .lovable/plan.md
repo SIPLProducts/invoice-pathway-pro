@@ -3,8 +3,8 @@
 ## Requested changes
 
 1. **Remove the section in your screenshot.** Hide the entire SAP validation summary (PO, Vendor, GST and Quantity) from Create DMR. Keep the existing required-field checks, invoice-duplicate checks, Received Date limits and save-time SAP validation unchanged.
-2. **Add files without replacing earlier selections.** In OCR Invoice Capture, Upload PDF / Image will accept several files at once. Take Photo will append each new photo to the same selection; you can reopen it repeatedly to take more photos. Where a device offers multi-select, keep every selected photo. The device controls whether it opens a camera or file picker.
-3. **Show all selected pages.** Display a compact list of photo previews or PDF filenames, with individual remove controls and page-order controls. Cancelling the camera or picker must leave existing selections untouched. Reset the picker after each selection so the same file can be selected again after removal.
+2. **Add files without replacing earlier selections.** In OCR Invoice Capture, Upload PDF / Image will accept several files at once. Take Photo will request the mobile rear camera and append each new photo to the same selection; you can reopen it repeatedly to take more photos. Where a device offers multi-select, keep every selected photo. Camera availability and whether capture opens directly remain controlled by the phone/browser; desktop users retain file selection.
+3. **Show a preview with a + add control, like your reference.** Show the selected photo prominently, with a thumbnail strip below for all selected photos and PDF filenames. Place an accessible **+** control beside the thumbnails, offering **Upload PDF / Image** and **Take Photo** so you can add more without losing earlier photos. Selecting a thumbnail changes the main preview. Keep individual remove controls and page-order controls. Cancelling the camera or picker must leave existing selections untouched. Reset the picker after each selection so the same file can be selected again after removal. Use the uploaded image as a layout reference only; do not embed its personal document in the app or add a caption field.
 4. **Extract one invoice from all pages.** Treat the selected files as pages of one invoice for one DMR, not separate DMR requests. Extract with AI will read the complete ordered selection together, then open Create DMR once with the combined header and line items. Keep files selected when extraction fails so you can retry.
 5. **Keep every original attachment.** Carry all originals into Create DMR, show them in its Invoice attachments list, and allow additional files or individual removal before saving. Upload all selected originals before sending the DMR to SAP; link each to the same returned DMR ID. All DMR → History → Invoice attachments will continue to provide View and Download for every original file.
 
@@ -27,8 +27,9 @@
 
 ## Verification
 
-- Test repeated camera selection, multi-file uploads, cancelled selection, removal/reselection, ordering, and supported file validation.
+- Test the + add menu, thumbnail selection, repeated camera selection, multi-file uploads, cancelled selection, removal/reselection, ordering, and supported file validation.
 - Test combined PDF page count/order and a single extraction request for the complete selection; do not test AI output as deterministic.
 - Test several originals linked to one DMR, upload failure before SAP, partial linking recovery after reload, and backward-compatible single-attachment recovery. Assert that attachment retry never creates a second DMR.
 - Run the relevant existing DMR, OCR and attachment regressions.
 - Verify desktop and phone layouts, the hidden validation summary, and the full OCR → Create DMR → History attachment flow using a test account and simulated SAP responses, without live SAP writes.
+- Verify mobile camera input configuration and repeated photo appending through browser tests; actual camera launch must also be checked on a physical phone because the desktop test browser cannot prove device camera behavior.

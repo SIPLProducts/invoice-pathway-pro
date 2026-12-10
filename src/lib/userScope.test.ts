@@ -1,9 +1,21 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { getUserScope, plantProperty, rolesForPlant, rowInScope, scopeRows, setUserScope, type UserScope } from './userScope';
+import { getUserScope, plantProperty, rolesForPlant, rowInScope, scopeRows, setUserScope, workspacePlantLabel, type UserScope } from './userScope';
 import type { SapApi } from './sapApisStore';
 const scope: UserScope = { userId: 'u', ready: true, plant: { id: 'p1', code: '2007', name: 'Plant 2007' }, role: { id: 'r1', name: 'Approver', is_master: false } };
 afterEach(() => setUserScope(null));
 describe('Workspace plant and role rules', () => {
+  it('deduplicates matching plant code and name including surrounding spaces', () => {
+    expect(workspacePlantLabel({ code: '2007', name: '2007' })).toBe('2007');
+    expect(workspacePlantLabel({ code: ' 2007 ', name: ' 2007 ' })).toBe('2007');
+  });
+  it('shows only the plant code when the name is blank', () => {
+    expect(workspacePlantLabel({ code: '2007', name: '   ' })).toBe('2007');
+  });
+  it('retains distinct plant names without changing source values', () => {
+    const plant = { code: '2007', name: ' Hyderabad ' };
+    expect(workspacePlantLabel(plant)).toBe('2007 · Hyderabad');
+    expect(plant.name).toBe(' Hyderabad ');
+  });
   it('offers only roles assigned at selected plant and applicable global roles', () => {
     const roles = ['r1','r2','global','other'].map(id => ({ id, name: id, is_master: false }));
     expect(rolesForPlant(roles, [{role_id:'r1',plant_id:'p1'},{role_id:'r2',plant_id:'p2'},{role_id:'global',plant_id:null}], 'p1').map(r => r.id)).toEqual(['r1','global']);

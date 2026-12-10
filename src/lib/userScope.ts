@@ -3,6 +3,11 @@ import { getPath } from './getPath';
 import type { SapApi } from './sapApisStore';
 
 export interface ScopePlant { id: string; code: string; name: string }
+export function workspacePlantLabel(plant: Pick<ScopePlant, 'code' | 'name'>): string {
+  const code = plant.code.trim();
+  const name = plant.name.trim();
+  return !name || name === code ? code : `${code} · ${name}`;
+}
 export interface ScopeRole { id: string; name: string; is_master: boolean }
 export interface ScopeAssignment { role_id: string; plant_id: string | null }
 export interface UserScope { userId: string; plant: ScopePlant | null; role: ScopeRole | null; ready: boolean }

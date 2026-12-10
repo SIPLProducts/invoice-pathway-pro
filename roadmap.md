@@ -579,3 +579,7 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 
 # Admin Module card position
 - [x] Put the Admin Module card beside SAP Tracker instead of on a full-width row of its own.
+
+# Navigation Plant label
+- [x] Remove repeated code/name labels without changing plant selection or access.
+- [x] Verify focused tests and selected/dropdown labels (17 tests passed; signed-in browser shows 2007 once in both).

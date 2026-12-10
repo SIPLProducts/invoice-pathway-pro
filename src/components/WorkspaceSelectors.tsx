@@ -1,4 +1,5 @@
 import { useAuth } from '@/lib/auth';
+import { workspacePlantLabel } from '@/lib/userScope';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export function WorkspaceSelectors({ beforeChange }: { beforeChange: () => Promise<boolean> }) {
@@ -11,7 +12,7 @@ export function WorkspaceSelectors({ beforeChange }: { beforeChange: () => Promi
   return <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
     <Select value={selectedPlant?.id ?? ''} onValueChange={id => void change('plant', id)} disabled={loading || !plants.length}>
       <SelectTrigger aria-label="Workspace Plant" className="h-9 min-w-0 flex-1 sm:w-44 sm:flex-none"><SelectValue placeholder={loading ? 'Loading plants…' : 'No assigned plant'} /></SelectTrigger>
-      <SelectContent>{plants.map(p => <SelectItem key={p.id} value={p.id}>{p.code} · {p.name}</SelectItem>)}</SelectContent>
+      <SelectContent>{plants.map(p => <SelectItem key={p.id} value={p.id}>{workspacePlantLabel(p)}</SelectItem>)}</SelectContent>
     </Select>
     <Select value={selectedRole?.id ?? ''} onValueChange={id => void change('role', id)} disabled={loading || !availableRoles.length}>
       <SelectTrigger aria-label="Workspace Role" className="h-9 min-w-0 flex-1 sm:w-40 sm:flex-none"><SelectValue placeholder={loading ? 'Loading roles…' : 'No assigned role'} /></SelectTrigger>

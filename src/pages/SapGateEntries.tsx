@@ -1,7 +1,9 @@
+import { MultiSelectFilter } from "@/components/MultiSelectFilter";
+import { matchesDmrSelections } from "@/lib/multiSelectFilter";
 import { useUserScope } from '@/lib/userScope';
 import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrPlants } from "@/hooks/useDmrPlants";
-import { matchesDmrPlant, statusColumnPath } from "@/lib/dmrPlantFilter";
+import { statusColumnPath } from "@/lib/dmrPlantFilter";
 import { DmrAttachmentsDialog } from "@/components/DmrAttachmentsDialog";
 import { Button } from "@/components/ui/button";
 import { dmrCreateApi } from "@/lib/dmrHeader";
@@ -57,11 +59,11 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
   const [printedDmr, setPrintedDmr] = useState<GrnReceipt | null>(null);
   const [printedGrn, setPrintedGrn] = useState<GrnReceipt | null>(null);
   const [types, setTypes] = useState<Record<string,string>>({});
-  const [typeFilter, setTypeFilter] = useState("All");
-  const [plantFilter, setPlantFilter] = useState("All");
+  const [typeFilter, setTypeFilter] = useState<string[]>([]);
+  const [plantFilter, setPlantFilter] = useState<string[]>([]);
   const plantSource = useDmrPlants(!report);
   const [attachmentGate, setAttachmentGate] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [history, setHistory] = useState<Record<string,unknown> | null>(null);
   const [approvalGate, setApprovalGate] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ row: Record<string, unknown> } | null>(null);
@@ -83,7 +85,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
   }, [refreshKey]);
   const rowKey = selectedApi?.rowKey ?? "gate_id";
   const mapRow = useCallback((row: Record<string,unknown>) => ({ ...row, receipt_type: receiptTypeLabel(types[String(getPath(row, rowKey) ?? "")]) }), [types, rowKey]);
-  const rowFilter = useCallback((row: Record<string,unknown>) => receiptMatches(row, typeFilter, statusFilter) && (!report || receiptReportMatches(row, report)) && (!!report || matchesDmrPlant(row, plantSource.data?.path || "plant", plantFilter)), [typeFilter, statusFilter, report, plantSource.data?.path, plantFilter]);
+  const rowFilter = useCallback((row: Record<string,unknown>) => (report ? receiptMatches(row, typeFilter[0] ?? "All", statusFilter[0] ?? "All") && receiptReportMatches(row, report) : matchesDmrSelections(row, typeFilter, statusFilter, plantFilter, plantSource.data?.path || "plant")), [typeFilter, statusFilter, report, plantSource.data?.path, plantFilter]);
   // Build the table schema once per selected API. Rebuilding it on every render
   // gave SapLiveTable new column arrays each time and caused an endless render loop.
   const selectedSchema = useMemo(
@@ -237,15 +239,17 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
         }
       />
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        {!report && <><Select value={plantFilter} onValueChange={setPlantFilter}><SelectTrigger aria-label="Plant filter" className="w-44"><SelectValue /></SelectTrigger><SelectContent>
-          <SelectItem value="All">All plants</SelectItem>{(plantSource.data?.codes ?? []).filter(code => !workspace || code === workspace.plant?.code).map(code => <SelectItem key={code} value={code}>{code}</SelectItem>)}
-          {plantFilter !== "All" && !plantSource.data?.codes.includes(plantFilter) && <SelectItem value={plantFilter}>{plantFilter}</SelectItem>}
-        </SelectContent></Select>
+        {!report && <><MultiSelectFilter label="Plant filter" allLabel="All plants" value={plantFilter} onChange={setPlantFilter} options={(plantSource.data?.codes ?? []).filter(code => !workspace || code === workspace.plant?.code).map(code => ({ value: code, label: code }))} />
         {plantSource.loading && <span role="status" className="text-xs text-muted-foreground">Loading plants…</span>}
         {plantSource.sourceError && <div className="flex items-center gap-2"><MessageInfo summary="Plant choices unavailable."><p>{plantSource.sourceError}</p></MessageInfo><Button variant="outline" size="sm" onClick={plantSource.refresh}>Retry plants</Button></div>}</>}
 
-        <Select value={typeFilter} onValueChange={setTypeFilter}><SelectTrigger aria-label="Receipt type filter" className="w-40"><SelectValue /></SelectTrigger><SelectContent>{["All","DMR","DSR","DER","Unknown"].map(v => <SelectItem key={v} value={v}>{v === "All" ? "All types" : v}</SelectItem>)}</SelectContent></Select>
-        <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger aria-label="SAP status filter" className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["All","Open","GR Posted","SES Posted","Cancelled"].map(v => <SelectItem key={v} value={v}>{v === "All" ? "All SAP statuses" : v}</SelectItem>)}</SelectContent></Select>
+        {report ? <>
+          <Select value={typeFilter[0] ?? "All"} onValueChange={value => setTypeFilter(value === "All" ? [] : [value])}><SelectTrigger aria-label="Receipt type filter" className="w-40"><SelectValue /></SelectTrigger><SelectContent>{["All","DMR","DSR","DER","Unknown"].map(v => <SelectItem key={v} value={v}>{v === "All" ? "All types" : v}</SelectItem>)}</SelectContent></Select>
+          <Select value={statusFilter[0] ?? "All"} onValueChange={value => setStatusFilter(value === "All" ? [] : [value])}><SelectTrigger aria-label="SAP status filter" className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["All","Open","GR Posted","SES Posted","Cancelled"].map(v => <SelectItem key={v} value={v}>{v === "All" ? "All SAP statuses" : v}</SelectItem>)}</SelectContent></Select>
+        </> : <>
+          <MultiSelectFilter label="Receipt type filter" allLabel="All types" value={typeFilter} onChange={setTypeFilter} options={["DMR", "DSR", "DER", "Unknown"].map(value => ({ value, label: value }))} />
+          <MultiSelectFilter label="SAP status filter" allLabel="All SAP statuses" value={statusFilter} onChange={setStatusFilter} options={["Open", "GR Posted", "SES Posted", "Cancelled"].map(value => ({ value, label: value }))} />
+        </>}
       </div>
       {body}
       {printedDmr && <GrnReceiptPreview receipt={printedDmr} kind="DMR" onClose={() => setPrintedDmr(null)} />}

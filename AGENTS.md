@@ -43,3 +43,4 @@
 - Normalize displayed screens' supported permission flags from Access on explicit role save, preserving hidden grants and server checks; why: one checkbox must enable its screen operations without deployment-wide privilege changes.
 
 - Derive workspace Plant/Role from active assignments and per-role grants; scope operational reads, not validation/admin reads, reset stale UI, exclude unverified sample plants, and retain server authorization and SAP identifiers.
+- Share checkbox list filters and pure OR-within/AND-across matching; why: keep filters consistent.

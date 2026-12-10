@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { MultiSelectFilter } from "@/components/MultiSelectFilter";
+import { matchesSelection } from "@/lib/multiSelectFilter";
 import { ChevronDown, Eye, EyeOff, Loader2, Pencil, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -78,9 +80,9 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
   const { can } = useAuth();
   const source = useDmrPlants();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [plantFilter, setPlantFilter] = useState("all");
-  const [roleFilter, setRoleFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [plantFilter, setPlantFilter] = useState<string[]>([]);
+  const [roleFilter, setRoleFilter] = useState<string[]>([]);
   const [showDeleted, setShowDeleted] = useState(false);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -115,9 +117,9 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
     const q = search.trim().toLowerCase();
     return users.filter((u) => {
       if (!showDeleted && u.deleted_at) return false;
-      if (statusFilter !== "all" && u.status !== statusFilter) return false;
-      if (plantFilter !== "all" && !u.plants.some((p) => p.plant_id === plantFilter)) return false;
-      if (roleFilter !== "all" && !u.roles.some((r) => r.role_id === roleFilter)) return false;
+      if (!matchesSelection(statusFilter, [u.status])) return false;
+      if (!matchesSelection(plantFilter, u.plants.map(p => p.plant_id))) return false;
+      if (!matchesSelection(roleFilter, u.roles.map(r => r.role_id))) return false;
       if (!q) return true;
       return [u.name, u.email, u.sap_user_id, u.user_code, u.contact ?? ""]
         .join(" ")
@@ -280,32 +282,9 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
             className="h-9 pl-9"
           />
         </div>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="h-9 w-[140px]"><SelectValue placeholder="Status" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            <SelectItem value="active">Active</SelectItem>
-            <SelectItem value="inactive">Inactive</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={plantFilter} onValueChange={setPlantFilter}>
-          <SelectTrigger className="h-9 w-[170px]"><SelectValue placeholder="Plant" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All plants</SelectItem>
-            {plantFilterOptions.map((p) => (
-              <SelectItem key={p.value} value={p.value} disabled={!p.id}>{p.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={roleFilter} onValueChange={setRoleFilter}>
-          <SelectTrigger className="h-9 w-[160px]"><SelectValue placeholder="Role" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All roles</SelectItem>
-            {roles.map((r) => (
-              <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <MultiSelectFilter label="User status filter" allLabel="All statuses" value={statusFilter} onChange={setStatusFilter} className="w-40" options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} />
+        <MultiSelectFilter label="User plant filter" allLabel="All plants" value={plantFilter} onChange={setPlantFilter} options={plantFilterOptions.map(p => ({ value: p.value, label: p.label, disabled: !p.id }))} />
+        <MultiSelectFilter label="User role filter" allLabel="All roles" value={roleFilter} onChange={setRoleFilter} options={roles.map(r => ({ value: r.id, label: r.name }))} />
         <label className="flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs">
           <Switch checked={showDeleted} onCheckedChange={setShowDeleted} aria-label="Show deleted users" />
           Show deleted

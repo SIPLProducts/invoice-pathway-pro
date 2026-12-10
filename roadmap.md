@@ -583,3 +583,7 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 # Navigation Plant label
 - [x] Remove repeated code/name labels without changing plant selection or access.
 - [x] Verify focused tests and selected/dropdown labels (17 tests passed; signed-in browser shows 2007 once in both).
+
+# Checkbox multi-select list filters
+- [x] Add shared checkbox dropdowns to User Management and All DMR without altering workspace scope or assignments.
+- [x] Verify multiple choices, combined filters, clearing, exports and desktop/phone layouts (26 focused tests; signed-in User Management and simulated SAP All DMR browser checks passed, including 60-row Excel export and plant exclusion).

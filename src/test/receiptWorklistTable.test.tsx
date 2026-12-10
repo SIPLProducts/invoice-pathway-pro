@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { SapLiveTable } from '@/components/SapLiveTable';
 import { receiptEditable, receiptMatches } from '@/lib/receiptWorklist';
 import { receiptReportMatches } from '@/lib/receiptReports';
+import { matchesDmrSelections } from '@/lib/multiSelectFilter';
 import type { SapApiSchema } from '@/lib/sapApiSchemas';
 import type { SapApi } from '@/lib/sapApisStore';
 const rows = Array.from({length:60}, (_,i) => ({ GateId: String(i), GateStatus: i%2 ? 'GR POSTED' : 'Open', receipt_type: i%2 ? 'DER' : 'DSR' }));
@@ -11,6 +12,16 @@ vi.mock('@/hooks/useSapProxy', () => ({ useSapProxy: () => ({ rows, loading:fals
 const api = {name:'Get DMR List',rowKey:'GateId',keyField:'GateId'} as SapApi;
 const schema: SapApiSchema = {id:'dmr', rowsPath:'value', label:'DMR', rowKey:'GateId', proxyPath:'/api/gate/headers',columns:[{path:'GateId',header:'DMR No'}]};
 afterEach(cleanup);
+it('retains all multi-selected matches for export across pagination and search', async () => {
+  const report = vi.fn();
+  render(<MemoryRouter><SapLiveTable api={api} schema={schema} rowFilter={r => matchesDmrSelections(r, ['DSR', 'DER'], ['Open', 'GR Posted'], [], 'Plant')} onDataChange={report} /></MemoryRouter>);
+  await waitFor(() => expect(report.mock.lastCall?.[0].rows).toHaveLength(60));
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await waitFor(() => expect(screen.getByText('Showing 26–50 of 60 entries')).toBeInTheDocument());
+  expect(report.mock.lastCall?.[0].rows).toHaveLength(60);
+  fireEvent.change(screen.getByLabelText('Search DMR'), { target: { value: '58' } });
+  await waitFor(() => expect(report.mock.lastCall?.[0].rows.map((r: Record<string, unknown>) => r.GateId)).toEqual(['58']));
+});
 it('reports every filtered search match for export, not just the current page', async () => {
   const report = vi.fn();
   render(<MemoryRouter><SapLiveTable api={api} schema={schema} rowFilter={r => receiptMatches(r,'DSR','Open')} onDataChange={report} /></MemoryRouter>);

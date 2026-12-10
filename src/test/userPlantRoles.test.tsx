@@ -6,7 +6,7 @@ import type { PlantRow, RoleRow, UserRow } from '@/lib/rbac';
 const { save } = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ can: () => true }) }));
 vi.mock('@/lib/rbac', () => ({ callAdmin: save }));
-vi.mock('@/hooks/useDmrPlants', () => ({ useDmrPlants: () => ({ loading: false, sourceError: null, data: { codes: ['2007', '2008'], plants: [] } }) }));
+vi.mock('@/hooks/useDmrPlants', () => ({ useDmrPlants: () => ({ loading: false, sourceError: null, data: { codes: ['2007', '2008'], plants } }) }));
 vi.mock('@/components/DmrPlantSourceStatus', () => ({ DmrPlantSourceStatus: () => null }));
 
 const plants = ['2007', '2008'].map(code => ({ id: code, code, name: code, status: 'active', deleted_at: null })) as PlantRow[];
@@ -14,6 +14,33 @@ const roles = ['Create DMR', 'Approver'].map(name => ({ id: name, name, status: 
 const user = { id: 'test', sap_user_id: 'test', name: 'Test User', email: 'test@example.com', contact: '9812345678', status: 'active', plants: [{ plant_id: '2007' }, { plant_id: '2008' }], roles: [{ plant_id: '2007', role_id: 'Approver' }, { plant_id: '2008', role_id: 'Create DMR' }] } as UserRow;
 beforeEach(() => { save.mockResolvedValue({ ok: true }); HTMLElement.prototype.scrollIntoView = vi.fn(); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+it('filters users by multiple roles and plants combined with status', () => {
+  const users = [
+    { ...user, id: 'one', name: 'Person One', plants: [{ plant_id: '2007' }], roles: [{ plant_id: '2007', role_id: 'Approver' }] },
+    { ...user, id: 'two', name: 'Person Two', plants: [{ plant_id: '2008' }], roles: [{ plant_id: '2008', role_id: 'Create DMR' }] },
+    { ...user, id: 'three', name: 'Person Three', status: 'inactive', plants: [{ plant_id: '2008' }], roles: [{ plant_id: '2008', role_id: 'Create DMR' }] },
+  ];
+  render(<UsersTab users={users} plants={plants} roles={roles} loading={false} reload={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'User role filter' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Approver' }));
+  expect(screen.queryByText('Person Two')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Create DMR' }));
+  expect(screen.getByText('Person Two')).toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole('checkbox', { name: 'Create DMR' }), { key: 'Escape' });
+  fireEvent.click(screen.getByRole('button', { name: 'User plant filter' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: '2008' }));
+  expect(screen.queryByText('Person One')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('checkbox', { name: '2007' }));
+  expect(screen.getByText('Person One')).toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole('checkbox', { name: '2007' }), { key: 'Escape' });
+  fireEvent.click(screen.getByRole('button', { name: 'User status filter' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Active' }));
+  expect(screen.queryByText('Person Three')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Inactive' }));
+  expect(screen.getByText('Person Three')).toBeInTheDocument();
+  expect(save).not.toHaveBeenCalled();
+});
 
 it('saves both selected roles for plant 2007 without changing plant 2008 and reads them back on edit', async () => {
   const props = { users: [user], plants, roles, loading: false, reload: vi.fn() };

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DMRNew from '@/pages/DMRNew';
+import { transferInvoice } from '@/lib/dmrAttachments';
 const mocks = vi.hoisted(() => ({ stage: vi.fn(), finish: vi.fn(), submit: vi.fn(), history: vi.fn(), success: vi.fn() }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'attachment-user' } }) }));
 vi.mock('@/lib/dmrAttachments', async original => ({ ...await original<typeof import('@/lib/dmrAttachments')>(), stageInvoice: mocks.stage, finalizeInvoice: mocks.finish }));
@@ -13,12 +14,12 @@ vi.mock('@/hooks/useSapCreate', () => ({ useSapCreate: () => ({ submit: mocks.su
 vi.mock('@/hooks/useSapPoLookup', () => ({ useSapPoLookup: () => ({ reset: vi.fn(), lookup: vi.fn(), lines: [], loading: false }) }));
 vi.mock('@/lib/receiptHistory', () => ({ recordReceiptEvent: mocks.history }));
 vi.mock('@/lib/alerts', () => ({ alertSuccess: mocks.success, alertError: vi.fn(), confirmAction: vi.fn() }));
-function mount() {
-  render(<MemoryRouter initialEntries={['/dmr/new']}><Routes><Route path='/dmr/new' element={<DMRNew />} /><Route path='/dmr/sap-gate-entries' element={<p>Saved DMR list</p>} /></Routes></MemoryRouter>);
-  const input = screen.getByLabelText('Upload invoice attachment');
-  fireEvent.change(input, { target: { files: [new File(['invoice original'], 'invoice.pdf', { type: 'application/pdf' })] } });
+function mount(files = [new File(['invoice original'], 'invoice.pdf', { type: 'application/pdf' })]) {
+  const invoiceToken = transferInvoice('attachment-user', files);
+  render(<MemoryRouter initialEntries={[{ pathname: '/dmr/new', state: { invoiceToken, ocr: { header: { Plant: '0056' }, items: [] } } }]}><Routes><Route path='/dmr/new' element={<DMRNew />} /><Route path='/dmr/sap-gate-entries' element={<p>Saved DMR list</p>} /></Routes></MemoryRouter>);
 }
 beforeEach(() => {
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:ocr-original'), revokeObjectURL: vi.fn() }));
   localStorage.clear();
   mocks.stage.mockResolvedValue({ id: 'invoice-1', file_name: 'invoice.pdf', object_path: 'attachment-user/invoice-1/invoice' });
   mocks.finish.mockResolvedValue({ id: 'invoice-1', gate_id: '0056001' });
@@ -27,6 +28,19 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 describe('DMR submit with optional invoice', () => {
+  it('saves every OCR original against one returned DMR with edited screen values', async () => {
+    const files = [new File(['pdf bytes'], 'invoice.pdf', { type: 'application/pdf' }), new File(['photo bytes'], 'page2.png', { type: 'image/png' })];
+    mocks.stage.mockResolvedValueOnce({ id: 'invoice-1' }).mockResolvedValueOnce({ id: 'invoice-2' });
+    mount(files);
+    await waitFor(() => expect(screen.getByLabelText('Plant')).toHaveValue('0056'));
+    fireEvent.change(screen.getByLabelText('Plant'), { target: { value: '2007' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save DMR' }));
+    await screen.findByText('Saved DMR list');
+    expect(mocks.submit).toHaveBeenCalledTimes(1);
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: '2007' });
+    expect(mocks.stage.mock.calls.map(call => call[0])).toEqual(files);
+    expect(mocks.finish.mock.calls).toEqual([['invoice-1', '0056001'], ['invoice-2', '0056001']]);
+  });
   it('does not send anything to SAP when invoice upload fails', async () => {
     mocks.stage.mockRejectedValueOnce(new Error('Upload unavailable'));
     mount(); fireEvent.click(screen.getByRole('button', { name: 'Save DMR' }));

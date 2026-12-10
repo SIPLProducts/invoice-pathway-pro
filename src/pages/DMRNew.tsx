@@ -1,6 +1,6 @@
 import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrAttachment } from "@/hooks/useDmrAttachment";
-import { DmrInvoiceUpload } from "@/components/DmrInvoiceUpload";
+import { DmrOcrFiles } from "@/components/DmrOcrFiles";
 import { recordReceiptEvent } from "@/lib/receiptHistory";
 import { dmrEntryFields, dmrEntryItems, dmrOcrHeader, isDmrHeaderWeight, isTransportModeField, TRANSPORT_MODES } from "@/lib/dmrEntryForm";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -556,7 +556,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         <div className="mt-1"><MessageInfo summary="Invoice attachment is pending."><p>{attachment.error || "Use Retry attachment to complete the invoice link. The DMR is already saved; do not create it again."}</p></MessageInfo></div>
         <Button type="button" variant="success" size="sm" className="mt-2" disabled={attachment.busy || preparing || !attachment.pending.gateId} onClick={async () => { if (await attachment.retry()) navigate("/dmr/sap-gate-entries"); }}><RefreshCw className="h-4 w-4" />{attachment.busy ? "Saving attachment…" : "Retry attachment"}</Button>
       </section>}
-      {receiptType === "DMR" && <DmrInvoiceUpload files={attachment.files ?? (attachment.file ? [attachment.file] : [])} error={attachment.pending ? "" : attachment.error} disabled={loading || preparing || attachment.busy || !!attachment.pending} onAdd={attachment.add} onRemove={attachment.remove} />}
+      {receiptType === "DMR" && <DmrOcrFiles files={attachment.files ?? (attachment.file ? [attachment.file] : [])} error={attachment.pending ? "" : attachment.error} />}
       {receiptType === "DMR" && (draftStore.draft || draftStore.error) && <div className="mb-4 flex flex-wrap items-center gap-2 border-b pb-3">
         <p className="mr-auto text-sm text-muted-foreground">{draftStore.error || "Saved DMR draft"}</p>
         {draftStore.draft && <Button type="button" variant="outline" size="sm" disabled={loading || preparing} onClick={() => void resumeDraft()}>

@@ -1,3 +1,8 @@
+# Read-only OCR originals in Create DMR
+- [x] Replace manual Create DMR attachment controls with transferred OCR filenames, sizes and local View links; retain All DMR attachments.
+- [x] Verify edited form save, multiple-original linking, retry safety and desktop/mobile preview without live SAP writes.
+- 75 focused regressions passed; signed-in test-account OCR → Create DMR verified both original filenames, local PDF View, edited Plant, one simulated SAP create, two attachment links, History View/exact-byte Download and clean manual entry. Desktop/phone screenshots fit; no runtime errors. Storage and SAP responses were simulated; no real records changed. Preview build OK.
+
 # All DMR plants and invoice attachments
 - [x] Add Plant filter and move History beside Status without changing other tables or exports.
 - [x] Add private invoice storage, protected staging/finalization, OCR transfer, manual upload and History view/download.

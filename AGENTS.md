@@ -38,3 +38,4 @@
 - Apply blank EntryType defaults only during Create DMR header initialization and dirty-baseline creation; why: configured keys, explicit defaults, OCR/drafts and subsequent user edits must remain intact.
 
 - Define independent leaf-screen permissions in screenAccess and present them in module cards; migrate only missing grants from legacy route requirements and resolve shared workflow checks through leaf grants without legacy fallback, so direct routes, menus and server operations agree while selected-approver posting remains protected.
+- Derive DMR/GRN permission-card rows from explicit menu-screen lists, preserve record-detail grants separately, and disable unresolved entries without inventing IDs; why: incomplete deployments must show missing screens without saving invalid permissions.

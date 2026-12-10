@@ -7,7 +7,36 @@ const initial = {dmr_all:{view:true,create:false,edit:false,delete:false,approve
 describe('permission presentation matrix', () => {
   it('groups independent DMR screens once and keeps unknown screens', () => {
     const groups = groupPermissionScreens([dmr,dmr,screen('gate_entries'),screen('custom')]);
-    expect(groups.map(g=>[g.key,g.screens.map(s=>s.key)])).toEqual([['dmr',['gate_entries','dmr_all']],['other',['custom']]]);
+    expect(groups.map(g=>[g.key,g.screens.map(s=>s.key)])).toEqual([['dmr',['gate_entries','dmr_all']],['grn',[]],['other',['custom']]]);
+  });
+  it('lists the four DMR menu screens in the requested order, independently of saved access', () => {
+    const keys = ['dmr_all','dmr_display','dmr_change','dmr_create','gate_entries'];
+    const groups = groupPermissionScreens(keys.map(screen));
+    expect(groups.find(g=>g.key==='dmr')?.entries.map(e=>e.key)).toEqual(['gate_entries','dmr_create','dmr_change','dmr_all']);
+    expect(groups.flatMap(g=>g.entries.map(e=>e.key))).not.toContain('dmr_display');
+  });
+  it('lists four GRN screens without moving Create SES into GRN', () => {
+    const keys = ['grn_list','grn_po_list','grn_material_documents','grn_create','ses_create'];
+    const groups = groupPermissionScreens(keys.map(screen));
+    expect(groups.find(g=>g.key==='grn')?.entries.map(e=>e.key)).toEqual(['grn_create','grn_material_documents','grn_po_list','grn_list']);
+    expect(groups.find(g=>g.key==='ses')?.screens.map(s=>s.key)).toEqual(['ses_create']);
+  });
+  it('keeps missing menu entries unregistered and cannot fabricate saved permissions', () => {
+    const group = groupPermissionScreens([screen('gate_entries')]).find(g=>g.key==='dmr');
+    expect(group?.entries.map(e=>[e.key,e.screen?.id])).toEqual([['gate_entries','gate_entries'],['dmr_create',undefined],['dmr_change',undefined],['dmr_all',undefined]]);
+    expect(group?.screens.map(s=>s.id)).toEqual(['gate_entries']);
+    expect(Object.keys(loadPermissionMatrix(group?.screens ?? [],[],'r'))).toEqual(['gate_entries']);
+  });
+  it('Select all selects the four DMR screens and their relevant actions, not Display DMR', () => {
+    const screens = ['gate_entries','dmr_create','dmr_change','dmr_all','dmr_display'].map(screen);
+    const loaded = loadPermissionMatrix(screens,[],'r');
+    const group = groupPermissionScreens(screens).find(g=>g.key==='dmr');
+    const selected = setAllPermissions(loaded,group?.screens ?? [],true);
+    expect(['gate_entries','dmr_create','dmr_change','dmr_all'].map(key=>selected[key].view)).toEqual([true,true,true,true]);
+    expect(selected.dmr_create.create).toBe(true);
+    expect(selected.dmr_change.edit).toBe(true);
+    expect(selected.dmr_all.edit).toBe(true);
+    expect(selected.dmr_display).toEqual(loaded.dmr_display);
   });
   it('only exposes approval editing for Approvals', () => {
     expect(visiblePermissionActions(dmr)).toEqual(['view','edit']);

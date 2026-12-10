@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PermissionsTab } from '@/pages/admin/PermissionsTab';
 import type { RoleRow, ScreenRow } from '@/lib/rbac';
@@ -42,4 +42,29 @@ it('saves All DMR access without granting Create DMR',async()=>{
  fireEvent.click(screen.getByRole('button',{name:'Save permissions'}));
  await waitFor(()=>expect(mocks.upsert).toHaveBeenCalled());
  expect(mocks.upsert.mock.calls[0][0].find((row:{screen_id:string})=>row.screen_id==='dmr_create').can_view).toBe(false);
+});
+
+it('keeps unavailable screen controls disabled and saves only real screen IDs',async()=>{
+ const registered = screens.filter(s=>s.key!=='dmr_create');
+ render(<PermissionsTab roles={roles} screens={registered} permissions={permissions} loading={false} reload={()=>{}}/>);
+ await waitFor(()=>expect(screen.getByRole('checkbox',{name:'All DMR Access'})).toBeEnabled());
+ expect(screen.getByRole('checkbox',{name:'Create DMR Access'})).toBeDisabled();
+ expect(screen.getByRole('checkbox',{name:'Create DMR Create'})).toBeDisabled();
+ expect(screen.getByRole('checkbox',{name:'DMR Module all permissions'})).toBeDisabled();
+ fireEvent.click(screen.getByRole('button',{name:'Save permissions'}));
+ await waitFor(()=>expect(mocks.upsert).toHaveBeenCalled());
+ expect(mocks.upsert.mock.calls[0][0].map((row:{screen_id:string})=>row.screen_id)).toEqual(['dmr_all','approvals']);
+});
+
+it('module Select all grants DMR access/actions without granting GRN or changing Display DMR',async()=>{
+ const registered: ScreenRow[] = ['gate_entries','dmr_create','dmr_change','dmr_all','dmr_display','grn_create','grn_material_documents','grn_po_list','grn_list'].map(key=>({id:key,key,name:key,route:null,sort_order:0}));
+ render(<PermissionsTab roles={roles} screens={registered} permissions={[]} loading={false} reload={()=>{}}/>);
+ const dmr = within(screen.getByRole('region',{name:'DMR Module'}));
+ await waitFor(()=>expect(dmr.getByRole('checkbox',{name:'DMR Module all permissions'})).toBeEnabled());
+ fireEvent.click(dmr.getByRole('checkbox',{name:'DMR Module all permissions'}));
+ for(const name of ['OCR Capture Access','Create DMR Access','Create DMR Create','Change DMR Access','Change DMR Edit','All DMR Access','All DMR Edit']) expect(dmr.getByRole('checkbox',{name})).toBeChecked();
+ expect(screen.getByRole('checkbox',{name:'Create GRN Access'})).not.toBeChecked();
+ fireEvent.click(screen.getByRole('button',{name:'Save permissions'}));
+ await waitFor(()=>expect(mocks.upsert).toHaveBeenCalled());
+ expect(mocks.upsert.mock.calls[0][0].find((row:{screen_id:string})=>row.screen_id==='dmr_display').can_view).toBe(false);
 });

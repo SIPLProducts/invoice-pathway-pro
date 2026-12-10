@@ -1,3 +1,9 @@
+# Complete DMR and GRN screen lists
+- [x] Show four DMR and four GRN menu screens in module cards, retaining Access, Actions and Select all.
+- [x] Keep missing entries visible but disabled without fabricated permission IDs; preserve Display DMR grants.
+- [x] Verify focused tests, signed-in save/reload, menu/direct-address access and desktop/phone layouts.
+- 26 focused tests passed. A signed-in temporary tester saved All DMR-only access and read it back after reload; DMR/GRN Select all and actions, permitted menu entries, four blocked direct addresses and the allowed All DMR page were verified. Desktop/phone screenshots fit, with no runtime errors. An intercepted older-screen registry retained missing rows safely. Temporary profile, roles and permissions removed; no live SAP writes or new migrations. Preview build OK.
+
 # Independent screen permissions and module cards
 - [x] Replace the shared table with module cards and one independent screen checkbox per row.
 - [x] Migrate existing access safely and enforce separate routes, menu entries, actions and server-side permissions.

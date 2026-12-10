@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupPermissionScreens, loadPermissionMatrix, permissionChecked, setAllPermissions, setPermissionAction, visiblePermissionActions } from './permissionMatrix';
+import { groupPermissionScreens, loadPermissionMatrix, normalizeScreenAccess, permissionChecked, setAllPermissions, setPermissionAction, visiblePermissionActions } from './permissionMatrix';
 import type { ScreenRow } from './rbac';
 const screen = (key: string): ScreenRow => ({id:key, key, name:key, route:null, sort_order:0});
 const dmr = screen('dmr_all'), approvals = screen('approvals');
@@ -68,5 +68,36 @@ describe('permission presentation matrix', () => {
     const row = {id:'p',role_id:'r',screen_id:'dmr_all',can_view:true,can_create:false,can_edit:true,can_delete:false,can_approve:true};
     expect(loadPermissionMatrix([dmr],[row],'r').dmr_all).toEqual({view:true,create:false,edit:true,delete:false,approve:true});
     expect(loadPermissionMatrix([dmr],[row],'other').dmr_all.view).toBe(false);
+  });
+});
+
+describe('Access means supported screen operations when saved', () => {
+  it.each([
+    ['dmr_create',{view:true,create:true,edit:false,delete:false,approve:false}],
+    ['dmr_change',{view:true,create:false,edit:true,delete:false,approve:false}],
+    ['grn_create',{view:true,create:true,edit:false,delete:false,approve:false}],
+    ['ses_create',{view:true,create:true,edit:false,delete:false,approve:false}],
+    ['sap_settings',{view:true,create:true,edit:true,delete:true,approve:false}],
+    ['approvals',{view:true,create:false,edit:false,delete:false,approve:true}],
+  ] as const)('enables operations for checked %s without granting unrelated operations', (key,expected) => {
+    const matrix = {[key]:{view:true,create:false,edit:false,delete:false,approve:false}};
+    expect(normalizeScreenAccess(matrix,[screen(key)])[key]).toEqual(expected);
+    expect(matrix[key]).toEqual({view:true,create:false,edit:false,delete:false,approve:false});
+  });
+  it('clears supported operations for unchecked Access even when old flags were true', () => {
+    const matrix = {sap_settings:{view:false,create:true,edit:true,delete:true,approve:false}};
+    expect(normalizeScreenAccess(matrix,[screen('sap_settings')]).sap_settings).toEqual({view:false,create:false,edit:false,delete:false,approve:false});
+  });
+  it('preserves legacy flags and record-detail grants instead of normalizing hidden screens', () => {
+    const matrix = {dmr_all:{view:true,create:false,edit:false,delete:false,approve:true},dmr_display:{view:true,create:true,edit:false,delete:false,approve:false},dmr:{view:true,create:false,edit:true,delete:false,approve:true}};
+    const normalized=normalizeScreenAccess(matrix,['dmr_all','dmr_display','dmr'].map(screen));
+    expect(normalized.dmr_all.edit).toBe(true);
+    expect(normalized.dmr_all.approve).toBe(true);
+    expect(normalized.dmr_display).toEqual(matrix.dmr_display);
+    expect(normalized.dmr).toEqual(matrix.dmr);
+  });
+  it('does not invent create/edit/delete operations for a read-only screen', () => {
+    const matrix={dashboard:{view:true,create:false,edit:false,delete:false,approve:false}};
+    expect(normalizeScreenAccess(matrix,[screen('dashboard')]).dashboard).toEqual(matrix.dashboard);
   });
 });

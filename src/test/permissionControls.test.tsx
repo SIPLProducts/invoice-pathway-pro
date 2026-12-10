@@ -10,12 +10,10 @@ const screens: ScreenRow[] = ['dmr_all','dmr_create','approvals'].map(key=>({id:
 const permissions = screens.map(s=>({id:s.id,role_id:'r',screen_id:s.id,can_view:s.key!=='dmr_create',can_create:false,can_edit:false,can_delete:false,can_approve:s.key==='dmr_all'}));
 beforeEach(()=>{mocks.editable=true;mocks.upsert.mockResolvedValue({error:null});});
 afterEach(()=>{cleanup();vi.clearAllMocks();});
-it('saves displayed action changes without removing legacy approval flags',async()=>{
+it('saving already-checked Access enables supported actions without removing legacy approval flags',async()=>{
  const reload=vi.fn();
  render(<PermissionsTab roles={roles} screens={screens} permissions={permissions} loading={false} reload={reload}/>);
  await waitFor(()=>expect(screen.getByRole('button',{name:'Save permissions'})).toBeEnabled());
- fireEvent.click(screen.getByRole('checkbox',{name:'All DMR Edit'}));
- fireEvent.click(screen.getByRole('checkbox',{name:'Approvals Approve / Reject DMR'}));
  fireEvent.click(screen.getByRole('button',{name:'Save permissions'}));
  await waitFor(()=>expect(mocks.upsert).toHaveBeenCalledWith([
   {role_id:'r',screen_id:'dmr_all',can_view:true,can_create:false,can_edit:true,can_delete:false,can_approve:true},
@@ -49,7 +47,6 @@ it('keeps unavailable screen controls disabled and saves only real screen IDs',a
  render(<PermissionsTab roles={roles} screens={registered} permissions={permissions} loading={false} reload={()=>{}}/>);
  await waitFor(()=>expect(screen.getByRole('checkbox',{name:'All DMR Access'})).toBeEnabled());
  expect(screen.getByRole('checkbox',{name:'Create DMR Access'})).toBeDisabled();
- expect(screen.getByRole('checkbox',{name:'Create DMR Create'})).toBeDisabled();
  expect(screen.getByRole('checkbox',{name:'DMR Module all permissions'})).toBeDisabled();
  fireEvent.click(screen.getByRole('button',{name:'Save permissions'}));
  await waitFor(()=>expect(mocks.upsert).toHaveBeenCalled());
@@ -62,9 +59,38 @@ it('module Select all grants DMR access/actions without granting GRN or changing
  const dmr = within(screen.getByRole('region',{name:'DMR Module'}));
  await waitFor(()=>expect(dmr.getByRole('checkbox',{name:'DMR Module all permissions'})).toBeEnabled());
  fireEvent.click(dmr.getByRole('checkbox',{name:'DMR Module all permissions'}));
- for(const name of ['OCR Capture Access','Create DMR Access','Create DMR Create','Change DMR Access','Change DMR Edit','All DMR Access','All DMR Edit']) expect(dmr.getByRole('checkbox',{name})).toBeChecked();
+ for(const name of ['OCR Capture Access','Create DMR Access','Change DMR Access','All DMR Access']) expect(dmr.getByRole('checkbox',{name})).toBeChecked();
  expect(screen.getByRole('checkbox',{name:'Create GRN Access'})).not.toBeChecked();
  fireEvent.click(screen.getByRole('button',{name:'Save permissions'}));
  await waitFor(()=>expect(mocks.upsert).toHaveBeenCalled());
  expect(mocks.upsert.mock.calls[0][0].find((row:{screen_id:string})=>row.screen_id==='dmr_display').can_view).toBe(false);
+ expect(mocks.upsert.mock.calls[0][0].find((row:{screen_id:string})=>row.screen_id==='dmr_create').can_create).toBe(true);
+ expect(mocks.upsert.mock.calls[0][0].find((row:{screen_id:string})=>row.screen_id==='dmr_change').can_edit).toBe(true);
+});
+
+it('checking Create DMR Access grants its create operation on save',async()=>{
+ render(<PermissionsTab roles={roles} screens={screens} permissions={permissions} loading={false} reload={()=>{}}/>);
+ await waitFor(()=>expect(screen.getByRole('checkbox',{name:'Create DMR Access'})).toBeEnabled());
+ fireEvent.click(screen.getByRole('checkbox',{name:'Create DMR Access'}));
+ fireEvent.click(screen.getByRole('button',{name:'Save permissions'}));
+ await waitFor(()=>expect(mocks.upsert).toHaveBeenCalled());
+ expect(mocks.upsert.mock.calls[0][0].find((row:{screen_id:string})=>row.screen_id==='dmr_create')).toMatchObject({can_view:true,can_create:true,can_edit:false,can_delete:false});
+});
+
+it('clearing Approvals Access removes its approval operation on save',async()=>{
+ render(<PermissionsTab roles={roles} screens={screens} permissions={permissions} loading={false} reload={()=>{}}/>);
+ await waitFor(()=>expect(screen.getByRole('checkbox',{name:'Approvals Access'})).toBeChecked());
+ fireEvent.click(screen.getByRole('checkbox',{name:'Approvals Access'}));
+ fireEvent.click(screen.getByRole('button',{name:'Save permissions'}));
+ await waitFor(()=>expect(mocks.upsert).toHaveBeenCalled());
+ expect(mocks.upsert.mock.calls[0][0].find((row:{screen_id:string})=>row.screen_id==='approvals')).toMatchObject({can_view:false,can_approve:false});
+});
+
+it('module Select all uses Access even when saved action flags are false',async()=>{
+ const registered:ScreenRow[]=['gate_entries','dmr_create','dmr_change','dmr_all'].map(key=>({id:key,key,name:key,route:null,sort_order:0}));
+ const viewOnly=registered.map(s=>({id:s.id,role_id:'r',screen_id:s.id,can_view:true,can_create:false,can_edit:false,can_delete:false,can_approve:false}));
+ render(<PermissionsTab roles={roles} screens={registered} permissions={viewOnly} loading={false} reload={()=>{}}/>);
+ await waitFor(()=>expect(screen.getByRole('checkbox',{name:'DMR Module all permissions'})).toBeChecked());
+ fireEvent.click(screen.getByRole('checkbox',{name:'DMR Module all permissions'}));
+ for(const name of ['OCR Capture','Create DMR','Change DMR','All DMR']) expect(screen.getByRole('checkbox',{name:name+' Access'})).not.toBeChecked();
 });

@@ -70,3 +70,7 @@ export function setAllPermissions(matrix: PermissionMatrix, screens: ScreenRow[]
   }
   return next;
 }
+export function normalizeScreenAccess(matrix: PermissionMatrix, screens: ScreenRow[]): PermissionMatrix {
+  const displayedScreens = groupPermissionScreens(screens).flatMap(group => group.screens);
+  return displayedScreens.reduce((next, screen) => setAllPermissions(next, [screen], !!matrix[screen.id]?.view), matrix);
+}

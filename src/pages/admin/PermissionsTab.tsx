@@ -7,10 +7,9 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
 import type { PermissionRow, RoleRow, ScreenRow } from '@/lib/rbac';
-import { groupPermissionScreens, loadPermissionMatrix, permissionChecked, setAllPermissions, setPermissionAction, type PermissionMatrix } from '@/lib/permissionMatrix';
+import { groupPermissionScreens, loadPermissionMatrix, normalizeScreenAccess, permissionChecked, setAllPermissions, type PermissionMatrix } from '@/lib/permissionMatrix';
 
 interface Props { roles: RoleRow[]; screens: ScreenRow[]; permissions: PermissionRow[]; loading: boolean; reload: () => void }
-const labels = { view: 'View', create: 'Create', edit: 'Edit', delete: 'Delete' };
 
 export function PermissionsTab({ roles, screens, permissions, loading, reload }: Props) {
   const { can, refresh } = useAuth();
@@ -28,7 +27,8 @@ export function PermissionsTab({ roles, screens, permissions, loading, reload }:
     if (disabled) return;
     setSaving(true);
     try {
-      const rows = screens.map(s => ({role_id:roleId, screen_id:s.id, can_view:matrix[s.id]?.view ?? false, can_create:matrix[s.id]?.create ?? false, can_edit:matrix[s.id]?.edit ?? false, can_delete:matrix[s.id]?.delete ?? false, can_approve:matrix[s.id]?.approve ?? false}));
+      const savedMatrix = normalizeScreenAccess(matrix, screens);
+      const rows = screens.map(s => ({role_id:roleId, screen_id:s.id, can_view:savedMatrix[s.id]?.view ?? false, can_create:savedMatrix[s.id]?.create ?? false, can_edit:savedMatrix[s.id]?.edit ?? false, can_delete:savedMatrix[s.id]?.delete ?? false, can_approve:savedMatrix[s.id]?.approve ?? false}));
       const {error} = await supabase.from('screen_permissions').upsert(rows, {onConflict:'role_id,screen_id'});
       if (error) throw error;
       toast.success('Permissions saved');
@@ -37,7 +37,7 @@ export function PermissionsTab({ roles, screens, permissions, loading, reload }:
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Unable to save permissions'); }
     finally { setSaving(false); }
   };
-  const allState = (group: (typeof groups)[number]) => permissionChecked(group.entries.flatMap(entry => entry.actions.map(a => entry.screen ? !!matrix[entry.screen.id]?.[a] : false)));
+  const allState = (group: (typeof groups)[number]) => permissionChecked(group.entries.map(entry => entry.screen ? !!matrix[entry.screen.id]?.view : false));
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end gap-3">
@@ -67,14 +67,12 @@ export function PermissionsTab({ roles, screens, permissions, loading, reload }:
           </div>
           {!collapsed[group.key] && <div>
             {missingScreens && <p role="status" className="border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">Some screens need the permissions update before access can be changed.</p>}
-            <div className="grid grid-cols-[minmax(0,1fr)_64px_minmax(100px,1fr)] items-center gap-2 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground"><span>Screen</span><span className="text-center">Access</span><span>Actions</span></div>
+            <div className="grid grid-cols-[minmax(0,1fr)_64px] items-center gap-2 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground"><span>Screen</span><span className="text-center">Access</span></div>
             {group.entries.map(entry => {
               const {screen: s, name} = entry;
-              const actions = entry.actions.filter(a => a !== 'view');
-              return <div key={entry.key} className="grid grid-cols-[minmax(0,1fr)_64px_minmax(100px,1fr)] items-center gap-2 border-b px-4 py-3 last:border-0 hover:bg-muted/20">
+              return <div key={entry.key} className="grid grid-cols-[minmax(0,1fr)_64px] items-center gap-2 border-b px-4 py-3 last:border-0 hover:bg-muted/20">
                 <div className="min-w-0"><span className="break-words text-sm font-medium">{name}</span>{!s && <span className="mt-1 block text-xs text-muted-foreground">Update required</span>}</div>
-                <div className="flex justify-center"><Checkbox checked={s ? !!matrix[s.id]?.view : false} disabled={disabled || !s} aria-label={`${name} Access`} onCheckedChange={() => { if (s) setMatrix(m => setPermissionAction(m,[s],'view',!m[s.id]?.view)); }} /></div>
-                <div className="flex flex-wrap gap-x-4 gap-y-2">{actions.length ? actions.map(action => <label key={action} className="inline-flex items-center gap-2 text-xs"><Checkbox checked={s ? !!matrix[s.id]?.[action] : false} disabled={disabled || !s} aria-label={`${name} ${action === 'approve' ? 'Approve / Reject DMR' : labels[action]}`} onCheckedChange={() => { if (s) setMatrix(m => setPermissionAction(m,[s],action,!m[s.id]?.[action])); }} />{action === 'approve' ? 'Approve / Reject DMR' : labels[action]}</label>) : <span className="text-xs text-muted-foreground">—</span>}</div>
+                <div className="flex justify-center"><Checkbox checked={s ? !!matrix[s.id]?.view : false} disabled={disabled || !s} aria-label={`${name} Access`} onCheckedChange={() => { if (s) setMatrix(m => setAllPermissions(m,[s],!m[s.id]?.view)); }} /></div>
               </div>;
             })}
           </div>}

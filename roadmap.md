@@ -1,3 +1,9 @@
+# Access-only screen permissions
+- [x] Remove Actions and show one Access checkbox per screen; preserve module lists, Select all and the single User Management link.
+- [x] Normalize supported screen operations from Access when an administrator saves, preserving hidden flags and approval safeguards.
+- [x] Verify focused regressions, signed-in save/readback and desktop/phone layouts without live SAP writes.
+- 85 focused permission/approval tests passed. A signed-in temporary tester saved and reloaded Access-only grants: formerly view-only Create DMR gained its enabled Save DMR button, Change DMR edit and API Create/Edit/Delete permissions read back true, and clearing Approvals Access revoked its approval flag. GRN stayed blocked and Display DMR access was preserved. Desktop/phone cards and the single menu link fit, without runtime errors or SAP writes; temporary profile, roles and permissions removed. No migration or approval-rule changes; preview build OK.
+
 # Restore single User Management menu link
 - [x] Replace the unwanted four-item sidebar submenu with one direct User Management link; keep page tabs and permission cards unchanged.
 - [x] Keep the link available to any permitted administration section without broadening access.

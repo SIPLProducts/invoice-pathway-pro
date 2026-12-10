@@ -566,3 +566,7 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 - [x] Save all originals to one DMR with attachment-only recovery; verify tests and desktop/mobile flows.
 - 53 focused regressions passed; signed-in test-account browser checks verified the + menu, repeated photo append, desktop/phone layouts, combined PDF OCR, one simulated SAP create, two real private originals, exact-byte downloads, and partial-link recovery after reload without repeating the successful link or SAP create. No runtime errors; all temporary test files, records and permissions removed.
 - Physical phone camera launch requires an actual device check; browser tests verified the rear-camera input and repeated append behavior. Quality/Production requires frontend deployment with the updated lockfiles; no new database or middleware change.
+
+# Permission card layout
+- [x] Show module cards three across on wide screens and start every card closed for each role.
+- [x] Verify collapsed default, expand/collapse, save read-back and desktop/tablet/phone layouts.

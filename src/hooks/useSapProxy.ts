@@ -227,5 +227,6 @@ export function useSapProxy<T = Record<string, unknown>>(
     };
   }, [proxyUrl, proxyConfigured, secret, schema.proxyPath, schema.rowsPath, tick, sessionKey, api?.endpoint, workspaceKey]);
 
-  return { rows: scopeRows(rows, api, workspace), loading, error, lastFetched, proxyConfigured, proxyUrl, refresh };
+  const visibleRows = useMemo(() => scopeRows(rows, api, workspace), [rows, api, workspaceKey]);
+  return { rows: visibleRows, loading, error, lastFetched, proxyConfigured, proxyUrl, refresh };
 }

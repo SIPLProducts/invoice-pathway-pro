@@ -1,5 +1,5 @@
 import { scopeRows, scopeKey, useUserScope } from '@/lib/userScope';
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSapApis } from "@/lib/sapApisStore";
 import { ALL_PO_LIST_API } from "@/lib/allPoList";
 import { readSapScoped } from "@/lib/sapConfiguredRead";
@@ -25,5 +25,6 @@ export function useAllPoList() {
     }
   }, [api, workspaceKey]);
   useEffect(() => { void refresh(); return () => request.current?.abort(); }, [refresh]);
-  return { ...state, rows: scopeRows(state.rows, api, scope), api, refresh };
+  const visibleRows = useMemo(() => scopeRows(state.rows, api, scope), [state.rows, api, workspaceKey]);
+  return { ...state, rows: visibleRows, api, refresh };
 }

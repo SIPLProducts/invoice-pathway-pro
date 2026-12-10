@@ -1,3 +1,5 @@
+import { useWorkspaceEdits } from '@/lib/workspaceEdits';
+import { getUserScope, rowInScope } from '@/lib/userScope';
 import { recordReceiptEvent } from "@/lib/receiptHistory";
 import { receiptEditable } from "@/lib/receiptWorklist";
 import { useState } from "react";
@@ -118,12 +120,14 @@ export function EditableItemsTable({
     });
   }
   const changedCount = Object.keys(changes).length;
+  useWorkspaceEdits(changedCount > 0, loading);
 
   const isCellChanged = (idx: number, path: string) =>
     editing && (initial[idx]?.[path] ?? "") !== (drafts[idx]?.[path] ?? "");
 
   const onSaveAll = async () => {
     if (!canEdit) return;
+    if (!rowInScope(parentRow, getUserScope())) { await alertError("Selected plant required", "This DMR is outside the selected plant."); return; }
     setAttempted(true);
     const invalidQuantity = items.some((_row, idx) => cols.some((c) =>
       isQuantityField(c.path) && !isReadOnlyCol(c.path) && !isValidQuantity(drafts[idx]?.[c.path]),

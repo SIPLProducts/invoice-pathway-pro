@@ -1,7 +1,8 @@
 # Plant and Role workspace selection
-- [ ] Add assigned Plant and Role dropdowns beside Full Screen and remove top-bar search.
-- [ ] Apply selected-role screen access and shared plant scope to operational readers, forms and record details without changing SAP contracts.
-- [ ] Verify role switching, plant filtering, direct addresses, exports and desktop/phone layouts; report exact delivery files.
+- [x] Add assigned Plant and Role dropdowns beside Full Screen and remove top-bar search.
+- [x] Apply selected-role screen access and shared plant scope to operational readers, forms and record details without changing SAP contracts.
+- [x] Verify role switching, plant filtering, direct addresses, Excel contents and desktop/phone layouts; report exact delivery files.
+- 280 tests across 25 affected test files passed. Signed-in temporary-test-user browser checks verified two-plant data switching, applicable role options, selected-role menus, direct-record exclusion, plant-only Excel contents and preserved edits after cancelling a scope change. Desktop/phone views fit, with no page errors or update-depth errors. SAP/configuration responses were simulated; no live SAP writes or real assignment changes. Legacy records without verified plant identities are excluded rather than assigned invented plants. Quality/Production require the frontend-only operator rollout in deployment/Backend/WORKSPACE-SCOPE.md; remote server access is unavailable.
 
 # Access-only screen permissions
 - [x] Remove Actions and show one Access checkbox per screen; preserve module lists, Select all and the single User Management link.

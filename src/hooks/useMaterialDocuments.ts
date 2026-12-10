@@ -80,7 +80,8 @@ export function useMaterialDocuments() {
     setGateId(currentGate.current);
     setMode(next);
   };
-  return { rows: scopeRows(rows, mode === "all" ? allApi : gateApi, scope), loading, error, gateId, mode, selectMode, lastFetched, load: (gate: string) => load(mode, gate), refresh: () => load(mode, gateId) };
+  const visibleRows = useMemo(() => scopeRows(rows, mode === "all" ? allApi : gateApi, scope), [rows, mode, allApi, gateApi, workspaceKey]);
+  return { rows: visibleRows, loading, error, gateId, mode, selectMode, lastFetched, load: (gate: string) => load(mode, gate), refresh: () => load(mode, gateId) };
 }
 
 function getErrorMessage(data: unknown): string {

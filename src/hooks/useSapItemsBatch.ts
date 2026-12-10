@@ -1,3 +1,4 @@
+import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { useState } from "react";
 import { logTag } from "@/lib/sapCallLog";
 import { getSapTargetHeaders } from "@/lib/sapTarget";
@@ -15,6 +16,7 @@ export interface BatchResult {
 /** Saves several line items in one SAP $batch call through the middleware. */
 export function useSapItemsBatch(api: SapApi | null | undefined) {
   const [loading, setLoading] = useState(false);
+  useWorkspaceEdits(false, loading);
   const proxyUrl = resolveProxyUrl(api);
   const secret = resolveProxySecret(api);
   const path = api?.updateEndpoint || "/api/gate/batch";

@@ -1,3 +1,4 @@
+import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { recordReceiptEvent } from "@/lib/receiptHistory";
 import { receiptEditable } from "@/lib/receiptWorklist";
 import { alertError, alertSuccess } from "@/lib/alerts";
@@ -84,6 +85,7 @@ export function EditHeaderDialog({ api, row, headerFields, onClose, onSaved }: P
   }, [fields, row, model]);
 
   const [values, setValues] = useState<Record<string, string>>(initial);
+  useWorkspaceEdits(Object.keys(values).some(key => values[key] !== initial[key]), loading);
 
   const keyField = api.keyField ?? api.rowKey ?? "gate_id";
   const previewKey = String(getPath(row, keyField) ?? "");

@@ -1,3 +1,5 @@
+import { getUserScope, plantProperty, rowInScope } from '@/lib/userScope';
+import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { logTag } from "@/lib/sapCallLog";
 import { getSapTargetHeaders } from "@/lib/sapTarget";
 import { useState } from "react";
@@ -146,6 +148,7 @@ export function resolveUrlTemplate(
  */
 export function useSapUpdate(api: SapApi | null | undefined) {
   const [loading, setLoading] = useState(false);
+  useWorkspaceEdits(false, loading);
   const proxyUrl = resolveProxyUrl(api);
   const method = api?.updateMethod ?? "PATCH";
   const template = api?.updateEndpoint ?? "";
@@ -156,6 +159,7 @@ export function useSapUpdate(api: SapApi | null | undefined) {
     body: Record<string, unknown>,
     options: UpdateSubmitOptions = {},
   ): Promise<UpdateResult> => {
+    if (!rowInScope({ ...row, ...body }, getUserScope(), plantProperty(api))) return { ok: false, error: 'The updated DMR must belong to the selected plant.' };
     if (!proxyUrl) {
       return {
         ok: false,

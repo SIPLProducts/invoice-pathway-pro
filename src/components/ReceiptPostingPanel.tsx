@@ -1,3 +1,5 @@
+import { useWorkspaceEdits } from '@/lib/workspaceEdits';
+import { getUserScope, rowInScope } from '@/lib/userScope';
 import { postingScreen } from "@/lib/screenAccess";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -15,7 +17,7 @@ import { receiptActorAllowed, type Approval } from '@/lib/receiptApprovals';
 import { toast } from 'sonner';
 import { sapResponseDetails } from '@/lib/grnPostResult';
 import { approvalSapApis, approvalSapBody, needsApprovalSapPreparation, automaticApprovalTargets, automaticPostingBlock, savedSesPerformanceDate, type ApprovalPostingConfig } from '@/lib/approvalSapPosting';
-import { readSapConfigured } from '@/lib/sapConfiguredRead';
+import { readSapScoped } from '@/lib/sapConfiguredRead';
 import { findGrnGate, grnGateReadPath } from '@/lib/grnGateData';
 import { buildSchemaFromApi } from '@/lib/sapApiSchemas';
 import { notifyReceiptUpdate, useReceiptUpdates } from '@/lib/receiptUpdates';
@@ -57,6 +59,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
   const coordinating = useRef<string | null>(null);
   const [targetErrors, setTargetErrors] = useState<Partial<Record<PostingKind, string>>>({});
   const [performanceDate, setPerformanceDate] = useState('');
+  useWorkspaceEdits(!!performanceDate || !!note, busy);
   const [loadedGate, setLoadedGate] = useState<string | null>(null);
   useEffect(() => {
     setLoadedGate(null); setWorkflow(null); setTab('posting'); setJobs([]); setReview(null); setConfirmation(null); setConfigs([]); setTargetErrors({}); setPerformanceDate(''); setError(''); setReceipt(null); setPrintError(''); setBusy(false);
@@ -81,6 +84,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
   const selectedPerformanceDate = performanceDate || savedSesPerformanceDate(jobs);
   const blocked = configs.map(config => { const reason = automaticPostingBlock(approval, config, jobs); return reason ? `${config.posting_kind}: ${reason}` : ''; }).filter(Boolean).join('\n');
   const run = useCallback(async (job: Posting, automatic: boolean) => {
+    if (getUserScope() && (!approval || !rowInScope(approval, getUserScope()))) return;
     if (job.gate_id !== gateId || currentGate.current !== gateId || (!automatic && !can(postingScreen(job.kind), 'create'))) return;
     const api = apis.find(a => a.name === job.api_name && a.endpoint === job.endpoint && a.status === 'Active' && a.method === 'POST');
     if (!api) { setError('Prepared SAP action changed or is inactive; review API Settings.'); return; }
@@ -109,7 +113,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
       await load();
     } catch (e) { if (!controller.signal.aborted && currentGate.current === gateId) { setTargetErrors(old => ({ ...old, [job.kind]: (e as { message?: string }).message ?? 'SAP posting failed.' })); await load(); } }
     finally { controllers.current.delete(controller); if (!controller.signal.aborted && currentGate.current === gateId && coordinating.current !== gateId) setBusy(false); }
-  }, [apis, gateId, load, can]);
+  }, [apis, gateId, load, can, approval]);
   useEffect(() => {
     if (busy || coordinating.current === gateId || !apis.length || workflow?.gate !== gateId || approval?.gate_id !== gateId) return;
     const activeTargets = automaticApprovalTargets(approval, workflow.configs).filter(kind => {
@@ -149,7 +153,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
               controllers.current.add(readController);
               const timeout = setTimeout(() => readController.abort(), 30000);
               let rows: Record<string, unknown>[];
-              try { rows = await readSapConfigured(reader, grnGateReadPath(reader, schema.childKey), readController.signal); }
+              try { rows = await readSapScoped(reader, grnGateReadPath(reader, schema.childKey), readController.signal); }
               finally { clearTimeout(timeout); controllers.current.delete(readController); }
               if (controller.signal.aborted || currentGate.current !== gateId) return;
               const dmr = findGrnGate(rows, gateId, reader.rowKey || 'gate_id');

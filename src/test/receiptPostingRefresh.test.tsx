@@ -14,7 +14,7 @@ vi.mock('@/lib/approvalPostingConfig', () => ({ loadApprovalPostingConfigs: asyn
 vi.mock('@/lib/receiptPosting', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/receiptPosting')>(), loadReceiptPostings: mocks.load, postingCommand: mocks.command }));
 vi.mock('@/lib/approvalSapPosting', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/approvalSapPosting')>(), approvalSapApis: () => ({ api: mocks.api, reader: { rowKey: 'gate_id' } }), approvalSapBody: () => ({ PostingDate: '2026-12-08' }) }));
 vi.mock('@/lib/sapPostingTransport', () => ({ executeSapPosting: mocks.execute }));
-vi.mock('@/lib/sapConfiguredRead', () => ({ readSapConfigured: mocks.read }));
+vi.mock('@/lib/sapConfiguredRead', () => ({ readSapScoped: mocks.read }));
 vi.mock('@/lib/sapApiSchemas', () => ({ buildSchemaFromApi: () => ({}) }));
 vi.mock('@/lib/grnGateData', () => ({ grnGateReadPath: () => '/gate', findGrnGate: (rows: unknown[]) => rows[0] }));
 vi.mock('@/lib/receiptHistory', () => ({ recordReceiptEvent: vi.fn() }));

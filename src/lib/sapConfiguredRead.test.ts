@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readSapConfigured } from "./sapConfiguredRead";
+import { setUserScope, type UserScope } from './userScope';
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readSapConfigured, readSapScoped } from "./sapConfiguredRead";
 import { GRN_PO_GATE_CONFIG, grnPoSearchPath } from "./grnPoSearch";
 import { ALL_PO_LIST_CONFIG, groupPoItems } from "./allPoList";
 import { duplicateInvoice } from "./dmrInvoice";
@@ -59,5 +60,25 @@ describe("configured SAP reads", () => {
     const ctrl = new AbortController(); ctrl.abort();
     await expect(readSapConfigured(GRN_PO_GATE_CONFIG, path, ctrl.signal)).rejects.toThrow();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+const workspace: UserScope = {userId:'tester',ready:true,plant:{id:'p1',code:'2007',name:'First'},role:{id:'r1',name:'Entry',is_master:false}};
+afterEach(() => setUserScope(null));
+describe('scoped operational reads', () => {
+  beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal('fetch',fetchMock); setUserScope(workspace); });
+  it('filters all pages before counts/export while preserving the configured read path', async () => {
+    fetchMock.mockResolvedValueOnce(response({value:[{GateId:'first',Plant:'2008'}],'@odata.nextLink':'GateItem?$skiptoken=page2'}))
+      .mockResolvedValueOnce(response({value:[{GateId:'second',Plant:'2007'}]}));
+    expect(await readSapScoped(ALL_PO_LIST_CONFIG,ALL_PO_LIST_CONFIG.endpoint,new AbortController().signal)).toEqual([{GateId:'second',Plant:'2007'}]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]?.[1].headers['x-sap-path']).toBe(ALL_PO_LIST_CONFIG.endpoint.replace(/ /g,'%20'));
+  });
+  it('keeps validation reads complete even while a plant scope is selected', async () => {
+    fetchMock.mockResolvedValue(response({value:[{Plant:'2007'},{Plant:'2008'}]}));
+    expect(await readSapConfigured(ALL_PO_LIST_CONFIG,ALL_PO_LIST_CONFIG.endpoint,new AbortController().signal)).toEqual([{Plant:'2007'},{Plant:'2008'}]);
+  });
+  it('rejects stale results after the plant changes', async () => {
+    fetchMock.mockImplementation(async () => { setUserScope({...workspace,plant:{id:'p2',code:'2008',name:'Second'}}); return response({value:[{Plant:'2007'}]}); });
+    await expect(readSapScoped(ALL_PO_LIST_CONFIG,ALL_PO_LIST_CONFIG.endpoint,new AbortController().signal)).rejects.toThrow('Workspace changed');
   });
 });

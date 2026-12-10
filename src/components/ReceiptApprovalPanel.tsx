@@ -1,3 +1,4 @@
+import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { rowInScope, useUserScope } from '@/lib/userScope';
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -36,6 +37,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  const [loading,setLoading] = useState(true);
  const [error,setError] = useState('');
  const [busy,setBusy] = useState(false);
+ useWorkspaceEdits(!!comment, busy);
  const [version,setVersion] = useState(0);
  const [grnState,setGrnState] = useState('');
  useReceiptUpdates(()=>setVersion(v=>v+1));

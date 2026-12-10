@@ -14,7 +14,7 @@ vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ selectedApi: dmrAp
 vi.mock("@/hooks/useSapProxy", () => ({ useSapProxy: () => ({ rows: [gate], loading: false, error: mocks.proxyError, refresh: mocks.refresh }) }));
 vi.mock("@/hooks/useSapGrnPost", () => ({ useSapGrnPost: () => ({ post: mocks.post, prepare: mocks.prepare, loading: false }) }));
 vi.mock("@/lib/sapApiSchemas", () => ({ buildSchemaFromApi: () => ({ childKey: "_Item" }), sortNewestFirst: (rows: unknown[]) => rows }));
-vi.mock("@/lib/sapConfiguredRead", () => ({ readSapConfigured: mocks.read }));
+vi.mock("@/lib/sapConfiguredRead", () => ({ readSapScoped: mocks.read }));
 vi.mock("@/lib/alerts", () => ({ alertSuccess: mocks.success, alertError: mocks.error, confirmAction: mocks.confirm }));
 vi.mock('@/lib/receiptHistory', () => ({ recordReceiptEvent: vi.fn().mockResolvedValue(true) }));
 vi.mock("@/components/GrnReceiptPreview", () => ({ GrnReceiptPreview: ({ receipt, onClose }: { receipt: { fields: { gate: string }; items: { acceptedQty: string }[] }; onClose: () => void }) => <div role="dialog" aria-label="Receipt"><span>{receipt.fields.gate}</span><span>{receipt.items[0].acceptedQty}</span><button onClick={onClose}>Close receipt</button></div> }));

@@ -1,3 +1,4 @@
+import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { logTag } from "@/lib/sapCallLog";
 import { pickRowValue } from "@/hooks/useSapUpdate";
 import { getSapTargetHeaders } from "@/lib/sapTarget";
@@ -153,6 +154,7 @@ function resolveItemUrl(
  */
 export function useSapItemUpdate(api: SapApi | null | undefined) {
   const [loading, setLoading] = useState(false);
+  useWorkspaceEdits(false, loading);
   const proxyUrl = resolveProxyUrl(api);
   const method = api?.updateMethod ?? "PATCH";
   const template = api?.updateEndpoint ?? "";

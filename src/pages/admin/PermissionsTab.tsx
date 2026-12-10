@@ -56,7 +56,7 @@ export function PermissionsTab({ roles, screens, permissions, loading, reload }:
       {groups.map(group => {
         const groupState = allState(group);
         const missingScreens = group.entries.some(entry => !entry.screen);
-        return <section key={group.key} aria-label={group.name.endsWith('Module') ? group.name : `${group.name} module`} className={`overflow-hidden rounded-lg border bg-card ${group.key === 'admin' ? 'sm:col-span-2 lg:col-span-3' : ''}`}>
+        return <section key={group.key} aria-label={group.name.endsWith('Module') ? group.name : `${group.name} module`} className="overflow-hidden rounded-lg border bg-card">
           <div className="portal-header-strip flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
               <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-inherit" aria-expanded={!!expanded[group.key]} aria-label={`${expanded[group.key] ? 'Collapse' : 'Expand'} ${group.name}`} onClick={() => setExpanded(e => ({...e,[group.key]:!e[group.key]}))}>

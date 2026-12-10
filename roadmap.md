@@ -570,3 +570,6 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 # Permission card layout
 - [x] Show module cards three across on wide screens and start every card closed for each role.
 - [x] Verify collapsed default, expand/collapse, save read-back and desktop/tablet/phone layouts.
+
+# Admin Module card position
+- [x] Put the Admin Module card beside SAP Tracker instead of on a full-width row of its own.

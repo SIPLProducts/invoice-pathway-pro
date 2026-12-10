@@ -17,7 +17,6 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 import { RECEIPT_TYPES, receiptEntryDirty, receiptSwitchNeedsConfirmation, receiptTypeFromState, type ReceiptType } from "@/lib/receiptEntry";
 import { mergeReceiptPoItems, validateReceiptPo, receiptReference } from "@/lib/receiptValidation";
-import { ReceiptValidation } from "@/components/ReceiptValidation";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -557,7 +556,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         <div className="mt-1"><MessageInfo summary="Invoice attachment is pending."><p>{attachment.error || "Use Retry attachment to complete the invoice link. The DMR is already saved; do not create it again."}</p></MessageInfo></div>
         <Button type="button" variant="success" size="sm" className="mt-2" disabled={attachment.busy || preparing || !attachment.pending.gateId} onClick={async () => { if (await attachment.retry()) navigate("/dmr/sap-gate-entries"); }}><RefreshCw className="h-4 w-4" />{attachment.busy ? "Saving attachment…" : "Retry attachment"}</Button>
       </section>}
-      {receiptType === "DMR" && <DmrInvoiceUpload file={attachment.file} error={attachment.pending ? "" : attachment.error} disabled={loading || preparing || attachment.busy || !!attachment.pending} onChange={attachment.select} />}
+      {receiptType === "DMR" && <DmrInvoiceUpload files={attachment.files ?? (attachment.file ? [attachment.file] : [])} error={attachment.pending ? "" : attachment.error} disabled={loading || preparing || attachment.busy || !!attachment.pending} onAdd={attachment.add} onRemove={attachment.remove} />}
       {receiptType === "DMR" && (draftStore.draft || draftStore.error) && <div className="mb-4 flex flex-wrap items-center gap-2 border-b pb-3">
         <p className="mr-auto text-sm text-muted-foreground">{draftStore.error || "Saved DMR draft"}</p>
         {draftStore.draft && <Button type="button" variant="outline" size="sm" disabled={loading || preparing} onClick={() => void resumeDraft()}>
@@ -589,7 +588,6 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         </div>
       )}
 
-      {api && <ReceiptValidation checks={validation} />}
 
       {!api ? (
         <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">

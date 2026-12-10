@@ -518,3 +518,10 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 - [x] Add Quality/Production environment templates, Nginx sites and reviewed systemd services without changing existing runtime configuration.
 - [x] Document local backend keys, canonical migration prerequisites and server function requirements; do not duplicate Docker stacks or commit credentials.
 - [x] Validate helper scripts (five offline tests and shell syntax checks passed) and prepare deployment files for commit; actual server rollout remains an operator action using existing backend configuration and private credentials.
+
+# Multiple invoice photos
+- [x] Remove the shown validation summary while preserving save checks.
+- [x] Add + Upload / Take Photo, ordered previews and combined OCR for multiple originals.
+- [x] Save all originals to one DMR with attachment-only recovery; verify tests and desktop/mobile flows.
+- 53 focused regressions passed; signed-in test-account browser checks verified the + menu, repeated photo append, desktop/phone layouts, combined PDF OCR, one simulated SAP create, two real private originals, exact-byte downloads, and partial-link recovery after reload without repeating the successful link or SAP create. No runtime errors; all temporary test files, records and permissions removed.
+- Physical phone camera launch requires an actual device check; browser tests verified the rear-camera input and repeated append behavior. Quality/Production requires frontend deployment with the updated lockfiles; no new database or middleware change.

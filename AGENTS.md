@@ -33,3 +33,4 @@
 - Share GateSearch between GRN and Service Entry; load all expanded Gates through cancellable configured reads, filter Service Entry by exact PO independently of GRN eligibility, and map selected header/items through pure helpers into display and new drafts only; never alter existing sheets or trigger SAP writes.
 - Show selected Service Entry Gates as unsaved list drafts with distinct Gate IDs and explicit Edit/Display modes; why: open mapped data without inventing saved SAP sheets.
 - Auto-select only a single GRN lookup Gate via shared expanded hydration; why: one match needs no manual pick.
+- Compose multiple OCR pages locally into one ordered document while retaining all original private DMR attachments and per-attachment recovery identifiers; why: OCR must read one invoice without losing originals or repeating SAP creation during attachment retries.

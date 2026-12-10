@@ -63,8 +63,8 @@ export default function OCRCapture() {
         onBusyChange={setBusy}
         headerFields={api ? headerFields : []}
         itemFields={api ? itemFields : []}
-        onExtracted={({ file, header, items, confidence, confidenceThreshold, highlightLowConfidence }) =>
-          navigate("/dmr/new", { state: { receiptType, invoiceToken: receiptType === "DMR" && user ? transferInvoice(user.id, file) : undefined, ocr: { header, items, confidence, confidenceThreshold, highlightLowConfidence } } })
+        onExtracted={({ files, header, items, confidence, confidenceThreshold, highlightLowConfidence }) =>
+          navigate("/dmr/new", { state: { receiptType, invoiceToken: receiptType === "DMR" && user ? transferInvoice(user.id, files) : undefined, ocr: { header, items, confidence, confidenceThreshold, highlightLowConfidence } } })
         }
       />
     </>

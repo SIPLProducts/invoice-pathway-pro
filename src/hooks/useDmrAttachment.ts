@@ -1,72 +1,73 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
-import { clearInvoiceTransfer, finalizeInvoice, removeStagedInvoice, stageInvoice, transferredInvoice, type InvoiceAttachment } from '@/lib/dmrAttachments';
+import { clearInvoiceTransfer, finalizeInvoice, removeStagedInvoice, stageInvoice, transferredInvoices, type InvoiceAttachment } from '@/lib/dmrAttachments';
 import { invoiceFileError } from '@/lib/dmrInvoiceFileRules';
-
-type Pending = { id: string; gateId: string };
+type Pending = { id: string; gateId: string; ids?: string[] };
 function readPending(key: string): Pending | null {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(key) || 'null');
-    if (parsed && typeof parsed === 'object' && 'id' in parsed && 'gateId' in parsed && typeof parsed.id === 'string' && typeof parsed.gateId === 'string') return { id: parsed.id, gateId: parsed.gateId };
-  } catch { /* Storage can be unavailable. The current page still prevents reposting. */ }
+    const p: unknown = JSON.parse(localStorage.getItem(key) || 'null');
+    if (p && typeof p === 'object' && 'id' in p && 'gateId' in p && typeof p.id === 'string' && typeof p.gateId === 'string') {
+      const ids = 'ids' in p && Array.isArray(p.ids) && p.ids.every(id => typeof id === 'string') ? p.ids : undefined;
+      return { id: p.id, gateId: p.gateId, ...(ids ? { ids } : {}) };
+    }
+  } catch { /* Current-page lock remains available. */ }
   return null;
 }
 export function useDmrAttachment(enabled: boolean, token?: string) {
-  const { user } = useAuth();
-  const userId = user?.id || '';
-  const key = `dmr.invoicePending.v1:${userId}`;
-  const [file, setFile] = useState<File | null>(() => enabled ? transferredInvoice(userId, token) : null);
+  const { user } = useAuth(); const userId = user?.id || ''; const key = `dmr.invoicePending.v1:${userId}`;
+  const [files, setFiles] = useState<File[]>(() => enabled ? transferredInvoices(userId, token) : []);
   const [pending, setPending] = useState<Pending | null>(() => enabled && userId ? readPending(key) : null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const staged = useRef<InvoiceAttachment | null>(null);
-  const stagedFile = useRef<File | null>(null);
-  const lock = useRef(false);
-  useEffect(() => {
-    setFile(enabled ? transferredInvoice(userId, token) : null);
-    setPending(enabled && userId ? readPending(key) : null);
-    staged.current = null; stagedFile.current = null;
-  }, [userId, enabled, token, key]);
-  const select = async (next: File | null) => {
-    if (lock.current || pending) return;
-    const problem = next ? invoiceFileError(next) : '';
-    if (problem) { setError(problem); return; }
-    setError('');
-    if (staged.current) {
-      lock.current = true; setBusy(true);
-      try { await removeStagedInvoice(staged.current); staged.current = null; stagedFile.current = null; }
-      catch { setError('The previous upload could not be removed. Retry replacing the invoice.'); return; }
-      finally { lock.current = false; setBusy(false); }
-    }
-    clearInvoiceTransfer(token); setFile(next);
+  const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const staged = useRef(new Map<File, InvoiceAttachment>()); const lock = useRef(false);
+  useEffect(() => { setFiles(enabled ? transferredInvoices(userId, token) : []); setPending(enabled && userId ? readPending(key) : null); staged.current = new Map(); }, [userId, enabled, token, key]);
+  const persist = (saved: Pending) => { setPending(saved); try { localStorage.setItem(key, JSON.stringify(saved)); } catch { setError('DMR saved; keep this page open until all attachments are linked.'); } };
+  const add = async (next: File[]) => {
+    if (lock.current || pending || !enabled) return;
+    const problem = next.map(invoiceFileError).find(Boolean); if (problem) { setError(problem); return; }
+    setError(''); clearInvoiceTransfer(token); setFiles(old => [...old, ...next]);
   };
-  const prepare = async () => {
-    if (!enabled || !file) return null;
-    if (pending) throw new Error('This DMR was already saved. Retry the attachment only.');
-    if (!userId) throw new Error('Sign in before uploading an invoice.');
-    if (staged.current && stagedFile.current === file) return staged.current;
+  const remove = async (file: File) => {
+    if (lock.current || pending) return;
     lock.current = true; setBusy(true); setError('');
-    try { const result = await stageInvoice(file, userId); staged.current = result; stagedFile.current = file; return result; }
-    catch (e) { setError('Invoice upload failed. Retry Save DMR; nothing was sent to SAP.'); throw e; }
+    try { const a = staged.current.get(file); if (a) await removeStagedInvoice(a); staged.current.delete(file); clearInvoiceTransfer(token); setFiles(old => old.filter(f => f !== file)); }
+    catch { setError('The previous upload could not be removed. Retry removing the invoice.'); }
     finally { lock.current = false; setBusy(false); }
   };
-  const markSaved = (attachment: InvoiceAttachment, gateId: string) => {
-    const saved = { id: attachment.id, gateId };
-    setPending(saved);
-    try { localStorage.setItem(key, JSON.stringify(saved)); }
-    catch { setError('DMR saved; keep this page open until its attachment is linked.'); }
-    return saved;
+  const select = async (next: File | null) => {
+    if (lock.current || pending) return;
+    const problem = next ? invoiceFileError(next) : ''; if (problem) { setError(problem); return; }
+    for (const f of files) { await remove(f); if (staged.current.has(f)) return; }
+    setFiles(next ? [next] : []); clearInvoiceTransfer(token);
   };
-  const finish = async (saved: Pending) => {
+  const prepare = async (): Promise<InvoiceAttachment | InvoiceAttachment[] | null> => {
+    if (pending) throw new Error('This DMR was already saved. Retry the attachment only.');
+    if (!enabled || !files.length) return null;
+    if (!userId) throw new Error('Sign in before uploading an invoice.');
+    if (lock.current) throw new Error('Invoice upload is already in progress.');
     lock.current = true; setBusy(true); setError('');
     try {
-      await finalizeInvoice(saved.id, saved.gateId);
-      try { localStorage.removeItem(key); } catch { /* The idempotent retry remains safe. */ }
-      clearInvoiceTransfer(token); setPending(null); setFile(null); staged.current = null; stagedFile.current = null;
-      return true;
-    } catch (e) { setError(e instanceof Error ? e.message : 'The invoice could not be linked. Retry the attachment only; do not save this DMR again.'); return false; }
+      const results: InvoiceAttachment[] = [];
+      for (const file of files) { let a = staged.current.get(file); if (!a) { a = await stageInvoice(file, userId); staged.current.set(file, a); } results.push(a); }
+      return results.length === 1 ? results[0] : results;
+    } catch (e) { setError('Invoice upload failed. Retry Save DMR; nothing was sent to SAP.'); throw e; }
+    finally { lock.current = false; setBusy(false); }
+  };
+  const markSaved = (attachments: InvoiceAttachment | InvoiceAttachment[], gateId: string) => {
+    const rows = Array.isArray(attachments) ? attachments : [attachments]; const first = rows[0];
+    if (!first) throw new Error('Staged invoice missing.');
+    const saved: Pending = { id: first.id, gateId, ...(rows.length > 1 ? { ids: rows.map(a => a.id) } : {}) }; persist(saved); return saved;
+  };
+  const finish = async (saved: Pending) => {
+    if (lock.current) return false;
+    lock.current = true; setBusy(true); setError('');
+    const remaining = [...(saved.ids ?? [saved.id])];
+    try {
+      while (remaining.length) { await finalizeInvoice(remaining[0], saved.gateId); remaining.shift(); if (remaining.length) persist({ id: remaining[0], gateId: saved.gateId, ids: [...remaining] }); }
+      try { localStorage.removeItem(key); } catch { /* Idempotent replay is safe. */ }
+      clearInvoiceTransfer(token); setPending(null); setFiles([]); staged.current.clear(); return true;
+    } catch (e) { setError(e instanceof Error ? e.message : 'Retry attachments only; do not save this DMR again.'); return false; }
     finally { lock.current = false; setBusy(false); }
   };
   const retry = async () => pending && !lock.current ? finish(pending) : false;
-  return { file: enabled ? file : null, pending: enabled ? pending : null, error, busy, select, prepare, markSaved, finish, retry };
+  return { file: enabled ? files[0] ?? null : null, files: enabled ? files : [], pending: enabled ? pending : null, error, busy, select, add, remove, prepare, markSaved, finish, retry };
 }

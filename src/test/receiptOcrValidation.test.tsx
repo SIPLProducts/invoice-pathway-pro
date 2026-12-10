@@ -128,7 +128,6 @@ describe("M3 OCR and validation flows", () => {
     await act(async () => { resolve([sapLine]); });
     expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("OTHER");
-    expect(document.querySelector('[data-validation="Vendor"]')).toHaveTextContent("Unverified");
   });
   it("discards extracted values and validation on a confirmed receipt switch", async () => {
     mount(); await extract("DSR"); await enter();
@@ -136,7 +135,6 @@ describe("M3 OCR and validation flows", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Save DER" })).toBeInTheDocument());
     expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("0");
     expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue("");
-    expect(document.querySelector('[data-validation="PO"]')).toHaveTextContent("Unverified");
   });
   it("does not allow switching while OCR extraction is pending", async () => {
     let resolve: (data: unknown) => void = () => {};
@@ -154,7 +152,6 @@ describe("M3 OCR and validation flows", () => {
   it("keeps network errors separate from a missing PO", async () => {
     mocks.lookup.mockRejectedValue(new Error("Network failed"));
     mount(); await extract("DMR"); await enter();
-    expect(document.querySelector('[data-validation="PO"]')).toHaveTextContent("Unverified");
     expect(screen.queryByText("PO Number not found")).not.toBeInTheDocument();
   });
 });

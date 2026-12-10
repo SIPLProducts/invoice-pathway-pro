@@ -3,17 +3,21 @@ import { invoiceFileError } from './dmrInvoiceFileRules';
 import type { Tables } from '@/integrations/supabase/types';
 export type InvoiceAttachment = Tables<'dmr_invoice_attachments'>;
 export const INVOICE_BUCKET = 'dmr-invoices';
-const transfers = new Map<string, { userId: string; file: File }>();
-export function transferInvoice(userId: string, file: File): string {
+const transfers = new Map<string, { userId: string; files: File[] }>();
+export function transferInvoice(userId: string, file: File | File[]): string {
   transfers.clear();
   const token = crypto.randomUUID();
-  transfers.set(token, { userId, file });
+  transfers.set(token, { userId, files: Array.isArray(file) ? [...file] : [file] });
   return token;
 }
 export function transferredInvoice(userId: string, token?: string): File | null {
   if (!token) return null;
   const staged = transfers.get(token);
-  return staged?.userId === userId ? staged.file : null;
+  return staged?.userId === userId ? staged.files[0] ?? null : null;
+}
+export function transferredInvoices(userId: string, token?: string): File[] {
+  const staged = token ? transfers.get(token) : undefined;
+  return staged?.userId === userId ? [...staged.files] : [];
 }
 export function clearInvoiceTransfer(token?: string) { if (token) transfers.delete(token); }
 export async function stageInvoice(file: File, userId: string): Promise<InvoiceAttachment> {

@@ -68,3 +68,41 @@ describe('DMR attachment lifecycle', () => {
     expect(result.current.file).toBeNull();
   });
 });
+describe('multiple DMR originals', () => {
+  it('transfers every original only to its owner', () => {
+    const second = new File(['page2'], 'page2.png', { type: 'image/png' });
+    const token = transferInvoice('user-a', [file, second]);
+    const { result } = renderHook(() => useDmrAttachment(true, token));
+    expect(result.current.files).toEqual([file, second]);
+  });
+  it('reuses staged originals after a later upload fails', async () => {
+    const second = new File(['page2'], 'page2.png', { type: 'image/png' });
+    mocks.stage.mockResolvedValueOnce(staged).mockRejectedValueOnce(new Error('Second upload failed')).mockResolvedValueOnce({ ...staged, id: 'attachment-2' });
+    const { result } = renderHook(() => useDmrAttachment(true));
+    await act(async () => { await result.current.add([file, second]); });
+    await act(async () => { await expect(result.current.prepare()).rejects.toThrow('Second upload failed'); });
+    expect(result.current.pending).toBeNull(); expect(mocks.finish).not.toHaveBeenCalled();
+    await act(async () => { const rows = await result.current.prepare(); expect(Array.isArray(rows) && rows.map(a => a.id)).toEqual(['attachment-1', 'attachment-2']); });
+    expect(mocks.stage.mock.calls.map(call => call[0])).toEqual([file, second, second]);
+  });
+  it('persists only unfinished links after partial success and resumes after reload', async () => {
+    mocks.finish.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('Link 2 failed')).mockResolvedValueOnce({});
+    const mounted = renderHook(() => useDmrAttachment(true));
+    await act(async () => {
+      const saved = mounted.result.current.markSaved([staged, { ...staged, id: 'attachment-2' }] as never, 'G123');
+      expect(await mounted.result.current.finish(saved)).toBe(false);
+    });
+    expect(JSON.parse(localStorage.getItem('dmr.invoicePending.v1:user-a') || '{}')).toEqual({ id: 'attachment-2', gateId: 'G123', ids: ['attachment-2'] });
+    mounted.unmount(); const reloaded = renderHook(() => useDmrAttachment(true));
+    await act(async () => { expect(await reloaded.result.current.retry()).toBe(true); });
+    expect(mocks.finish.mock.calls).toEqual([['attachment-1','G123'], ['attachment-2','G123'], ['attachment-2','G123']]);
+    expect(mocks.stage).not.toHaveBeenCalled(); expect(reloaded.result.current.pending).toBeNull();
+  });
+  it('appends after cancelled selection and removes one original only', async () => {
+    const second = new File(['page2'], 'page2.png', { type: 'image/png' }); const { result } = renderHook(() => useDmrAttachment(true));
+    await act(async () => { await result.current.add([file]); });
+    await act(async () => { await result.current.add([]); await result.current.add([second]); });
+    expect(result.current.files).toEqual([file, second]);
+    await act(async () => { await result.current.remove(file); }); expect(result.current.files).toEqual([second]);
+  });
+});

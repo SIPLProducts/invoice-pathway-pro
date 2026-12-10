@@ -41,6 +41,10 @@ export const screenModules = [
   {key:'tracker', name:'SAP Tracker'}, {key:'admin', name:'Admin Module'},
 ];
 export const retiredScreenKeys = ['dmr','grn','sap_module'];
+/** Only navigable, authorized screens can be a landing page. */
+export function firstAccessibleScreen(can: (key: string) => boolean): string | undefined {
+  return screenDefinitions.find(screen => !screen.route.includes(':') && can(screen.key))?.route;
+}
 export const userManagementScreenKeys = ['user_management','role_management','screen_permissions','approval_hierarchies'] as const;
 export function screenNavigationAllowed(can: (key: string) => boolean, screen: string, accessScreens?: readonly string[]): boolean {
   return (accessScreens ?? [screen]).some(key => can(key));

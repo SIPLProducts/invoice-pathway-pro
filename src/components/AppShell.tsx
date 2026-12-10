@@ -129,10 +129,9 @@ export function AppShell() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { profile, selectedRole, can, signOut } = useAuth();
+  const { profile, selectedRole, can, signOut, loading } = useAuth();
   const workspace = useUserScope();
   const workspaceKey = scopeKey(workspace);
-  const previousWorkspace = useRef(workspaceKey);
   const changedForm = useRef(false);
   const beforeScopeChange = async () => {
     if (workspaceBusy() || document.querySelector('main [aria-busy="true"]')) { toast.error('Please wait for the current operation to finish.'); return false; }
@@ -168,13 +167,11 @@ export function AppShell() {
     n.children ? flattenChildren(n.children) : [n],
   );
   useEffect(() => {
-    if (previousWorkspace.current === workspaceKey) return;
-    previousWorkspace.current = workspaceKey;
-    if (!workspace?.ready) return;
+    if (loading || !workspace?.ready) return;
     const permittedDetail = screenDefinitions.some(screen => screen.route.includes(':') && matchPath(screen.route, location.pathname) && can(screen.key));
     const allowed = permittedDetail || flatNav.some(n => n.to && screenLinkActive(location.pathname, location.search, n.to, n.end));
     if (!allowed && flatNav[0]?.to) navigate(flatNav[0].to, { replace: true });
-  }, [workspaceKey, workspace?.ready, flatNav, location.pathname, location.search, navigate, can]);
+  }, [loading, workspaceKey, workspace?.ready, flatNav, location.pathname, location.search, navigate, can]);
   const current = flatNav.find((n) =>
     n.to ? screenLinkActive(location.pathname, location.search, n.to, n.end) : false,
   );

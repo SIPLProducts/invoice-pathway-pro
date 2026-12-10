@@ -587,3 +587,7 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 # Checkbox multi-select list filters
 - [x] Add shared checkbox dropdowns to User Management and All DMR without altering workspace scope or assignments.
 - [x] Verify multiple choices, combined filters, clearing, exports and desktop/phone layouts (26 focused tests; signed-in User Management and simulated SAP All DMR browser checks passed, including 60-row Excel export and plant exclusion).
+
+# Accessible opening screen
+- [x] Redirect denied screen entry and workspace changes to an accessible screen without a Dashboard denial message; retain action guards and a neutral no-assigned-screens state.
+- [x] Verify 27 focused tests and signed-in browser landing with isolated permission reads; no SAP or database writes.

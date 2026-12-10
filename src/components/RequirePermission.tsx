@@ -1,4 +1,5 @@
-import { Outlet } from "react-router-dom";
+import { Navigate, Outlet } from "react-router-dom";
+import { firstAccessibleScreen } from '@/lib/screenAccess';
 import { Loader2, ShieldAlert } from "lucide-react";
 import { useAuth, type PermAction } from "@/lib/auth";
 
@@ -37,6 +38,11 @@ export function RequirePermission({
       </div>
     );
   }
-  if (!can(screen, action)) return <NoAccess screen={label} />;
+  if (!can(screen, action)) {
+    const destination = firstAccessibleScreen(can);
+    if (action === 'view' && destination) return <Navigate to={destination} replace />;
+    if (action === 'view') return <p className="py-10 text-center text-muted-foreground">No screens are assigned to this role.</p>;
+    return <NoAccess screen={label} />;
+  }
   return <>{children ?? <Outlet />}</>;
 }

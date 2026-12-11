@@ -11,8 +11,8 @@ describe('posting row selections', () => {
     ]);
   });
   it('represents Manual screens without inventing a SAP target', async () => {
-    await saveApprovalPostingConfigs('plant', 'DMR', [{ posting_kind: 'Manual', posting_mode: 'Manual' }, { posting_kind: 'SES', posting_mode: 'Automatic' }]);
-    expect(rpc).toHaveBeenCalledWith('save_approval_posting_configs', { _plant: 'plant', _type: 'DMR', _rows: [{ posting_kind: 'SES', posting_mode: 'Automatic' }] });
+    await saveApprovalPostingConfigs('plant', 'DSR', [{ posting_kind: 'Manual', posting_mode: 'Manual' }, { posting_kind: 'SES', posting_mode: 'Automatic' }]);
+    expect(rpc).toHaveBeenCalledWith('save_approval_posting_configs', { _plant: 'plant', _type: 'DSR', _rows: [{ posting_kind: 'SES', posting_mode: 'Automatic' }] });
     expect(postingConfigRows([{ posting_kind: 'Manual', posting_mode: 'Manual' }])).toEqual([]);
   });
   it('never makes a Manual target automatic', () => {
@@ -21,4 +21,7 @@ describe('posting row selections', () => {
   it('rejects duplicate targets', () => {
     expect(() => postingConfigRows([{ posting_kind: 'GRN', posting_mode: 'Manual' }, { posting_kind: 'GRN', posting_mode: 'Automatic' }])).toThrow('Only one GRN row');
   });
+});
+it.each([['DMR', 'SES'], ['DSR', 'GRN']])('%s rejects mismatched %s posting settings', async (type, kind) => {
+  await expect(saveApprovalPostingConfigs('plant', type, [{ posting_kind: kind, posting_mode: 'Automatic' }])).rejects.toThrow('supports only');
 });

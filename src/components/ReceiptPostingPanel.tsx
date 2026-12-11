@@ -32,11 +32,14 @@ import { RefreshCw } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { SapPostingHistory } from './SapPostingHistory';
 import { loadApprovalPostingConfigs } from '@/lib/approvalPostingConfig';
+import { receiptPostingTargetAllowed } from '@/lib/receiptPostingTarget';
 
-export function ReceiptPostingPanel({ gateId, approval, onInteractionStateChange }: { gateId: string; approval: Approval | null; onInteractionStateChange?: (state: { busy: boolean; printOpen: boolean }) => void }) {
+export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteractionStateChange }: { gateId: string; approval: Approval | null; receiptType?: string; onInteractionStateChange?: (state: { busy: boolean; printOpen: boolean }) => void }) {
   const { can } = useAuth();
   const apis = useSapApis();
-  const [jobs, setJobs] = useState<Posting[]>([]);
+  const [allJobs, setJobs] = useState<Posting[]>([]);
+  const type = approval?.receipt_type || receiptType;
+  const jobs = allJobs.filter(job => receiptPostingTargetAllowed(type, job.kind));
   const [workflow, setWorkflow] = useState<{ gate: string; jobs: Posting[]; configs: ApprovalPostingConfig[] } | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [tab, setTab] = useState('posting');
@@ -73,18 +76,20 @@ export function ReceiptPostingPanel({ gateId, approval, onInteractionStateChange
         approval ? loadApprovalPostingConfigs(approval.plant_id, approval.receipt_type) : Promise.resolve([]),
       ]);
       if (currentGate.current !== gateId) return;
-      setJobs(loadedJobs); setConfigs(settings); setLoadedGate(gateId); setHistoryVersion(v => v + 1);
-      if (advanceWorkflow) setWorkflow({ gate: gateId, jobs: loadedJobs, configs: settings });
+      const matchingSettings = settings.filter(row => receiptPostingTargetAllowed(type, row.posting_kind));
+      setJobs(loadedJobs); setConfigs(matchingSettings); setLoadedGate(gateId); setHistoryVersion(v => v + 1);
+      if (advanceWorkflow) setWorkflow({ gate: gateId, jobs: loadedJobs.filter(job => receiptPostingTargetAllowed(type, job.kind)), configs: matchingSettings });
       return loadedJobs;
     }
     catch (e) { if (currentGate.current === gateId) { setLoadedGate(null); setError((e as { message?: string }).message ?? 'Posting status could not be loaded'); } }
-  }, [gateId, approval?.plant_id, approval?.receipt_type]);
+  }, [gateId, approval?.plant_id, approval?.receipt_type, type]);
   useEffect(() => { void load(true); }, [load, approval?.updated_at]);
   useReceiptUpdates(() => void load());
   const targets = automaticApprovalTargets(approval, configs);
   const selectedPerformanceDate = performanceDate || savedSesPerformanceDate(jobs);
   const blocked = configs.map(config => { const reason = automaticPostingBlock(approval, config, jobs); return reason ? `${config.posting_kind}: ${reason}` : ''; }).filter(Boolean).join('\n');
   const run = useCallback(async (job: Posting, automatic: boolean) => {
+    if (!receiptPostingTargetAllowed(type, job.kind)) return;
     if (getUserScope() && (!approval || !rowInScope(approval, getUserScope()))) return;
     if (job.gate_id !== gateId || currentGate.current !== gateId || (!automatic && !can(postingScreen(job.kind), 'create'))) return;
     const api = apis.find(a => a.name === job.api_name && a.endpoint === job.endpoint && a.status === 'Active' && a.method === 'POST');
@@ -114,7 +119,7 @@ export function ReceiptPostingPanel({ gateId, approval, onInteractionStateChange
       await load();
     } catch (e) { if (!controller.signal.aborted && currentGate.current === gateId) { setTargetErrors(old => ({ ...old, [job.kind]: (e as { message?: string }).message ?? 'SAP posting failed.' })); await load(); } }
     finally { controllers.current.delete(controller); if (!controller.signal.aborted && currentGate.current === gateId && coordinating.current !== gateId) setBusy(false); }
-  }, [apis, gateId, load, can, approval]);
+  }, [apis, gateId, load, can, approval, type]);
   useEffect(() => {
     if (busy || coordinating.current === gateId || !apis.length || workflow?.gate !== gateId || approval?.gate_id !== gateId) return;
     const activeTargets = automaticApprovalTargets(approval, workflow.configs).filter(kind => {
@@ -274,6 +279,7 @@ export function ReceiptPostingPanel({ gateId, approval, onInteractionStateChange
         </div>)}
       </TabsContent>
       <TabsContent value="cancellation" forceMount className="space-y-3 data-[state=inactive]:hidden">
+        {type === 'DSR' ? <p className="text-sm text-muted-foreground">SES cancellation is not available yet.</p> : <>
         {jobs.filter(job => job.kind === 'GRN').map(job => <div key={job.id} className="space-y-3">
           <PostedGrnCancelButton job={job} approvalRound={approval?.round ?? null} refreshVersion={historyVersion} disabled={busy || refreshing} onBusyChange={setBusy} onChanged={() => void load()} />
           {['Posted', 'Cancelled'].includes(job.state) && !job.verified_cancellation && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={() => void load()} />}
@@ -281,8 +287,9 @@ export function ReceiptPostingPanel({ gateId, approval, onInteractionStateChange
           {!['Posted', 'Cancelled'].includes(job.state) && <p className="text-sm text-muted-foreground">Cancellation is unavailable until a successful GRN posting is confirmed.</p>}
         </div>)}
         {!jobs.some(job => job.kind === 'GRN') && <p className="text-sm text-muted-foreground">No posted GRN available to cancel.</p>}
+        </>}
       </TabsContent>
-      <TabsContent value="history" forceMount className="data-[state=inactive]:hidden"><SapPostingHistory gateId={gateId} version={historyVersion} jobs={jobs} /></TabsContent>
+      <TabsContent value="history" forceMount className="data-[state=inactive]:hidden"><SapPostingHistory gateId={gateId} version={historyVersion} jobs={allJobs} /></TabsContent>
     </Tabs>
     {receipt && <GrnReceiptPreview receipt={receipt} onClose={() => setReceipt(null)} />}
   </section>;

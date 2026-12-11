@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ReceiptApprovalPanel } from '@/components/ReceiptApprovalPanel';
+import { ReceiptPostingPanel } from '@/components/ReceiptPostingPanel';
+import type { Approval } from '@/lib/receiptApprovals';
 import { localSapDate } from '@/lib/sesPostRequest';
 
 const mocks = vi.hoisted(() => ({ load: vi.fn(), execute: vi.fn(), approvalRead: vi.fn(), mode: 'Automatic',
@@ -35,10 +37,10 @@ function Host() {
   const [open, setOpen] = useState(true);
   return open ? <ReceiptApprovalPanel gateId={gateId} onClose={() => setOpen(false)} /> : <p>Review closed</p>;
 }
-beforeEach(() => { vi.clearAllMocks(); mocks.mode = 'Automatic'; mocks.approvalRead.mockResolvedValue({ data: approval, error: null }); });
+beforeEach(() => { vi.clearAllMocks(); mocks.mode = 'Automatic'; mocks.api.name = 'Post Mat Doc Against DMR'; mocks.api.endpoint = '/sap/service/Gate/postGoodsReceipt'; mocks.approvalRead.mockResolvedValue({ data: approval, error: null }); });
 afterEach(cleanup);
 
-it.each(['Automatic', 'Manual'])('%s GRN keeps its print form and parent through refresh, printing and SES completion until explicit closure', async mode => {
+it.each(['Automatic', 'Manual'])('%s GRN keeps its print form and parent through refresh, printing without dispatching a legacy SES job until explicit closure', async mode => {
   mocks.mode = mode;
   const jobs = ['GRN', 'SES'].map(kind => ({ id: kind, gate_id: gateId, kind, mode, state: kind === 'SES' && mode === 'Manual' ? 'Posted' : 'Prepared', updated_at: '1', approval_round: 1, api_name: mocks.api.name, endpoint: mocks.api.endpoint, documents: [], request_body: { PostingDate: localSapDate(), PerformanceDate: '2026-12-11', StorageLocations: '1:ST00', Quantities: '1:12' } }));
   mocks.load.mockImplementation(async () => jobs.map(row => ({ ...row })));
@@ -68,11 +70,8 @@ it.each(['Automatic', 'Manual'])('%s GRN keeps its print form and parent through
   expect(paper).toBeInTheDocument();
   expect(screen.queryByText('Review closed')).toBeNull();
   if (finishRead) await act(async () => finishRead?.({ data: approval, error: null }));
-  if (mode === 'Automatic') {
-    await waitFor(() => expect(completeSes).toBeDefined());
-    await act(async () => completeSes?.());
-  }
-  await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(mode === 'Automatic' ? 2 : 1));
+  expect(completeSes).toBeUndefined();
+  await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
   // Explicit parent close is blocked while the paper is still open.
   const parent = screen.getAllByRole('dialog', { hidden: true }).find(dialog => dialog !== paper);
   if (!parent) throw new Error('Approval popup disappeared');
@@ -86,8 +85,36 @@ it.each(['Automatic', 'Manual'])('%s GRN keeps its print form and parent through
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
   expect(screen.queryByRole('dialog', { name: 'Goods Receipt Note' })).toBeNull();
-  expect(mocks.execute).toHaveBeenCalledTimes(mode === 'Automatic' ? 2 : 1);
+  expect(mocks.execute).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Close approval' }));
   await screen.findByText('Review closed');
   print.mockRestore();
+});
+
+it.each(['Automatic', 'Manual'])('DSR %s posts only SES and cancellation never dispatches a SAP request', async mode => {
+  mocks.mode = mode;
+  mocks.api.name = 'Post Service Entry Sheet Against DMR';
+  mocks.api.endpoint = '/sap/service/Gate/postServiceEntrySheet';
+  const jobs = ['GRN', 'SES'].map(kind => ({ id: kind, gate_id: gateId, kind, mode, state: 'Prepared', updated_at: '1', approval_round: 1, api_name: mocks.api.name, endpoint: mocks.api.endpoint, documents: [], request_body: { PostingDate: localSapDate(), PerformanceDate: '2026-12-11' } }));
+  mocks.load.mockImplementation(async () => jobs.map(row => ({ ...row })));
+  mocks.execute.mockImplementation(async (_api, _gate, _body, job) => {
+    const stored = jobs.find(row => row.kind === job.kind);
+    if (stored) stored.state = 'Posted';
+    return { ok: true, documents: [{ ServiceEntrySheet: '176' }] };
+  });
+  const dsr = { ...approval, receipt_type: 'DSR' } as Approval;
+  render(<ReceiptPostingPanel gateId={gateId} approval={dsr} />);
+  if (mode === 'Manual') {
+    fireEvent.click(await screen.findByRole('button', { name: 'Post prepared SES' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, post' }));
+  }
+  await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
+  expect(mocks.execute).toHaveBeenCalledWith(mocks.api, gateId, { PostingDate: localSapDate(), PerformanceDate: '2026-12-11' }, expect.objectContaining({ kind: 'SES' }), mode === 'Automatic');
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Cancellation' }), { button: 0, ctrlKey: false });
+  fireEvent.click(screen.getByRole('tab', { name: 'Cancellation' }));
+  expect(screen.queryByRole('button', { name: /cancel.*(?:SES|GRN)/i })).toBeNull();
+  await waitFor(() => expect(jobs.find(job => job.kind === 'SES')?.state).toBe('Posted'));
+  expect(jobs.find(job => job.kind === 'GRN')?.state).toBe('Prepared');
+  expect(dsr.status).toBe('Approved');
+  expect(mocks.execute).toHaveBeenCalledTimes(1);
 });

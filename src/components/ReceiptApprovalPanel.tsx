@@ -106,7 +106,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  {mode === 'submission' && grnState === 'Posted' && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={()=>setVersion(v=>v+1)}/>}
  </div>
  </>}
- {mode === 'full' && postingGate === gateId && (!workspace || (approval ? rowInScope(approval,workspace) : resolvedId === workspace.plant?.id)) && <ReceiptPostingPanel key={gateId} gateId={gateId} approval={approval} onInteractionStateChange={onPostingInteractionChange}/>}
+ {mode === 'full' && postingGate === gateId && (!workspace || (approval ? rowInScope(approval,workspace) : resolvedId === workspace.plant?.id)) && <ReceiptPostingPanel key={gateId} gateId={gateId} approval={approval} receiptType={receiptType} onInteractionStateChange={onPostingInteractionChange}/>}
  <div className="flex justify-end"><Button variant="outline" disabled={closeBlocked} onClick={onClose}>Close approval</Button></div>
  </DialogContent></Dialog>;
 }

@@ -1118,6 +1118,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      receipt_posting_target_allowed: {
+        Args: { _kind: string; _type: string }
+        Returns: boolean
+      }
       register_existing_dmrs: {
         Args: { _actor: string; _preview: string; _verified_gates: string[] }
         Returns: Json

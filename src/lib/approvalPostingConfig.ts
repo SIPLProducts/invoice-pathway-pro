@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import type { ApprovalPostingConfig } from './approvalSapPosting';
+import { receiptPostingTargetAllowed } from './receiptPostingTarget';
 
 export async function loadApprovalPostingConfigs(plant: string, type: string): Promise<ApprovalPostingConfig[]> {
   const { data, error } = await supabase.rpc('get_approval_posting_configs', { _plant: plant, _type: type });
@@ -9,11 +10,13 @@ export async function loadApprovalPostingConfigs(plant: string, type: string): P
   return data.map(row => {
     if (!row || typeof row !== 'object' || Array.isArray(row) || !['GRN', 'SES'].includes(String(row.posting_kind)) || !['Manual', 'Automatic'].includes(String(row.posting_mode))) throw new Error('Invalid posting settings.');
     return { posting_kind: String(row.posting_kind), posting_mode: String(row.posting_mode) };
-  });
+  }).filter(row => receiptPostingTargetAllowed(type, row.posting_kind));
 }
 
 export async function saveApprovalPostingConfigs(plant: string, type: string, rows: ApprovalPostingConfig[]) {
-  const { error } = await supabase.rpc('save_approval_posting_configs', { _plant: plant, _type: type, _rows: postingConfigRows(rows) as unknown as Json });
+  const normalized = postingConfigRows(rows);
+  if (normalized.some(row => !receiptPostingTargetAllowed(type, row.posting_kind))) throw new Error(`${type} supports only ${type === 'DMR' ? 'GRN' : 'SES'} posting.`);
+  const { error } = await supabase.rpc('save_approval_posting_configs', { _plant: plant, _type: type, _rows: normalized as unknown as Json });
   if (error) throw error;
 }
 

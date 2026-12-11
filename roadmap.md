@@ -605,3 +605,9 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 # Accessible opening screen
 - [x] Redirect denied screen entry and workspace changes to an accessible screen without a Dashboard denial message; retain action guards and a neutral no-assigned-screens state.
 - [x] Verify 27 focused tests and signed-in browser landing with isolated permission reads; no SAP or database writes.
+
+# DMR/GRN and DSR/SES approval separation
+- [x] Restrict DMR to GRN and DSR to SES in approval and hierarchy settings without changing DER or payload contracts.
+- [x] Enforce target mapping in database preparation/claim and settings; preserve historical records.
+- [x] Keep DSR cancellation informational only until its SAP action is supplied.
+- [x] Run frontend/database and signed-in desktop/mobile checks; package deployment instructions.

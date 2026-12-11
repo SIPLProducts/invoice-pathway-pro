@@ -10,8 +10,8 @@ const action = { name: 'Post Service Entry Sheet Against DMR', method: 'POST', s
 const reader = { name: 'Get DMR List', method: 'GET', status: 'Active', endpoint: '/sap/service/0001/GateHeader' } as SapApi;
 
 describe('Configured automatic SAP posting', () => {
-  it('supports independent GRN and SES automatic rows on the same DMR', () => {
-    expect(automaticApprovalTargets(approved, [config, { posting_kind: 'SES', posting_mode: 'Automatic' }])).toEqual(['GRN', 'SES']);
+  it('restricts DMR automatic posting to GRN even with legacy SES settings', () => {
+    expect(automaticApprovalTargets(approved, [config, { posting_kind: 'SES', posting_mode: 'Automatic' }])).toEqual(['GRN']);
   });
   it('does not automatically run a manual SES row beside automatic GRN', () => {
     expect(automaticApprovalTargets(approved, [config, { posting_kind: 'SES', posting_mode: 'Manual' }])).toEqual(['GRN']);
@@ -21,9 +21,9 @@ describe('Configured automatic SAP posting', () => {
   });
   it.each(['1000', '2007', '3000'].flatMap(plant => ['DMR', 'DSR', 'DER'].flatMap(type => ['2020-01-01', '2026-12-08'].map(date => [plant, type, date]))))('plant %s type %s created %s uses its current configuration', (plant, type, date) => {
     const approval = { ...approved, plant_id: plant, receipt_type: type, created_at: date };
-    expect(automaticApprovalTarget(approval, config)).toBe('GRN');
-    expect(automaticApprovalTarget(approval, { ...config, posting_kind: 'SES' })).toBe('SES');
-    expect(needsApprovalSapPreparation(approval, config, [])).toBe(true);
+    expect(automaticApprovalTarget(approval, config)).toBe(type === 'DSR' ? null : 'GRN');
+    expect(automaticApprovalTarget(approval, { ...config, posting_kind: 'SES' })).toBe(type === 'DMR' ? null : 'SES');
+    expect(needsApprovalSapPreparation(approval, config, [])).toBe(type !== 'DSR');
   });
   it.each(['Pending', 'Rejected'])('does not prepare before final approval: %s', status => {
     expect(needsApprovalSapPreparation({ ...approved, status }, config, [])).toBe(false);
@@ -34,8 +34,8 @@ describe('Configured automatic SAP posting', () => {
   });
   it.each(['GRN', 'SES'])('adopts a safely prepared manual %s request under current Automatic settings', kind => {
     const job = { kind, mode: 'Manual', state: 'Prepared', approval_round: 2 } as Posting;
-    expect(needsApprovalSapPreparation(approved, { ...config, posting_kind: kind }, [job])).toBe(true);
-    expect(needsApprovalSapPreparation(approved, { ...config, posting_kind: kind }, [{ ...job, mode: 'Automatic' }])).toBe(false);
+    expect(needsApprovalSapPreparation({ ...approved, receipt_type: kind === 'SES' ? 'DSR' : 'DMR' }, { ...config, posting_kind: kind }, [job])).toBe(true);
+    expect(needsApprovalSapPreparation({ ...approved, receipt_type: kind === 'SES' ? 'DSR' : 'DMR' }, { ...config, posting_kind: kind }, [{ ...job, mode: 'Automatic' }])).toBe(false);
   });
   it.each(['Posted', 'Uncertain', 'InFlight'])('never reprepares a %s request', state => {
     expect(needsApprovalSapPreparation(approved, config, [{ kind: 'GRN', state } as Posting])).toBe(false);

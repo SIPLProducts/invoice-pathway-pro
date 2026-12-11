@@ -5,6 +5,7 @@ import { approvalGrnBody } from './approvalGrnPosting';
 import { buildSesPostRequest, localSapDate, SES_POST_API } from './sesPostRequest';
 import { parseEndpoint } from './sapTarget';
 import { getPath } from './getPath';
+import { receiptPostingTargetAllowed } from './receiptPostingTarget';
 
 export type ApprovalPostingConfig = { posting_kind: string; posting_mode: string };
 
@@ -12,9 +13,10 @@ export function automaticApprovalTargets(approval: Approval | null, configs: App
   return (['GRN', 'SES'] as const).filter(kind => configs.some(config => automaticApprovalTarget(approval, config) === kind));
 }
 
-/** Receipt type and creation date never override the plant's configured target. */
+/** Receipt type limits targets; the plant still controls manual/automatic mode. */
 export function automaticApprovalTarget(approval: Approval | null, config: ApprovalPostingConfig | null): PostingKind | null {
   if (approval?.status !== 'Approved' || config?.posting_mode !== 'Automatic') return null;
+  if (!receiptPostingTargetAllowed(approval.receipt_type, config.posting_kind)) return null;
   return config.posting_kind === 'GRN' || config.posting_kind === 'SES' ? config.posting_kind : null;
 }
 

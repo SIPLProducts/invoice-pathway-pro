@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { getUserScope } from './userScope';
 import { notifyReceiptUpdate } from './receiptUpdates';
 
 /** Sends only the Gate ID; trusted SAP evidence is fetched and checked server-side. */
@@ -9,7 +10,7 @@ export function cancellationMessage(reason: string) {
   return { kind: 'unavailable' as const, summary: 'Could not check SAP cancellation.', details: 'SAP cancellation could not be confirmed. Reposting stays blocked; this check has not cancelled or posted anything.' };
 }
 export async function verifyGrnCancellation(gateId: string): Promise<void> {
-  const { data, error } = await supabase.functions.invoke('verify-grn-cancellation', { body: { gateId } });
+  const { data, error } = await supabase.functions.invoke('verify-grn-cancellation', { body: { gateId, ...(getUserScope()?.role?.id ? { roleId: getUserScope()?.role?.id } : {}) } });
   if (error) {
     if (error instanceof FunctionsHttpError) {
       const detail = await error.context.json().catch(() => null);

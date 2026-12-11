@@ -489,6 +489,51 @@ export type Database = {
         }
         Relationships: []
       }
+      receipt_grn_cancellations: {
+        Row: {
+          actor_id: string
+          approval_round: number | null
+          created_at: string
+          documents: NonNullable<Json>
+          gate_id: string
+          posting_updated_at: string
+          role_id: string
+          state: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          approval_round?: number | null
+          created_at?: string
+          documents: NonNullable<Json>
+          gate_id: string
+          posting_updated_at: string
+          role_id: string
+          state?: string
+          token?: string
+        }
+        Update: {
+          actor_id?: string
+          approval_round?: number | null
+          created_at?: string
+          documents?: NonNullable<Json>
+          gate_id?: string
+          posting_updated_at?: string
+          role_id?: string
+          state?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipt_grn_cancellations_gate_id_fkey"
+            columns: ["gate_id"]
+            isOneToOne: true
+            referencedRelation: "receipt_records"
+            referencedColumns: ["gate_id"]
+          },
+        ]
+      }
       receipt_postings: {
         Row: {
           api_name: string
@@ -900,6 +945,33 @@ export type Database = {
         Args: { _actor: string; _code: string; _gate: string }
         Returns: string
       }
+      claim_grn_cancellation: {
+        Args: {
+          _actor: string
+          _documents: Json
+          _gate: string
+          _role: string
+          _round: number
+          _updated: string
+        }
+        Returns: {
+          actor_id: string
+          approval_round: number | null
+          created_at: string
+          documents: NonNullable<Json>
+          gate_id: string
+          posting_updated_at: string
+          role_id: string
+          state: string
+          token: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "receipt_grn_cancellations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       confirm_grn_cancellation: {
         Args: {
           _actor: string
@@ -955,6 +1027,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      finish_grn_cancellation: {
+        Args: { _gate: string; _rejected: boolean; _token: string }
+        Returns: undefined
+      }
       get_approval_posting_configs: {
         Args: { _plant: string; _type: string }
         Returns: Json
@@ -964,6 +1040,15 @@ export type Database = {
       get_receipt_decision_history: {
         Args: { _gate: string; _offset?: number }
         Returns: Json
+      }
+      grn_cancel_actor_allowed: {
+        Args: {
+          _actor: string
+          _gate: string
+          _recovery?: boolean
+          _role?: string
+        }
+        Returns: boolean
       }
       has_permission: {
         Args: { _action: string; _screen_key: string; _user_id: string }

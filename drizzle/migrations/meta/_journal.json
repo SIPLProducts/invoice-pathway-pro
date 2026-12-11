@@ -197,6 +197,20 @@
       "when": 1796904536767,
       "tag": "0027_screen_permission_role_union",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796981313975,
+      "tag": "0028_receipt_scoped_approver_grn_cancellation",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796981707715,
+      "tag": "0029_grn_cancellation_selected_role_access",
+      "breakpoints": true
     }
   ]
 }

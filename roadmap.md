@@ -1,3 +1,10 @@
+# Approver GRN cancellation
+- [x] Enable receipt-specific Approver cancellation in the Cancellation tab with server reservation and verified reversal.
+- [x] Verify authorization, duplicate protection, popup flow and desktop/mobile without live SAP writes.
+- [x] Package exact frontend, function and migration files for Quality/Production.
+- [ ] Quality/Production installation and real-account acceptance wait on operator access to those servers; no live SAP cancellation is authorized.
+- 56 focused frontend tests, 19 disposable SQL tests, 9 intercepted server tests and 12 deployment checks passed. Signed-in temporary-tester desktop/phone checks verified assigned-Approver confirmation, a single controlled cancellation, read-back Cancelled status, retained parent popup and unrelated-role denial with zero runtime errors. Both functions deployed to Cloud and rejected invalid sessions. Exact files and rollout order are in deployment/Backend/APPROVER-GRN-CANCELLATION.md. Quality DMR 2007260107 is absent from the connected Cloud database, so its real role/deployed state is unverified.
+
 # Manually closed posting and print popups
 - [x] Preserve posting and print state through approval refreshes and allow successful manual GRN printing.
 - [x] Keep parent open until explicitly closed and block accidental dismissal.

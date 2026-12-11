@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, MATERIAL_DOCUMENT_APIS, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, materialDocumentRequest, readMaterialDocumentPage, refreshAllMaterialDocumentConfig, refreshSpecificMaterialDocumentConfig } from "./materialDocuments";
+import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, MATERIAL_DOCUMENT_APIS, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, materialDocumentRequest, readMaterialDocumentPage, refreshAllMaterialDocumentConfig, refreshSpecificMaterialDocumentConfig, scopeMaterialDocuments } from "./materialDocuments";
 
 const all = MATERIAL_DOCUMENT_APIS.find((a) => a.name === ALL_MAT_DOC_API);
 const gate = MATERIAL_DOCUMENT_APIS.find((a) => a.name === GATE_MAT_DOC_API);
@@ -106,5 +106,25 @@ describe("material-document reads", () => {
     expect(refreshAllMaterialDocumentConfig(custom)).toBe(custom);
     expect(refreshAllMaterialDocumentConfig(customHost)).toBe(customHost);
     expect(refreshAllMaterialDocumentConfig(customQuery)).toBe(customQuery);
+  });
+});
+describe("material-document plant scope from Gate ID", () => {
+  const scope = (code: string) => ({ userId: "u", ready: true, plant: { id: "p", code, name: code }, role: { id: "r", name: "Store", is_master: false } });
+  const docs = [{ ...row, GateId: "2008260008", ServiceEntrySheet: "176" }, { ...row, GateId: "2007260081" }, { ...row, GateId: "0000000006" }, { ...row, GateId: "200" }];
+  it("shows only documents whose Gate ID starts with the selected plant", () => {
+    expect(scopeMaterialDocuments(docs, all, scope("2008")).map((r) => r.GateId)).toEqual(["2008260008"]);
+    expect(scopeMaterialDocuments(docs, all, scope("2007")).map((r) => r.GateId)).toEqual(["2007260081"]);
+  });
+  it("returns the original rows unchanged", () => {
+    expect(scopeMaterialDocuments(docs, all, scope("2008"))[0]).toBe(docs[0]);
+  });
+  it("prefers a real plant property over the Gate ID", () => {
+    expect(scopeMaterialDocuments([{ ...row, GateId: "2008260008", Plant: "2007" }], all, scope("2008"))).toEqual([]);
+    expect(scopeMaterialDocuments([{ ...row, GateId: "2008260008", Plant: "2007" }], all, scope("2007"))).toHaveLength(1);
+  });
+  it("shows nothing without a selected plant or role", () => {
+    expect(scopeMaterialDocuments(docs, all, { ...scope("2008"), plant: null })).toEqual([]);
+    expect(scopeMaterialDocuments(docs, all, { ...scope("2008"), role: null })).toEqual([]);
+    expect(scopeMaterialDocuments(docs, all, { ...scope("2008"), ready: false })).toEqual([]);
   });
 });

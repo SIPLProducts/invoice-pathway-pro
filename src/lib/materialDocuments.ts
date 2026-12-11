@@ -1,5 +1,6 @@
 import type { SapApi } from "./sapApisStore";
 import { getPath } from "./getPath";
+import { plantProperty, rowInScope, scopePlantValue, type UserScope } from "./userScope";
 
 export const ALL_MAT_DOC_API = "Get All Material Documents";
 export const GATE_MAT_DOC_API = "Get Material Documents By Gate ID";
@@ -75,4 +76,23 @@ export function materialDocumentNextPath(next: string, currentPath: string, base
     throw new Error("SAP returned a pagination link outside the configured service.");
   }
   return resolved.pathname + resolved.search;
+}
+
+/** Material documents carry no plant property: the Gate ID's first four characters are the plant code. */
+export function materialDocumentPlant(row: Record<string, unknown>, path?: string): string {
+  const direct = scopePlantValue(row, path);
+  if (direct) return direct;
+  const gateId = String(getPath(row, "GateId") ?? "").trim();
+  return gateId.length >= 4 ? gateId.slice(0, 4) : "";
+}
+
+/** Presentation-only plant scope for material documents; returned rows are never modified. */
+export function scopeMaterialDocuments<T extends Record<string, unknown>>(rows: T[], api: SapApi | null | undefined, scope: UserScope | null): T[] {
+  const path = plantProperty(api);
+  return rows.filter((row) => {
+    if (!scope) return true;
+    if (!scope.ready || !scope.plant || !scope.role) return false;
+    if (scopePlantValue(row, path)) return rowInScope(row, scope, path);
+    return materialDocumentPlant(row, path) === scope.plant.code.trim();
+  });
 }

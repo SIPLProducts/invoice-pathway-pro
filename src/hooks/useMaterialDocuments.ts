@@ -1,11 +1,11 @@
-import { scopeRows, scopeKey, useUserScope } from '@/lib/userScope';
+import { scopeKey, useUserScope } from '@/lib/userScope';
 import { useReceiptUpdates } from "@/lib/receiptUpdates";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSapApis } from "@/lib/sapApisStore";
 import { ensureSapConnectionLoaded, useSapConnection } from "@/lib/sapConnection";
 import { getSapTargetHeaders } from "@/lib/sapTarget";
 import { logTag } from "@/lib/sapCallLog";
-import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, materialDocumentRequest, readMaterialDocumentPage, type MaterialDocumentMode } from "@/lib/materialDocuments";
+import { ALL_MAT_DOC_API, GATE_MAT_DOC_API, materialDocumentKey, materialDocumentNextPath, materialDocumentPath, materialDocumentRequest, readMaterialDocumentPage, scopeMaterialDocuments, type MaterialDocumentMode } from "@/lib/materialDocuments";
 import { describeFetchError, resolveProxySecret, resolveProxyUrl } from "./useSapProxy";
 
 export function useMaterialDocuments() {
@@ -63,7 +63,7 @@ export function useMaterialDocuments() {
         for (const row of page.rows) accumulated.set(materialDocumentKey(row), row);
         path = page.next ? materialDocumentNextPath(page.next, path, api.baseUrl || connection.sapHost) : null;
       }
-      if (!controller.signal.aborted) { setRows(scopeRows([...accumulated.values()], api, scope)); setLastFetched(new Date()); }
+      if (!controller.signal.aborted) { setRows(scopeMaterialDocuments([...accumulated.values()], api, scope)); setLastFetched(new Date()); }
     } catch (e) {
       if (!controller.signal.aborted) setError(describeFetchError(e, proxy));
     } finally {
@@ -80,7 +80,7 @@ export function useMaterialDocuments() {
     setGateId(currentGate.current);
     setMode(next);
   };
-  const visibleRows = useMemo(() => scopeRows(rows, mode === "all" ? allApi : gateApi, scope), [rows, mode, allApi, gateApi, workspaceKey]);
+  const visibleRows = useMemo(() => scopeMaterialDocuments(rows, mode === "all" ? allApi : gateApi, scope), [rows, mode, allApi, gateApi, workspaceKey]);
   return { rows: visibleRows, loading, error, gateId, mode, selectMode, lastFetched, load: (gate: string) => load(mode, gate), refresh: () => load(mode, gateId) };
 }
 

@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { newUuid } from './uuid';
 import { invoiceFileError } from './dmrInvoiceFileRules';
 import type { Tables } from '@/integrations/supabase/types';
 export type InvoiceAttachment = Tables<'dmr_invoice_attachments'>;
@@ -6,7 +7,7 @@ export const INVOICE_BUCKET = 'dmr-invoices';
 const transfers = new Map<string, { userId: string; files: File[] }>();
 export function transferInvoice(userId: string, file: File | File[]): string {
   transfers.clear();
-  const token = crypto.randomUUID();
+  const token = newUuid();
   transfers.set(token, { userId, files: Array.isArray(file) ? [...file] : [file] });
   return token;
 }
@@ -23,7 +24,7 @@ export function clearInvoiceTransfer(token?: string) { if (token) transfers.dele
 export async function stageInvoice(file: File, userId: string): Promise<InvoiceAttachment> {
   const problem = invoiceFileError(file);
   if (problem) throw new Error(problem);
-  const id = crypto.randomUUID();
+  const id = newUuid();
   const object_path = `${userId}/${id}/invoice`;
   const saved = await supabase.from('dmr_invoice_attachments').insert({ id, uploaded_by: userId, object_path,
     file_name: file.name, mime_type: file.type, size_bytes: file.size }).select('*').single();

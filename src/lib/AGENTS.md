@@ -23,3 +23,4 @@
 - Keep DMR invoices in private storage with user-owned staging and idempotent receipt-owned finalization; carry OCR files in user-scoped memory and persist only attachment recovery identifiers so upload retries cannot repeat SAP creation.
 - Position All DMR History through the optional shared-table action-column hook and apply Plant filtering before paging without replacing configured readers or truncating exports; why: other worklists keep their existing presentation and read contracts.
 - Scope material documents through their own pure helper that derives the plant from the Gate ID prefix only when no plant property exists; why: the service returns no plant, and the shared scope must keep excluding unreadable plants elsewhere.
+- Create client identifiers through newUuid, never crypto.randomUUID directly; why: plain-HTTP LAN origins lack the native generator and attachment IDs must stay valid UUIDs.

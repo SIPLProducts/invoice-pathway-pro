@@ -1,4 +1,5 @@
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
+import { newUuid } from '@/lib/uuid';
 import { getUserScope, plantProperty, rowInScope, scopePlantValue, useUserScope } from '@/lib/userScope';
 import { useAuth } from "@/lib/auth";
 import { MessageInfo } from "@/components/MessageInfo";
@@ -371,7 +372,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const saveDraft = () => {
     if (!api || !draftStore.available || loading || preparing) return;
     try {
-      const id = crypto.randomUUID();
+      const id = newUuid();
       const keys = new Set(headerFields.map((field) => field.key));
       draftStore.save({ version: 1, id, apiName: api.name, savedAt: new Date().toISOString(),
         header: Object.fromEntries(Object.entries(header).filter(([key]) => keys.has(key))),

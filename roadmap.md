@@ -1,3 +1,10 @@
+# Manually closed posting and print popups
+- [x] Preserve posting and print state through approval refreshes and allow successful manual GRN printing.
+- [x] Keep parent open until explicitly closed and block accidental dismissal.
+- [x] Verify focused tests and browser popup sequence without live SAP writes.
+- 59 focused tests passed. Signed-in temporary-test-account desktop (1269×634) and phone (390×844) checks verified automatic GRN+SES and manual GRN, print preservation across refresh/printing, blocked Escape/outside-click dismissal, print-only closure, subsequent parent closure and no replay on Refresh; zero runtime errors and no live SAP or database writes. Preview build OK.
+- Frontend-only Quality/Production update remains an operator deployment; no migration or backend change. Exact application/test files: src/components/ReceiptApprovalPanel.tsx, src/components/ReceiptPostingPanel.tsx, src/components/GrnReceiptPreview.tsx, src/lib/approvalGrnReceipt.ts, src/lib/approvalGrnReceipt.test.ts, src/test/postingPopupLifecycle.test.tsx. Documentation: src/lib/AGENTS.md, roadmap.md and the archived approved plan.
+
 # Plant and Role workspace selection
 - [x] Add assigned Plant and Role dropdowns beside Full Screen and remove top-bar search.
 - [x] Apply selected-role screen access and shared plant scope to operational readers, forms and record details without changing SAP contracts.

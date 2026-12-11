@@ -9,10 +9,10 @@ const result: GrnPostResult = { ok: true, documents: [{ MaterialDoc: '5000000077
     _Item: [{ ItemNo: '30', Material: 'M30', InvoiceQuantity: '15', AcceptedQuantity: '99' },
       { ItemNo: '10', Material: 'M10', InvoiceQuantity: '35', AcceptedQuantity: '99' }] } } };
 
-describe('automatic approval GRN receipt', () => {
-  it('opens only for a successful new automatic GRN result, not manual, SES, failure or preparation', () => {
+describe('approval GRN receipt', () => {
+  it('opens for successful new automatic and manual GRNs, not SES, failure or preparation', () => {
     expect(approvalGrnReceipt('2007260077', 'GRN', true, request, result)).not.toBeNull();
-    expect(approvalGrnReceipt('2007260077', 'GRN', false, request, result)).toBeNull();
+    expect(approvalGrnReceipt('2007260077', 'GRN', false, request, result)?.references).toEqual(['5000000077 / 2026']);
     expect(approvalGrnReceipt('2007260077', 'SES', true, request, result)).toBeNull();
     expect(approvalGrnReceipt('2007260077', 'GRN', true, request, { ...result, ok: false })).toBeNull();
     expect(approvalGrnReceipt('2007260077', 'GRN', true, request, { ...result, prepared: true })).toBeNull();

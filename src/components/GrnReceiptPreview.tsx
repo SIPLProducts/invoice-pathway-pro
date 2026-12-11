@@ -9,7 +9,7 @@ export function GrnReceiptPreview({ receipt, onClose, kind = "GRN" }: { receipt:
   const title = kind === "DMR" ? "Daily Material Receipt" : "Goods Receipt Note";
   const field = (label: string, value: string) => <><strong>{label}: </strong><span>{value}</span></>;
   return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent className="grn-print-dialog max-w-[min(960px,calc(100vw-1rem))] gap-0 overflow-hidden p-0" aria-describedby={undefined}>
+    <DialogContent onInteractOutside={event => event.preventDefault()} onEscapeKeyDown={event => event.preventDefault()} className="grn-print-dialog max-w-[min(960px,calc(100vw-1rem))] gap-0 overflow-hidden p-0" aria-describedby={undefined}>
       <div className="grn-print-toolbar flex flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3 pr-12">
         <div><DialogTitle className="text-base">{title}</DialogTitle><p className="mt-1 text-xs text-muted-foreground">{receipt.references.join(", ")}</p></div>
         <div className="flex gap-2">

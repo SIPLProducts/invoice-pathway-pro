@@ -3,10 +3,10 @@ import { grnDataFromGate } from './grnGateData';
 import { buildGrnReceipt, type GrnReceipt } from './grnReceipt';
 import type { GrnPostResult } from './sapPostingTransport';
 
-/** Only a newly completed automatic GRN may open a receipt; status reads never do. */
-export function approvalGrnReceipt(gateId: string, kind: string, automatic: boolean, request: Record<string, unknown>, result: GrnPostResult): GrnReceipt | null {
+/** Only a newly completed GRN may open a receipt; status reads never do. */
+export function approvalGrnReceipt(gateId: string, kind: string, _automatic: boolean, request: Record<string, unknown>, result: GrnPostResult): GrnReceipt | null {
   const documents = result.documents ?? [];
-  if (!automatic || kind !== 'GRN' || !result.ok || result.prepared) return null;
+  if (kind !== 'GRN' || !result.ok || result.prepared) return null;
   if (!documents.some(doc => {
     const number = String(getPath(doc, 'material_doc') ?? '').trim();
     return number !== '' && number !== '0';

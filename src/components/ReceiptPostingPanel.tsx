@@ -33,7 +33,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { SapPostingHistory } from './SapPostingHistory';
 import { loadApprovalPostingConfigs } from '@/lib/approvalPostingConfig';
 
-export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; approval: Approval | null }) {
+export function ReceiptPostingPanel({ gateId, approval, onInteractionStateChange }: { gateId: string; approval: Approval | null; onInteractionStateChange?: (state: { busy: boolean; printOpen: boolean }) => void }) {
   const { can } = useAuth();
   const apis = useSapApis();
   const [jobs, setJobs] = useState<Posting[]>([]);
@@ -45,6 +45,7 @@ export function ReceiptPostingPanel({ gateId, approval }: { gateId: string; appr
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<GrnReceipt | null>(null);
   const [printError, setPrintError] = useState('');
+  useEffect(() => { onInteractionStateChange?.({ busy, printOpen: receipt !== null }); }, [busy, receipt, onInteractionStateChange]);
   const [review, setReview] = useState<string | null>(null);
   const [outcome, setOutcome] = useState('Posted');
   const [document, setDocument] = useState('');

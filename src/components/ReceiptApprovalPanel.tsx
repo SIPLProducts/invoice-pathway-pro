@@ -1,6 +1,6 @@
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { rowInScope, useUserScope } from '@/lib/userScope';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -40,6 +40,11 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  useWorkspaceEdits(!!comment, busy);
  const [version,setVersion] = useState(0);
  const [grnState,setGrnState] = useState('');
+ const [postingGate,setPostingGate] = useState<string|null>(null);
+ const [postingInteraction,setPostingInteraction] = useState({busy:false,printOpen:false});
+ const onPostingInteractionChange = useCallback((state:{busy:boolean;printOpen:boolean})=>setPostingInteraction(state),[]);
+ const closeBlocked = busy || postingInteraction.busy || postingInteraction.printOpen;
+ useEffect(()=>{setPostingGate(null);setPostingInteraction({busy:false,printOpen:false});},[gateId]);
  useReceiptUpdates(()=>setVersion(v=>v+1));
  useEffect(() => {
   let cancelled=false;
@@ -60,7 +65,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
     if(mode === 'full' && a?.status==='Pending') {
      eligible=await receiptActorAllowed(gateId,a.current_level);
     }
-    if(!cancelled){setApproval(a);setPlants(p);setRoles(r);setAllowed(eligible);setGrnState(posting.error ? '' : posting.data?.state === 'Cancelled' && posting.data.verified_cancellation ? 'Cancelled' : posting.data?.state ?? '');}
+    if(!cancelled){setApproval(a);setPostingGate(gateId);setPlants(p);setRoles(r);setAllowed(eligible);setGrnState(posting.error ? '' : posting.data?.state === 'Cancelled' && posting.data.verified_cancellation ? 'Cancelled' : posting.data?.state ?? '');}
    } catch(e){if(!cancelled)setError(e instanceof Error ? e.message : String((e as {message?:string}).message??'Approval could not be loaded'));}
    finally{if(!cancelled)setLoading(false);}
   }
@@ -89,7 +94,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  }
  const roleName=(id:string)=>roles.find(r=>r.id===id)?.name??'Unavailable role';
  const controls=approvalControls(approval,user?.id,can('dmr'),can('approvals'),allowed,mode,grnState==='Cancelled');
- return <Dialog open onOpenChange={open=>!open&&!busy&&onClose()}><DialogContent className="max-h-[85dvh] max-w-2xl overflow-auto"><DialogHeader><DialogTitle className="break-words pr-6">{mode === 'submission' ? 'Submit for approval' : 'Receipt approval'} — {gateId}</DialogTitle><div className="flex items-center gap-1"><DialogDescription>{approval ? `${approval.receipt_type} · ${plants.find(p=>p.id===approval.plant_id)?.code??'Plant'} · ${approval.status} · Round ${approval.round}` : 'Not submitted'}</DialogDescription><InfoIcon label="Approval status"><p>{approval?.status === 'Approved' ? 'Approved means all configured approval levels are complete. It does not by itself mean SAP posting succeeded; check SAP posting below for the actual outcome and Material Document.' : approval?.status === 'Pending' ? 'Pending means the request is waiting for the current approval level’s decision.' : approval?.status === 'Rejected' ? 'Rejected means an approver rejected the request. Review the reason before submitting again.' : 'Not submitted means this receipt has not been sent through the approval levels.'}</p><p>Round is the submission or resubmission cycle. Level is the configured approval step.</p></InfoIcon></div></DialogHeader>
+ return <Dialog open onOpenChange={open=>!open&&!closeBlocked&&onClose()}><DialogContent onInteractOutside={event=>event.preventDefault()} onEscapeKeyDown={event=>event.preventDefault()} className="max-h-[85dvh] max-w-2xl overflow-auto"><DialogHeader><DialogTitle className="break-words pr-6">{mode === 'submission' ? 'Submit for approval' : 'Receipt approval'} — {gateId}</DialogTitle><div className="flex items-center gap-1"><DialogDescription>{approval ? `${approval.receipt_type} · ${plants.find(p=>p.id===approval.plant_id)?.code??'Plant'} · ${approval.status} · Round ${approval.round}` : 'Not submitted'}</DialogDescription><InfoIcon label="Approval status"><p>{approval?.status === 'Approved' ? 'Approved means all configured approval levels are complete. It does not by itself mean SAP posting succeeded; check SAP posting below for the actual outcome and Material Document.' : approval?.status === 'Pending' ? 'Pending means the request is waiting for the current approval level’s decision.' : approval?.status === 'Rejected' ? 'Rejected means an approver rejected the request. Review the reason before submitting again.' : 'Not submitted means this receipt has not been sent through the approval levels.'}</p><p>Round is the submission or resubmission cycle. Level is the configured approval step.</p></InfoIcon></div></DialogHeader>
  {loading?<p role="status">Loading approval…</p>:error?<div className="flex flex-wrap items-center gap-2"><MessageInfo summary="Approval could not be loaded"><p>{error}</p><p>Resolve the issue above, then retry. No approval decision or SAP posting was sent.</p></MessageInfo><Button variant="outline" onClick={()=>setVersion(v=>v+1)}>Retry</Button></div>:<>
  {approval ? <section aria-label="DMR approver list" className="space-y-3"><h3 className="font-semibold">Approvers</h3>{!approval.approver_user_ids&&<p className="text-sm text-muted-foreground">Role-based approval round</p>}<ol className="space-y-3">{approval.role_ids.map((id,i)=>{const current=approval.status==='Pending'&&i+1===approval.current_level;return <li key={`${id}:${i}`} aria-current={current?'step':undefined} className={`border-l-2 pl-3 text-sm ${current?'border-primary':'border-border'}`}><p className={current?'font-semibold text-primary':'font-medium'}>Level {i+1} · {roleName(id)} · {approvalLevelStatus(approval,i+1)}</p><p className="whitespace-pre-wrap break-words">{approverError||approverIdentityLabel(approvers,approval,i+1)}</p></li>;})}</ol>{approverError&&<Button variant="outline" onClick={()=>setVersion(v=>v+1)}>Retry approver names</Button>}</section>:can('dmr')&&<Select value={resolvedId??''} disabled><SelectTrigger aria-label="Approval plant"><SelectValue placeholder="DMR plant unavailable"/></SelectTrigger><SelectContent>{resolvedPlant&&<SelectItem value={resolvedPlant.id}>{resolvedPlant.code}{resolvedPlant.name!==resolvedPlant.code?` — ${resolvedPlant.name}`:''}</SelectItem>}</SelectContent></Select>}
  {(controls.submit||controls.resubmit)&&<><DmrPlantSourceStatus loading={source.loading||hierarchyLoading} error={plantError} refresh={()=>{source.refresh();setVersion(v=>v+1);}}/>{hierarchyError&&<MessageInfo summary="Approval hierarchy unavailable"><p>{hierarchyError}</p><p>Ask an administrator to configure the approval levels for plant {resolvedPlant?.code} and receipt type {receiptType}, then reopen this request.</p></MessageInfo>}{!receiptType&&<MessageInfo summary="Receipt type needs updating."><p><strong>Why submission is blocked:</strong> Receipt {gateId} exists in SAP, but its receipt type has not been registered in this app.</p><p><strong>What to do:</strong> Ask an administrator to open All DMR, click “Update Unknown to DMR”, review the receipt list, and click “Confirm DMR update”. Then reopen this request and submit it for approval.</p><p><strong>Do not create the DMR again.</strong> Changing the plant or retrying plants will not fix this issue.</p></MessageInfo>}{!source.loading&&!source.sourceError&&!plantError&&!resolvedPlant&&<p role="alert" className="text-sm text-destructive">DMR plant unavailable.</p>}</>}
@@ -101,6 +106,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  {mode === 'submission' && grnState === 'Posted' && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={()=>setVersion(v=>v+1)}/>}
  </div>
  </>}
- {mode === 'full' && !loading && !error && (!workspace || resolvedId === workspace.plant?.id) && <ReceiptPostingPanel gateId={gateId} approval={approval}/>}
+ {mode === 'full' && postingGate === gateId && (!workspace || (approval ? rowInScope(approval,workspace) : resolvedId === workspace.plant?.id)) && <ReceiptPostingPanel key={gateId} gateId={gateId} approval={approval} onInteractionStateChange={onPostingInteractionChange}/>}
+ <div className="flex justify-end"><Button variant="outline" disabled={closeBlocked} onClick={onClose}>Close approval</Button></div>
  </DialogContent></Dialog>;
 }

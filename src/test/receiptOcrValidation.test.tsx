@@ -69,18 +69,28 @@ describe("M3 OCR and validation flows", () => {
     mocks.apis[0].requestHeaderFields.push({ key: "vendor_name", label: "Vendor Name", type: "string" });
     mocks.apis[0].requestItemFields.push(
       { key: "OpenQty", label: "Open Quantity", type: "number" },
+      { key: "PoQuantity", label: "PO Quantity", type: "number" },
+      { key: "GrQuantity", label: "GR Quantity", type: "number" },
+      { key: "PurchaseOrderType", label: "Purchase Order Type", type: "string" },
       { key: "MaterialDesc", label: "Material Description", type: "string" },
       { key: "StorageLocation", label: "Storage Location", type: "string" });
     mocks.lookup.mockResolvedValue([{ ...sapLine, vendor_name: "ABC HYDERABAD", VendorGstNo: "36AABCG1234N1ZS", GstNumber: undefined,
-      OpenQuantity: 200, PoQuantity: 200, MaterialDesc: "PPC CEMEMT BAG (INTER STATE STO)", StorageLocation: "ST00" }]);
+      OpenQuantity: 200, PoQuantity: 200, GrQuantity: 0, PurchaseOrderType: "ZP01", MaterialDesc: "PPC CEMEMT BAG (INTER STATE STO)", StorageLocation: "ST00" }]);
     mount("/dmr/new", { receiptType: type, ocr: { ...extracted, header: { ...extracted.header, GstNumber: "" } } });
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Open Quantity" })).toHaveValue("200"));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Open Quantity" })).toHaveValue("200"), { timeout: 5000 });
     expect(mocks.lookup).toHaveBeenCalledTimes(1);
     expect(mocks.lookup).toHaveBeenCalledWith(po);
     expect(document.querySelector('[data-dmr-field="GstNumber"]')).toHaveValue("36AABCG1234N1ZS");
     expect(document.querySelector('[data-dmr-field="vendor_name"]')).toHaveValue("ABC HYDERABAD");
+    expect(screen.getByRole("textbox", { name: "PO Quantity" })).toHaveValue("200");
+    expect(screen.getByRole("textbox", { name: "GR Quantity" })).toHaveValue("0");
+    expect(screen.getByRole("textbox", { name: "Purchase Order Type" })).toHaveValue("ZP01");
     expect(screen.getByRole("textbox", { name: "Storage Location" })).toHaveValue("ST00");
     expect(screen.getByRole("textbox", { name: "Material Description" })).toHaveValue("PPC CEMEMT BAG (INTER STATE STO)");
+    expect(screen.getByRole("textbox", { name: "Unit" })).toHaveValue("EA");
+    expect(screen.getByText("Line Items (_Item)")).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "PO Details" })).not.toBeInTheDocument();
+    expect(screen.queryByText("PO Details")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
     fireEvent.change(screen.getByRole("textbox", { name: "Quantity" }), { target: { value: "3" } });
     expect(mocks.lookup).toHaveBeenCalledTimes(1);

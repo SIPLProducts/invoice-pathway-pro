@@ -743,18 +743,6 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
             </Section>
 
             {itemFields.length === 0 && <MessageInfo destructive={false} summary="Line item fields are not configured."><p>Configure the Create DMR request item fields or response item schema in SAP API Settings. No SAP fields or values will be invented.</p></MessageInfo>}
-            {poLookup.lines.length > 0 && <Section title="PO Details">
-              <div className="overflow-x-auto">
-                <table aria-label="PO Details" className="w-full text-sm">
-                  <thead><tr className="border-b text-left text-xs text-muted-foreground">
-                    {[...new Set(poLookup.lines.flatMap(line => Object.keys(line)))].map(key => <th key={key} className="whitespace-nowrap px-2 py-2 font-medium">{key.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2")}</th>)}
-                  </tr></thead>
-                  <tbody>{poLookup.lines.map((line, index) => <tr key={index} className="border-b last:border-0">
-                    {[...new Set(poLookup.lines.flatMap(row => Object.keys(row)))].map(key => <td key={key} className="whitespace-nowrap px-2 py-2">{line[key] == null ? "—" : String(line[key])}</td>)}
-                  </tr>)}</tbody>
-                </table>
-              </div>
-            </Section>}
             {itemFields.length > 0 && (
               <Section title="Line Items (_Item)">
                 <div className="overflow-x-auto">

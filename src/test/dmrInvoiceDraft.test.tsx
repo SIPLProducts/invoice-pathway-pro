@@ -39,6 +39,18 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 describe("DMR invoice preflight and drafts", () => {
+  it("retains multiline header Remarks in a draft and submits the resumed value", async () => {
+    mocks.apis[0].endpoint = "/sap/example/GateHeader";
+    const mounted = mount(); fill("INV-REMARKS");
+    fireEvent.change(screen.getByRole("textbox", { name: "Remarks" }), { target: { value: "Checked invoice\nUnload at bay 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
+    expect(loadDmrDraft(localStorage, "draft-user")?.header.Remarks).toBe("Checked invoice\nUnload at bay 2");
+    mounted.unmount(); mount();
+    fireEvent.click(screen.getByRole("button", { name: "Resume Draft" }));
+    await waitFor(() => expect(save()).toBeEnabled()); fireEvent.click(save());
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toMatchObject({ EntryType: "IN", Remarks: "Checked invoice\nUnload at bay 2" });
+  });
   it("disables SAP save for an exact duplicate but allows saving and resuming it as an incomplete draft", async () => {
     mocks.read.mockResolvedValue([existing]);
     const mounted = mount(); fill();

@@ -21,6 +21,8 @@ import { getPath } from "@/lib/getPath";
 import { buildChangedPayload } from "@/lib/changedPayload";
 import { Loader2, Save, AlertCircle } from "lucide-react";
 import { DmrHeaderFields } from "@/components/DmrHeaderFields";
+import { dmrWritableHeaderFields } from "@/lib/dmrEntryForm";
+import { isGateCreate } from "@/lib/gateCreatePayload";
 import { dmrHeaderModel } from "@/lib/dmrHeader";
 
 interface Props {
@@ -74,7 +76,7 @@ function effectiveType(field: FieldDef, liveValue: unknown): FieldDef["type"] {
 }
 
 export function EditHeaderDialog({ api, row, headerFields, onClose, onSaved }: Props) {
-  const model = useMemo(() => headerFields ? dmrHeaderModel(headerFields, row, deriveFields(api, row), api.keyField ?? api.rowKey) : null, [api, row, headerFields]);
+  const model = useMemo(() => headerFields ? dmrHeaderModel(headerFields, row, dmrWritableHeaderFields(deriveFields(api, row), (isGateCreate(api.endpoint, api.childKey) || isGateCreate(api.updateEndpoint, api.childKey))), api.keyField ?? api.rowKey) : null, [api, row, headerFields]);
   const fields = useMemo(() => model?.editableFields ?? deriveFields(api, row), [model, api, row]);
   const { submit, loading, proxyConfigured, updateConfigured } = useSapUpdate(api);
 

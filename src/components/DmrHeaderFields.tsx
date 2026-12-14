@@ -1,7 +1,8 @@
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DmrVehicleDateTimeField } from "@/components/DmrVehicleDateTimeField";
-import { isTransportModeField, TRANSPORT_MODES } from "@/lib/dmrEntryForm";
+import { isRemarksField, isTransportModeField, TRANSPORT_MODES } from "@/lib/dmrEntryForm";
 import { vehicleDateLabel, vehicleDateTimePair, vehicleTimeLabel } from "@/lib/dmrVehicleDateTime";
 import type { DmrHeaderBinding, DmrHeaderModel } from "@/lib/dmrHeader";
 
@@ -23,9 +24,11 @@ export function DmrHeaderFields({ model, values, onChange }: {
     const update = (next: string) => { if (canEdit && sourceKey) onChange?.(sourceKey, next); };
     const type = model.editableFields.find((candidate) => candidate.key === sourceKey)?.type ?? field.type;
     const displayed = !canEdit && field.type === "date" ? vehicleDateLabel(value) : !canEdit && field.type === "time" ? vehicleTimeLabel(value) : value;
-    return <div key={field.key} className="min-w-0 space-y-1">
+    return <div key={field.key} className={isRemarksField(field.key) ? "min-w-0 space-y-1 sm:col-span-2 lg:col-span-4" : "min-w-0 space-y-1"}>
       <label className="block text-xs font-medium text-muted-foreground">{field.label}{field.required ? " *" : ""}</label>
-      {canEdit && isTransportModeField(field.key) ? <Select value={selected} onValueChange={update}>
+      {isRemarksField(field.key) ? <Textarea aria-label={field.label} data-dmr-field={field.key} readOnly={!canEdit}
+        value={canEdit ? selected : text(displayed)} onChange={(event) => update(event.target.value)}
+        rows={3} className="min-w-0 text-sm" /> : canEdit && isTransportModeField(field.key) ? <Select value={selected} onValueChange={update}>
         <SelectTrigger aria-label={field.label} className="h-9 min-w-0"><SelectValue placeholder="Select the mode" /></SelectTrigger>
         <SelectContent>
           {selected && !TRANSPORT_MODES.some((mode) => mode === selected) && <SelectItem value={selected} disabled>{selected}</SelectItem>}

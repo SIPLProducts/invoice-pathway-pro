@@ -51,3 +51,13 @@ describe("saved DMR headers", () => {
     expect(sanitizeRow(body, model.editableFields, row)).toEqual({ SgstAmount: 15.25 });
   });
 });
+
+it("updates header Remarks under the returned key without changing EntryType", () => {
+  const live = { GateId: "2007260101", EntryType: "OUT", Remarks: "Original note" };
+  const fields = [field("entry_type"), field("remarks")];
+  const model = dmrHeaderModel(fields, live, fields);
+  const initial = { Remarks: "Original note" };
+  expect(buildChangedPayload(model.editableFields, initial, { Remarks: "Updated note\nBay 2", EntryType: "IN" }, live)).toEqual({ Remarks: "Updated note\nBay 2" });
+  expect(live.EntryType).toBe("OUT");
+  expect(model.rows.flat().find(binding => binding.field.label === "Remarks")?.value).toBe("Original note");
+});

@@ -1,6 +1,6 @@
 import type { FieldDef, SapApi } from "./sapApisStore";
 import { GATE_AMOUNT_KEYS } from "./sapApisStore";
-import { dmrEntryFields } from "./dmrEntryForm";
+import { dmrEntryFields, isEntryTypeField } from "./dmrEntryForm";
 import { getPath } from "./getPath";
 
 type Row = Record<string, unknown>;
@@ -45,7 +45,7 @@ export interface DmrHeaderBinding {
 }
 
 export function dmrHeaderModel(configured: FieldDef[], row: Row, updateFields: FieldDef[] = [], keyField = "gate_id", childKey = "_Item") {
-  const layout = dmrEntryFields(configured, GATE_AMOUNT_KEYS);
+  const layout = dmrEntryFields(configured, GATE_AMOUNT_KEYS, true);
   const used = new Set<string>();
   const bind = (field: FieldDef): DmrHeaderBinding => {
     const sourceKey = dmrHeaderKey(row, field.key);
@@ -67,14 +67,14 @@ export function dmrHeaderModel(configured: FieldDef[], row: Row, updateFields: F
     return { field, sourceKey, value };
   };
   const rows = layout.rows.map((fields) => fields.map(bind));
-  const extras = layout.extras.map(bind);
+  const extras = layout.extras.filter((field) => !isEntryTypeField(field.key)).map(bind);
   const amounts = layout.headerFields.filter((field) => GATE_AMOUNT_KEYS.some((key) => key === field.key)).map(bind);
   const totalKey = dmrHeaderKey(row, "TotalInvoiceValue");
   if (totalKey) used.add(totalKey);
   const readonly = new Set(["gateid", norm(keyField), "createdat", "createdby", "lastchangedat", "lastchangedby", "locallastchangedat", "gatestatus"]);
   const editableFields: FieldDef[] = [];
   for (const field of updateFields) {
-    if (field.sendToSap === false || field.showInForm === false) continue;
+    if (isEntryTypeField(field.key) || field.sendToSap === false || field.showInForm === false) continue;
     const sourceKey = dmrHeaderKey(row, field.key);
     if (!sourceKey || readonly.has(norm(field.key)) || readonly.has(norm(sourceKey))) continue;
     if (editableFields.some((candidate) => candidate.key === sourceKey)) continue;
@@ -83,7 +83,7 @@ export function dmrHeaderModel(configured: FieldDef[], row: Row, updateFields: F
     editableFields.push({ ...field, key: sourceKey, type: typeof live === "number" ? "number" : typeof live === "boolean" ? "boolean" : field.type });
   }
   const additional = Object.entries(row)
-    .filter(([key, value]) => !used.has(key) && !key.startsWith("@") && key !== "SAP__Messages" && (value === null || typeof value !== "object"))
+    .filter(([key, value]) => !isEntryTypeField(key) && !used.has(key) && !key.startsWith("@") && key !== "SAP__Messages" && (value === null || typeof value !== "object"))
     .map(([key, value]) => ({ field: { key, label: key, type: "string" as const }, sourceKey: key, value }));
   return { rows, extras, amounts, additional, total: totalKey ? row[totalKey] : undefined, editableFields };
 }

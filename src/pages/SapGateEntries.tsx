@@ -1,3 +1,4 @@
+import { isEntryTypeField } from "@/lib/dmrEntryForm";
 import { MultiSelectFilter } from "@/components/MultiSelectFilter";
 import { matchesDmrSelections } from "@/lib/multiSelectFilter";
 import { useUserScope } from '@/lib/userScope';
@@ -88,13 +89,14 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
   const rowFilter = useCallback((row: Record<string,unknown>) => (report ? receiptMatches(row, typeFilter[0] ?? "All", statusFilter[0] ?? "All") && receiptReportMatches(row, report) : matchesDmrSelections(row, typeFilter, statusFilter, plantFilter, plantSource.data?.path || "plant")), [typeFilter, statusFilter, report, plantSource.data?.path, plantFilter]);
   // Build the table schema once per selected API. Rebuilding it on every render
   // gave SapLiveTable new column arrays each time and caused an endless render loop.
+  const dmrColumnVisible = useCallback((column: ColumnDef) => !isEntryTypeField(column.path), []);
   const selectedSchema = useMemo(
     () => {
       if (!selectedApi) return null;
       const schema = buildSchemaFromApi(selectedApi);
-      return { ...schema, columns: [{ header: "Type", path: "receipt_type" }, ...moveColumnFirst(schema.columns, "gate_status")] };
+      return { ...schema, columns: [{ header: "Type", path: "receipt_type" }, ...moveColumnFirst(schema.columns.filter(dmrColumnVisible), "gate_status")] };
     },
-    [selectedApi],
+    [selectedApi, dmrColumnVisible],
   );
   const childKey = selectedSchema?.childKey;
   const body = 
@@ -118,6 +120,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
                 key={refreshKey}
                 api={selectedApi}
                 schema={selectedSchema ?? buildSchemaFromApi(selectedApi)}
+                columnFilter={dmrColumnVisible}
                 onEdit={!report && updateApi && can("dmr_all", "edit") ? (row) => { const { receipt_type: _type, ...sapRow } = row; setEditing({ row: sapRow }); } : undefined}
                 itemUpdateApi={!report && can("dmr_all", "edit") ? itemUpdateApi ?? undefined : undefined}
                 onItemSaved={() => setRefreshKey((k) => k + 1)}

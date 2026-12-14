@@ -1,3 +1,10 @@
+# DMR header Remarks and hidden EntryType
+- [x] Hide EntryType without changing saved contract values; add multiline header Remarks and preserve SAP settings.
+- [x] Verify draft/create/update/readback, All DMR reported export columns, and desktop/mobile without live SAP writes: 132 tests passed; signed-in 951×495 and 390×844 checks confirmed draft resume, one create plus one Remarks-only update, saved-value display, retained IN and zero runtime errors.
+- Frontend-only rollout; no migrations, middleware, backend functions or saved SAP settings changed. Quality/Production installation remains an operator action because remote access is unavailable.
+- Application files: src/pages/DMRNew.tsx, src/pages/SapGateEntries.tsx, src/lib/dmrEntryForm.ts, src/lib/dmrHeader.ts, src/components/DmrHeaderFields.tsx, src/components/EditHeaderDialog.tsx, src/components/SapLiveTable.tsx.
+- Tests: src/lib/dmrEntryForm.test.ts, src/lib/dmrHeader.test.ts, src/test/receiptEntry.test.tsx, src/test/dmrInvoiceDraft.test.tsx, src/test/dmrSavedHeaders.test.tsx, src/test/receiptWorklistTable.test.tsx. Documentation: AGENTS.md, roadmap.md and the archived approved plan.
+
 # Single approval cancellation action
 - [x] Remove the separate SAP cancellation-check control from the Cancellation tab and keep Cancel GRN using the configured action.
 - [x] Retain server authorization and uncertain-attempt protection, with read-only recovery through the same control.

@@ -7,7 +7,7 @@ import { receiptReportMatches } from '@/lib/receiptReports';
 import { matchesDmrSelections } from '@/lib/multiSelectFilter';
 import type { SapApiSchema } from '@/lib/sapApiSchemas';
 import type { SapApi } from '@/lib/sapApisStore';
-const rows = Array.from({length:60}, (_,i) => ({ GateId: String(i), GateStatus: i%2 ? 'GR POSTED' : 'Open', receipt_type: i%2 ? 'DER' : 'DSR' }));
+const rows: Record<string, unknown>[] = Array.from({length:60}, (_,i) => ({ GateId: String(i), GateStatus: i%2 ? 'GR POSTED' : 'Open', receipt_type: i%2 ? 'DER' : 'DSR' }));
 vi.mock('@/hooks/useSapProxy', () => ({ useSapProxy: () => ({ rows, loading:false, error:null, proxyConfigured:true, refresh:vi.fn() }) }));
 const api = {name:'Get DMR List',rowKey:'GateId',keyField:'GateId'} as SapApi;
 const schema: SapApiSchema = {id:'dmr', rowsPath:'value', label:'DMR', rowKey:'GateId', proxyPath:'/api/gate/headers',columns:[{path:'GateId',header:'DMR No'}]};
@@ -40,4 +40,20 @@ it('exports every posted report match across pages and respects a changed report
   expect(report.mock.lastCall?.[0].rows.at(-1).GateId).toBe('1');
   rerender(<MemoryRouter><SapLiveTable api={api} schema={schema} rowFilter={r => receiptReportMatches(r,'Cancelled')} onDataChange={report} /></MemoryRouter>);
   await waitFor(() => expect(report.mock.lastCall?.[0].rows).toHaveLength(0));
+});
+
+
+it('reports Remarks columns without dropping EntryType from the original SAP data', async () => {
+  const report = vi.fn();
+  const entry = { ...rows[0], EntryType: 'OUT', Remarks: 'Checked invoice' };
+  rows[0] = entry;
+  try {
+    render(<MemoryRouter><SapLiveTable api={api} schema={schema} columnFilter={column => column.path.toLowerCase().replace(/_/g, '') !== 'entrytype'} onDataChange={report} /></MemoryRouter>);
+    await waitFor(() => expect(report.mock.lastCall?.[0].rows).toHaveLength(60));
+    expect(report.mock.lastCall?.[0].columns.map((column: { path: string }) => column.path)).toContain('Remarks');
+    expect(report.mock.lastCall?.[0].columns.map((column: { path: string }) => column.path)).not.toContain('EntryType');
+    expect(report.mock.lastCall?.[0].rows.find((row: { GateId: string }) => row.GateId === '0').EntryType).toBe('OUT');
+  } finally {
+    rows[0] = { GateId: '0', GateStatus: 'Open', receipt_type: 'DSR' };
+  }
 });

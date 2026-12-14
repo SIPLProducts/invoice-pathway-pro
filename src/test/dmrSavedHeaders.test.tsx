@@ -7,7 +7,7 @@ import type { FieldDef, SapApi } from "@/lib/sapApisStore";
 
 const mocks = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], submit: vi.fn(), refresh: vi.fn(), loading: false, error: null as { message: string } | null }));
 const field = (key: string, type: FieldDef["type"] = "string"): FieldDef => ({ key, label: key, type });
-const headerFields = [field("Plant"), field("gate_id"), field("invoice_no"), field("mode_of_transport"), field("sgst", "number"), field("vehicle_report_date", "date"), field("vehicle_report_time", "time")];
+const headerFields = [field("Remarks"), field("EntryType"), field("Plant"), field("gate_id"), field("invoice_no"), field("mode_of_transport"), field("sgst", "number"), field("vehicle_report_date", "date"), field("vehicle_report_time", "time")];
 const createApi = { name: "Create DMR ", requestHeaderFields: headerFields } as SapApi;
 const readApi = { name: "Get DMR List", rowKey: "gate_id", childKey: "_Item", proxyPath: "/api/gate/headers", responseHeaderFields: [field("gate_id")], responseItemFields: [field("Material")] } as SapApi;
 const updateApi = { name: "Update DMR Based on Gate ID", keyField: "gate_id", updateEndpoint: "/api/gate/headers/{gate_id}", requestHeaderFields: headerFields } as SapApi;
@@ -38,7 +38,7 @@ async function fetchDmr() {
 
 beforeEach(() => {
   mocks.loading = false; mocks.error = null;
-  mocks.rows = [{ GateId: "1000260001", Plant: "1000", GateStatus: "OPEN", InvoiceNo: "INV-007", TransportType: "ROAD", SgstAmount: 0, VehicleReportDate: "2026-12-07", VehicleReportTime: "10:31:47", _Item: [{ Material: "M1" }] }];
+  mocks.rows = [{ GateId: "1000260001", Plant: "1000", GateStatus: "OPEN", Remarks: "Original note", EntryType: "OUT", InvoiceNo: "INV-007", TransportType: "ROAD", SgstAmount: 0, VehicleReportDate: "2026-12-07", VehicleReportTime: "10:31:47", _Item: [{ Material: "M1" }] }];
   mocks.submit.mockImplementation(async (_row: unknown, body: Record<string, unknown>) => {
     mocks.rows = [{ ...mocks.rows[0], ...body }];
     return { ok: true };
@@ -48,6 +48,38 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("saved DMR Change and Display", () => {
+  it("saves Remarks through a GateHeader API with separate proxy update address and older saved fields", async () => {
+    const previousFields = updateApi.requestHeaderFields;
+    const previousEndpoint = updateApi.endpoint;
+    updateApi.endpoint = "/sap/service/GateHeader('{gate_id}')";
+    updateApi.requestHeaderFields = headerFields.filter(field => field.key !== "Remarks");
+    try {
+      mount(); await fetchDmr();
+      fireEvent.click(screen.getByRole("button", { name: "Edit & Update in SAP" }));
+      fireEvent.change(within(screen.getByRole("dialog")).getByRole("textbox", { name: "Remarks" }), { target: { value: "Updated old configuration" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+      await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+      expect(mocks.submit.mock.calls[0][1]).toEqual({ Remarks: "Updated old configuration" });
+      expect(mocks.rows[0].EntryType).toBe("OUT");
+    } finally {
+      updateApi.requestHeaderFields = previousFields;
+      updateApi.endpoint = previousEndpoint;
+    }
+  });
+
+  it("saves multiline header Remarks and reads them back without changing EntryType", async () => {
+    mount(); await fetchDmr();
+    fireEvent.click(screen.getByRole("button", { name: "Edit & Update in SAP" }));
+    fireEvent.change(within(screen.getByRole("dialog")).getByRole("textbox", { name: "Remarks" }), { target: { value: "Checked invoice\nUnload at bay 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(mocks.submit.mock.calls[0][1]).toEqual({ Remarks: "Checked invoice\nUnload at bay 2" });
+    expect(mocks.rows[0].EntryType).toBe("OUT");
+    expect(screen.getByRole("textbox", { name: "Remarks" })).toHaveValue("Checked invoice\nUnload at bay 2");
+    cleanup(); mount("/dmr/1000260001");
+    expect(screen.getByRole("textbox", { name: "Remarks" })).toHaveValue("Checked invoice\nUnload at bay 2");
+  });
+
   it("loads returned values into Create-equivalent Change header fields", async () => {
     mount(); await fetchDmr();
     expect(screen.getByRole("textbox", { name: "DC/Invoice Number" })).toHaveValue("INV-007");

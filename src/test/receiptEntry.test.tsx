@@ -78,34 +78,33 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M2 receipt forms", () => {
-  it("initializes EntryType when settings arrive after opening without overwriting later edits", () => {
+  it("initializes hidden EntryType when settings arrive after opening", async () => {
     mocks.apis = [];
-    const tree = <MemoryRouter><DMRNew /></MemoryRouter>;
-    const mounted = render(tree);
+    const mounted = render(<MemoryRouter><DMRNew /></MemoryRouter>);
     mocks.apis = [api("/configured/create", "")];
     mounted.rerender(<MemoryRouter><DMRNew /></MemoryRouter>);
-    expect(screen.getByRole("textbox", { name: "Entry Type" })).toHaveValue("IN");
-    fireEvent.change(screen.getByRole("textbox", { name: "Entry Type" }), { target: { value: "OUT" } });
-    mounted.rerender(<MemoryRouter><DMRNew /></MemoryRouter>);
-    expect(screen.getByRole("textbox", { name: "Entry Type" })).toHaveValue("OUT");
-  });
-  it("starts blank EntryType at IN and sends the user's changed value", async () => {
-    mocks.apis = [api("/configured/create", "")];
-    mount();
-    expect(screen.getByRole("textbox", { name: "Entry Type" })).toHaveValue("IN");
-    fireEvent.change(screen.getByRole("textbox", { name: "Entry Type" }), { target: { value: "OUT" } });
-    fill();
+    fireEvent.change(screen.getByRole("textbox", { name: "Plant" }), { target: { value: "1000" } });
     fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
-    expect(mocks.submit.mock.calls[0][0].EntryType).toBe("OUT");
+    expect(mocks.submit.mock.calls[0][0].EntryType).toBe("IN");
   });
-  it("defaults response-derived EntryType to IN", () => {
+  it("saves hidden EntryType as IN with header Remarks", async () => {
+    mocks.apis = [api("/sap/example/GateHeader", "")];
+    mount(); fill();
+    fireEvent.change(screen.getByRole("textbox", { name: "Remarks" }), { target: { value: "Invoice checked\nUnload at bay 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toMatchObject({ EntryType: "IN", Remarks: "Invoice checked\nUnload at bay 2" });
+  });
+  it("defaults response-derived hidden EntryType to IN", async () => {
     const configured = api("/configured/create");
     configured.requestHeaderFields = [];
     configured.responseHeaderFields = [{ key: "entry_type", label: "Entry Type", type: "string" }];
     mocks.apis = [configured];
-    mount();
-    expect(screen.getByRole("textbox", { name: "Entry Type" })).toHaveValue("IN");
+    mount(); fill();
+    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0].entry_type).toBe("IN");
   });
   it("sends entered invoice, transport, weights and calculated totals in GateHeader creation", async () => {
     const configured = api();

@@ -39,6 +39,8 @@ interface Props {
   rowClassName?: (row: Record<string, unknown>) => string;
   /** Optional header-cell presentation; undefined retains standard formatting. */
   renderCell?: (row: Record<string, unknown>, column: ColumnDef) => ReactNode;
+  /** Optional header-only column filter, including inferred SAP properties. */
+  columnFilter?: (column: ColumnDef) => boolean;
   rowFilter?: (row: Record<string, unknown>) => boolean;
   mapRow?: (row: Record<string, unknown>) => Record<string, unknown>;
   editAllowed?: (row: Record<string, unknown>) => boolean;
@@ -69,7 +71,7 @@ function formatCell(value: unknown, col: ColumnDef): string {
   }
 }
 
-export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName, renderCell, rowFilter, mapRow, editAllowed, renderActions, actionsAfterColumn }: Props) {
+export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName, renderCell, rowFilter, mapRow, editAllowed, renderActions, actionsAfterColumn, columnFilter }: Props) {
   const { rows: rawRows, loading, error, lastFetched, proxyConfigured, refresh } = useSapProxy(api, schema);
   // Add a derived Total Quantity (sum of line-item Quantity) to each header row.
   const rows = useMemo(() => {
@@ -98,12 +100,12 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
   const hiddenItem = (api.responseItemFields ?? []).filter((f) => f.showInTable === false).map((f) => f.key);
   const columns = useMemo(
     () => {
-      const cols = mergeColumnsWithData(schema.columns, rows as Record<string, unknown>[], hiddenHeader);
+      const cols = mergeColumnsWithData(schema.columns, rows as Record<string, unknown>[], hiddenHeader).filter((column) => !columnFilter || columnFilter(column));
       if (!schema.childKey || cols.some((c) => c.path === "TotalQuantity")) return cols;
       return [...cols, { header: "Total Quantity", path: "TotalQuantity", align: "right" as const }];
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [schema.columns, rows],
+    [schema.columns, rows, columnFilter],
   );
   const childColumns = useMemo(() => {
     if (!schema.childKey) return schema.childColumns;

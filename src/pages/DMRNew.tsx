@@ -6,7 +6,7 @@ import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrAttachment } from "@/hooks/useDmrAttachment";
 import { DmrOcrFiles } from "@/components/DmrOcrFiles";
 import { recordReceiptEvent } from "@/lib/receiptHistory";
-import { dmrEntryFields, dmrEntryItems, dmrHeaderDefaults, dmrOcrHeader, isDmrHeaderWeight, isTransportModeField, TRANSPORT_MODES } from "@/lib/dmrEntryForm";
+import { dmrEntryFields, dmrWritableHeaderFields, isEntryTypeField, isRemarksField, dmrEntryItems, dmrHeaderDefaults, dmrOcrHeader, isDmrHeaderWeight, isTransportModeField, TRANSPORT_MODES } from "@/lib/dmrEntryForm";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { vehicleDateTimePair, updateVehicleDateTime } from "@/lib/dmrVehicleDateTime";
 import { DmrVehicleDateTimeField } from "@/components/DmrVehicleDateTimeField";
@@ -32,6 +32,7 @@ import { useSapPoLookup } from "@/hooks/useSapPoLookup";
 import { inr } from "@/lib/format";
 import { missingRequired } from "@/lib/fieldState";
 import { lowConfidenceKeys } from "@/lib/llmSettings";
+import { Textarea } from "@/components/ui/textarea";
 import { QuantityInput } from "@/components/ui/quantity-input";
 import { invalidQuantityFields, isQuantityField, isValidQuantity } from "@/lib/quantity";
 
@@ -209,18 +210,18 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const [derivedHeaderFields, setDerivedHeaderFields] = useState<FieldDef[] | null>(null);
   const [derivedItemFields, setDerivedItemFields] = useState<FieldDef[] | null>(null);
 
-  const headerFieldsRaw = (
+  const headerFieldsRaw = dmrWritableHeaderFields((
     derivedHeaderFields ??
     api?.requestHeaderFields ??
     []
-  ).filter((f) => f.showInForm !== false && f.key);
+  ).filter((f) => f.key && (f.showInForm !== false || (receiptType === "DMR" && isEntryTypeField(f.key)))), receiptType === "DMR" && isGateCreate(api?.endpoint, api?.childKey));
   const itemFieldsRaw = (
     derivedItemFields ??
     api?.requestItemFields ??
     []
   ).filter((f) => f.showInForm !== false && f.key);
-  // Show every configured field exactly as set up on the API (no hiding).
-  const formFields = dmrEntryFields(headerFieldsRaw, GATE_AMOUNT_KEYS);
+  // Retain hidden contract values separately from visible fields.
+  const formFields = dmrEntryFields(headerFieldsRaw, GATE_AMOUNT_KEYS, receiptType === "DMR");
   const headerFields = formFields.headerFields;
   const itemFields = itemFieldsRaw.filter((field) => !isDmrHeaderWeight(field.key));
 
@@ -637,7 +638,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                       const pair = vehicleDateTimePair(field, row);
                       if (row.some((candidate) => vehicleDateTimePair(candidate, row)?.time.key === field.key)) return null;
                       return (
-                      <div key={field.key} className="min-w-0">
+                      <div key={field.key} className={isRemarksField(field.key) ? "min-w-0 sm:col-span-2 lg:col-span-4" : "min-w-0"}>
                         {pair ? (
                           <DmrVehicleDateTimeField pair={pair} date={header[pair.date.key]} time={header[pair.time.key]}
                             attempted={attempted} lowConfidence={lowConfidence.includes(pair.date.key) || lowConfidence.includes(pair.time.key)}
@@ -695,7 +696,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                   </div>
                 ))}
                 {formFields.extras.length > 0 && <Grid>
-                  {formFields.extras.map((field) => (
+                  {formFields.extras.filter((field) => field.showInForm !== false).map((field) => (
                     <Field key={field.key} label={`${field.label || field.key}${field.required ? " *" : ""}`}>
                       <FieldInput field={field} fieldError={field.key === invoiceCheck.invoiceKey && invoiceCheck.invalid ? invoiceCheck.message : undefined}
                         fieldStatus={field.key === invoiceCheck.invoiceKey && invoiceCheck.checking ? invoiceCheck.message : undefined}
@@ -887,6 +888,13 @@ function FieldInput({
         {TRANSPORT_MODES.map((mode) => <SelectItem key={mode} value={mode}>{mode}</SelectItem>)}
       </SelectContent>
     </Select>{error}{confidenceWarning}</>;
+  }
+
+  if (isRemarksField(field.key)) {
+    return <><Textarea data-dmr-field={field.key} aria-label={field.label || field.key}
+      aria-invalid={invalid} aria-describedby={describedBy} value={String(v)}
+      onChange={(event) => onChange(event.target.value)} rows={3}
+      className={`min-w-0 w-full text-sm ${confidenceClass}`} />{error}{confidenceWarning}</>;
   }
 
   if (quantity) {

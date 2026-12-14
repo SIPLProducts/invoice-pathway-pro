@@ -3,6 +3,15 @@ import type { FieldDef } from "./sapApisStore";
 type Row = Record<string, string | number | boolean>;
 const normalize = (key: string) => key.toLowerCase().replace(/[\s_\-./]+/g, "");
 export const TRANSPORT_MODES = ["ROAD", "WATER", "AIR", "SEA WATER"] as const;
+export const isEntryTypeField = (key: string) => normalize(key) === "entrytype";
+export const isRemarksField = (key: string) => normalize(key) === "remarks";
+
+/** Extend only the verified GateHeader contract, never unrelated configured services. */
+export function dmrWritableHeaderFields(fields: FieldDef[], gateHeader: boolean): FieldDef[] {
+  if (!gateHeader || fields.some((field) => isRemarksField(field.key))) return fields;
+  return [...fields, { key: "Remarks", label: "Remarks", type: "string", showInForm: true }];
+}
+
 export const isTransportModeField = (key: string) => normalize(key) === "modeoftransport";
 const weightKeys = new Set(["grossweight", "netweight"]);
 export const isDmrHeaderWeight = (key: string) => weightKeys.has(normalize(key));
@@ -25,16 +34,17 @@ const rows: Array<Array<[string, string, FieldDef["type"]?]>> = [
   [["lr_no", "LR Number"], ["lr_date", "LR Date", "date"], ["vehicle_report_date", "Vehicle Report Date", "date"], ["vehicle_report_time", "Vehicle Report Time", "time"], ["vehicle_release_date", "Vehicle Release Date", "date"], ["vehicle_release_time", "Vehicle Release Time", "time"]],
   [["eway_bill_no", "E-Way Bill Number"], ["eway_bill_date", "E-Way Bill Date", "date"], ["weighment_ticket_no", "Weight Ticket Number"], ["gross_weight", "Gross Weight", "number"]],
   [["net_weight", "Net Weight", "number"], ["received_date", "Received Date", "date"], ["received_by", "Received By"], ["unloading_location", "Unloading Location"]],
+  [["remarks", "Remarks"]],
 ];
 const aliases: Record<string, string[]> = {
   gateid: ["GateNo", "GateEntryNo"], vendor: ["VendorCode"], gst: ["GstNumber", "Gstin", "VendorGst"],
   invoiceno: ["InvoiceNumber"], lrno: ["LrNumber"], ewaybillno: ["EWayBillNumber"], weighmentticketno: ["WeighmentTicketNumber"],
 };
 
-export function dmrEntryFields(configured: FieldDef[], amountKeys: readonly string[]) {
-  const available = configured.filter((field) => field.key && field.showInForm !== false);
+export function dmrEntryFields(configured: FieldDef[], amountKeys: readonly string[], hideEntryType = false) {
+  const available = configured.filter((field) => field.key && (field.showInForm !== false || (hideEntryType && isEntryTypeField(field.key))));
   const used = new Set<string>();
-  const grouped = rows.map((row) => row.map(([key, label, type = "string"]) => {
+  const grouped = rows.filter((row) => row[0][0] !== "remarks" || hideEntryType || available.some((field) => isRemarksField(field.key))).map((row) => row.map(([key, label, type = "string"]) => {
     // The lookup uses its own independent PO/OBD values.
     if (key === "po_number") return { key, label, type, sendToSap: false };
     const exact = available.find((field) => field.key === key);
@@ -43,7 +53,8 @@ export function dmrEntryFields(configured: FieldDef[], amountKeys: readonly stri
     if (match) used.add(match.key);
     return match ? { ...match, label } : { key, label, type, showInForm: true, sendToSap: false };
   }));
-  const extras = available.filter((field) => !used.has(field.key) && !amountKeys.includes(field.key) && !["ponumber", "obdnumber"].includes(normalize(field.key)));
+  const extras = available.filter((field) => !used.has(field.key) && !amountKeys.includes(field.key) && !["ponumber", "obdnumber"].includes(normalize(field.key)))
+    .map((field) => hideEntryType && isEntryTypeField(field.key) ? { ...field, required: false, showInForm: false } : field);
   return { rows: grouped, extras, headerFields: [...grouped.flat(), ...extras, ...available.filter((field) => amountKeys.includes(field.key))] };
 }
 

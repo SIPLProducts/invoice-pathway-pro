@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dmrEntryFields, dmrEntryItems, dmrHeaderDefaults, dmrOcrFields, dmrOcrHeader, isTransportModeField, TRANSPORT_MODES } from "./dmrEntryForm";
+import { dmrEntryFields, dmrWritableHeaderFields, dmrEntryItems, dmrHeaderDefaults, dmrOcrFields, dmrOcrHeader, isTransportModeField, TRANSPORT_MODES } from "./dmrEntryForm";
 import { buildGateCreatePayload } from "./gateCreatePayload";
 
 describe("DMR EntryType initialization", () => {
@@ -61,5 +61,24 @@ describe("invoice PO transfer", () => {
     const fields = dmrEntryFields([{ key: "Plant", label: "Plant", type: "string", required: true }], []);
     expect(fields.headerFields.find((field) => field.key === "Plant")).toMatchObject({ key: "Plant", required: true });
     expect(fields.headerFields.some((field) => field.key === "plant")).toBe(false);
+  });
+});
+
+describe("DMR hidden contract fields and Remarks", () => {
+  it("keeps hidden EntryType initialized without an invisible required rule", () => {
+    const fields = dmrEntryFields([{ key: "EntryType", label: "EntryType", type: "string", required: true }], [], true).headerFields;
+    expect(fields.find(field => field.key === "EntryType")?.required).toBe(false);
+    expect(buildGateCreatePayload(dmrHeaderDefaults({ EntryType: "" }, fields, "DMR"), []).EntryType).toBe("IN");
+  });
+  it.each(["Remarks", "remarks"])("maps %s header Remarks separately from item Remarks", key => {
+    const fields = dmrWritableHeaderFields([{ key, label: "Remarks", type: "string" }], true);
+    expect(fields.filter(field => field.key.toLowerCase() === "remarks")).toHaveLength(1);
+    const layout = dmrEntryFields(fields, []);
+    expect(layout.rows.flat().find(field => field.label === "Remarks")?.key).toBe(key);
+    expect(buildGateCreatePayload({ [key]: "Header note\nBay 2" }, [{ Material: "M1", Remarks: "Line note" }])).toMatchObject({ Remarks: "Header note\nBay 2", _Item: [{ Remarks: "Line note" }] });
+  });
+  it("extends only the verified GateHeader contract", () => {
+    expect(dmrWritableHeaderFields([], true)).toEqual([{ key: "Remarks", label: "Remarks", type: "string", showInForm: true }]);
+    expect(dmrWritableHeaderFields([], false)).toEqual([]);
   });
 });

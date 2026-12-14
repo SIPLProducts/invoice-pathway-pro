@@ -174,6 +174,7 @@ export type Database = {
           linked_at: string | null
           mime_type: string
           object_path: string
+          receipt_type: string
           size_bytes: number
           uploaded_by: string
         }
@@ -186,6 +187,7 @@ export type Database = {
           linked_at?: string | null
           mime_type: string
           object_path: string
+          receipt_type?: string
           size_bytes: number
           uploaded_by?: string
         }
@@ -197,6 +199,7 @@ export type Database = {
           linked_at?: string | null
           mime_type?: string
           object_path?: string
+          receipt_type?: string
           size_bytes?: number
           uploaded_by?: string
         }
@@ -1017,6 +1020,7 @@ export type Database = {
           linked_at: string | null
           mime_type: string
           object_path: string
+          receipt_type: string
           size_bytes: number
           uploaded_by: string
         }

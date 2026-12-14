@@ -5,7 +5,7 @@ This update adds All DMR’s Plant filter, places History beside Status, and sav
 ## Install safely
 
 1. Back up the target database **and its persistent storage files**. Preserve existing Compose files, environment files, volumes, ports, certificates and PMS/Quality services.
-2. Review the target’s migration history/schema against the packaged prerequisites through 0023. Apply only the missing prerequisites, then apply `migrations/incremental/0024_dmr_invoice_attachments.sql` and `0025_serialize_dmr_invoice_cleanup.sql` once, in that order using the existing database deployment procedure. Do not replay the baseline or blindly run every migration.
+2. Review the target’s migration history/schema against the packaged prerequisites through 0023. Apply only the missing prerequisites, then apply `migrations/incremental/0024_dmr_invoice_attachments.sql` and `0025_serialize_dmr_invoice_cleanup.sql` once, in that order using the existing database deployment procedure. For DSR/DER invoice support, also apply `0031_receipt_invoice_attachment_types.sql` after the target is verified through 0030. Do not replay the baseline or blindly run every migration.
 3. Confirm the existing Storage service is healthy and its object files live on a persistent, backed-up volume. Database backups contain metadata, not the actual invoice bytes. Do not start a second storage stack against existing volumes.
 4. Create **dmr-invoices** as a **private** bucket through the target Storage API—not SQL—with:
    - file size limit: **20971520 bytes (20 MB)**;
@@ -31,19 +31,20 @@ If the bucket already exists, inspect it through the same API and update that bu
 
 ## Behavior and recovery
 
-- A selected invoice uploads before Save DMR sends anything to SAP. Upload failure prevents that SAP attempt.
-- The original OCR file is retained when moving into Create DMR. Manual entry can attach, replace or remove an invoice.
-- After SAP success the private upload links to the exact returned ID. If linking fails, **DMR saved; attachment pending** blocks another SAP save and **Retry attachment** retries only application bookkeeping. Recovery stores only the attachment/DMR IDs in that signed-in user’s browser.
+- A selected invoice uploads before Save DMR, Save DSR or Save DER sends anything to SAP. Upload failure prevents that SAP attempt.
+- Original OCR files are retained when moving into Create DMR and when switching among its DMR/DSR/DER tabs. The Create screen shows those originals read-only.
+- After SAP success the private upload links to the exact returned ID and matching receipt type. If linking fails, **receipt saved; attachment pending** blocks another SAP save and **Retry attachment** retries only application bookkeeping. Recovery stores only attachment/receipt IDs in separate signed-in-user storage for each type.
 - Files are optional. Browser drafts remain form-only; unsaved local files must be selected again after a full reload. Old invoices that were never stored cannot be recovered automatically.
 - Finalized invoices are read-only evidence. Users with DMR view permission can view/download them through the History three-dot menu, using expiring signed access. Staged invoices are private to their uploader; only unlinked staging can be removed by that uploader.
 - Retain staged-upload metadata alongside its object for recoverable incomplete saves. Administrators should review abandoned stages under their normal retention policy; do not delete them blindly or remove linked evidence. There is no automatic retention schedule in this update.
 
 ## Changed deployment and application files
 
-- Database: `drizzle/migrations/0024_dmr_invoice_attachments.sql`, `drizzle/migrations/0025_serialize_dmr_invoice_cleanup.sql`, generated migration metadata and application types; byte-exact copy under `deployment/Backend/migrations/incremental/`; refreshed `SHA256SUMS`.
+- Database: `drizzle/migrations/0024_dmr_invoice_attachments.sql`, `0025_serialize_dmr_invoice_cleanup.sql`, `0031_receipt_invoice_attachment_types.sql`, generated migration metadata and application types; byte-exact copies under `deployment/Backend/migrations/incremental/`; refreshed `SHA256SUMS`.
 - All DMR/table: `src/pages/SapGateEntries.tsx`, `src/components/SapLiveTable.tsx`, `src/components/DmrRowActions.tsx`, `src/hooks/useDmrPlants.ts`, `src/lib/dmrPlantFilter.ts`.
 - Invoice flow: `src/pages/OCRCapture.tsx`, `src/components/OcrCaptureCard.tsx`, `src/pages/DMRNew.tsx`, `src/hooks/useDmrAttachment.ts`, `src/lib/dmrAttachments.ts`, `src/lib/dmrInvoiceFileRules.ts`, `src/components/DmrInvoiceUpload.tsx`, `src/components/DmrAttachmentsDialog.tsx`.
-- Tests: `src/lib/dmrPlantFilter.test.ts`, `src/lib/dmrInvoiceFileRules.test.ts`, `src/test/dmrAttachmentFlow.test.tsx`, `src/test/dmrAttachmentSubmit.test.tsx`, `src/test/dmrAttachments.sql`; existing DMR form regressions updated to isolate the optional attachment dependency.
+- Shared fields and drafts: `src/lib/dmrEntryForm.ts`, `src/lib/dmrDraft.ts`, `src/hooks/useDmrDraft.ts`.
+- Tests: `src/lib/dmrPlantFilter.test.ts`, `src/lib/dmrInvoiceFileRules.test.ts`, `src/lib/dmrDraft.test.ts`, `src/lib/dmrAttachmentTransfers.test.ts`, `src/test/dmrAttachmentFlow.test.tsx`, `src/test/dmrAttachmentSubmit.test.tsx`, `src/test/dmrAttachments.sql`, `src/test/receiptEntry.test.tsx`; existing DMR form regressions updated for all receipt tabs.
 - Guidance: this document, `deployment/Backend/README.md`, `src/lib/AGENTS.md`, and `roadmap.md`.
 
 ## Verification

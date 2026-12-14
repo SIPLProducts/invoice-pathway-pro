@@ -2,7 +2,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { newUuid } from './uuid';
 import { invoiceFileError } from './dmrInvoiceFileRules';
 import type { Tables } from '@/integrations/supabase/types';
+import type { ReceiptType } from './receiptEntry';
 export type InvoiceAttachment = Tables<'dmr_invoice_attachments'>;
+export type PendingInvoice = { id: string; gateId: string; ids?: string[] };
 export const INVOICE_BUCKET = 'dmr-invoices';
 const transfers = new Map<string, { userId: string; files: File[] }>();
 export function transferInvoice(userId: string, file: File | File[]): string {
@@ -21,13 +23,34 @@ export function transferredInvoices(userId: string, token?: string): File[] {
   return staged?.userId === userId ? [...staged.files] : [];
 }
 export function clearInvoiceTransfer(token?: string) { if (token) transfers.delete(token); }
-export async function stageInvoice(file: File, userId: string): Promise<InvoiceAttachment> {
+export const invoicePendingKey = (userId: string, receiptType: ReceiptType = 'DMR') => `${receiptType.toLowerCase()}.invoicePending.v1:${userId}`;
+export function pendingInvoiceAttachment(store: Pick<Storage, 'getItem'>, userId: string, receiptType: ReceiptType = 'DMR'): PendingInvoice | null {
+  try {
+    const value: unknown = JSON.parse(store.getItem(invoicePendingKey(userId, receiptType)) || 'null');
+    if (value && typeof value === 'object' && 'id' in value && 'gateId' in value && typeof value.id === 'string' && typeof value.gateId === 'string') {
+      const ids = 'ids' in value && Array.isArray(value.ids) && value.ids.every(id => typeof id === 'string') ? value.ids : undefined;
+      return { id: value.id, gateId: value.gateId, ...(ids ? { ids } : {}) };
+    }
+  } catch { /* An unreadable recovery value must not become an attachment. */ }
+  return null;
+}
+export function setPendingInvoice(store: Pick<Storage, 'setItem'>, userId: string, pending: PendingInvoice, receiptType: ReceiptType = 'DMR') {
+  store.setItem(invoicePendingKey(userId, receiptType), JSON.stringify(pending));
+}
+export function movePendingInvoiceType(store: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, userId: string, from: ReceiptType, to: ReceiptType) {
+  if (from === to || pendingInvoiceAttachment(store, userId, to)) return;
+  const pending = pendingInvoiceAttachment(store, userId, from);
+  if (!pending) return;
+  setPendingInvoice(store, userId, pending, to);
+  store.removeItem(invoicePendingKey(userId, from));
+}
+export async function stageInvoice(file: File, userId: string, receiptType: ReceiptType = 'DMR'): Promise<InvoiceAttachment> {
   const problem = invoiceFileError(file);
   if (problem) throw new Error(problem);
   const id = newUuid();
   const object_path = `${userId}/${id}/invoice`;
   const saved = await supabase.from('dmr_invoice_attachments').insert({ id, uploaded_by: userId, object_path,
-    file_name: file.name, mime_type: file.type, size_bytes: file.size }).select('*').single();
+    file_name: file.name, mime_type: file.type, size_bytes: file.size, receipt_type: receiptType }).select('*').single();
   if (saved.error) throw saved.error;
   const upload = await supabase.storage.from(INVOICE_BUCKET).upload(object_path, file, { contentType: file.type, upsert: false });
   if (upload.error) {
@@ -44,10 +67,10 @@ export async function removeStagedInvoice(staged: InvoiceAttachment) {
   const result = await supabase.from('dmr_invoice_attachments').delete().eq('id', staged.id).is('gate_id', null);
   if (result.error) throw result.error;
 }
-export async function finalizeInvoice(id: string, gateId: string) {
-  if (!gateId.trim()) throw new Error('SAP did not return the DMR ID. Keep this page open and contact your administrator; do not save the DMR again.');
-  // Recover bookkeeping only, never the SAP create. The RPC verifies receipt ownership.
-  const receipt = await supabase.from('receipt_records').insert({ gate_id: gateId, receipt_type: 'DMR' });
+export async function finalizeInvoice(id: string, gateId: string, receiptType: ReceiptType = 'DMR') {
+  if (!gateId.trim()) throw new Error(`SAP did not return the ${receiptType} ID. Keep this page open and contact your administrator; do not save the ${receiptType} again.`);
+  // Recover bookkeeping only, never the SAP create. The RPC verifies receipt ownership and type.
+  const receipt = await supabase.from('receipt_records').insert({ gate_id: gateId, receipt_type: receiptType });
   if (receipt.error && receipt.error.code !== '23505') throw receipt.error;
   const result = await supabase.rpc('finalize_dmr_invoice_attachment', { _attachment: id, _gate: gateId });
   if (result.error) throw result.error;

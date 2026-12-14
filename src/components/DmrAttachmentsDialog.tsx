@@ -37,7 +37,7 @@ export function DmrAttachmentsDialog({ gateId, onClose }: { gateId: string; onCl
   };
   return <Dialog open onOpenChange={open => !open && onClose()}><DialogContent className="max-h-[85dvh] overflow-auto">
     <DialogHeader><DialogTitle>Invoice attachments — {gateId}</DialogTitle><DialogDescription>Saved invoices</DialogDescription></DialogHeader>
-    {loading ? <p role="status">Loading attachments…</p> : error ? <div role="alert"><p>Attachments could not be loaded.</p><Button variant="outline" onClick={() => setVersion(v => v + 1)}>Retry</Button></div> : !rows.length ? <p className="text-sm text-muted-foreground">No invoice attachments saved for this DMR.</p> :
+    {loading ? <p role="status">Loading attachments…</p> : error ? <div role="alert"><p>Attachments could not be loaded.</p><Button variant="outline" onClick={() => setVersion(v => v + 1)}>Retry</Button></div> : !rows.length ? <p className="text-sm text-muted-foreground">No invoice attachments saved for this receipt.</p> :
       <ul className="space-y-3">{rows.map(row => <li key={row.id} className="border-b pb-3">
         <div className="flex min-w-0 items-start gap-2"><Paperclip className="mt-1 h-4 w-4 shrink-0" /><div className="min-w-0"><p className="break-all font-medium">{row.file_name}</p><p className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString()} · {(row.size_bytes / 1024).toFixed(0)} KB</p></div></div>
         <div className="mt-2 flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={!!busy} onClick={() => void view(row)}><Eye className="h-4 w-4" />View</Button>

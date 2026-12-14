@@ -73,7 +73,7 @@ export default function OCRCapture() {
           if (scope && (code && code !== scope.plant?.code || items.some(item => scopePlantValue(item) && scopePlantValue(item) !== scope.plant?.code))) {
             toast.error('This invoice belongs to a different plant. Select its assigned plant before continuing.'); return;
           }
-          navigate("/dmr/new", { state: { receiptType, invoiceToken: receiptType === "DMR" && user ? transferInvoice(user.id, files) : undefined, ocr: { header, items, confidence, confidenceThreshold, highlightLowConfidence } } });
+          navigate("/dmr/new", { state: { receiptType, invoiceToken: user ? transferInvoice(user.id, files) : undefined, ocr: { header, items, confidence, confidenceThreshold, highlightLowConfidence } } });
         }}
       />
     </>

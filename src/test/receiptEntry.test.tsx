@@ -88,11 +88,17 @@ describe("M2 receipt forms", () => {
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
     expect(mocks.submit.mock.calls[0][0].EntryType).toBe("IN");
   });
-  it("saves hidden EntryType as IN with header Remarks", async () => {
-    mocks.apis = [api("/sap/example/GateHeader", "")];
-    mount(); fill();
+  it.each(["DMR", "DSR", "DER"] as const)("%s shows the same fields and saves hidden EntryType as IN with header Remarks", async (type) => {
+    const configured = api("/sap/example/GateHeader", "");
+    configured.requestHeaderFields?.push({ key: "VehicleNo", label: "Vehicle Number", type: "string" });
+    mocks.apis = [configured];
+    mount(); await choose(type);
+    expect(screen.queryByRole("textbox", { name: "EntryType" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Vehicle Number" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Remarks" })).toBeInTheDocument();
+    fill();
     fireEvent.change(screen.getByRole("textbox", { name: "Remarks" }), { target: { value: "Invoice checked\nUnload at bay 2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
     expect(mocks.submit.mock.calls[0][0]).toMatchObject({ EntryType: "IN", Remarks: "Invoice checked\nUnload at bay 2" });
   });

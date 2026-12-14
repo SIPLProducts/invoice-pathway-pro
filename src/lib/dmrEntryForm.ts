@@ -16,9 +16,8 @@ export const isTransportModeField = (key: string) => normalize(key) === "modeoft
 const weightKeys = new Set(["grossweight", "netweight"]);
 export const isDmrHeaderWeight = (key: string) => weightKeys.has(normalize(key));
 
-/** Initial defaults only; OCR, drafts and subsequent edits retain their values. */
-export function dmrHeaderDefaults(row: Row, fields: FieldDef[], receiptType: string): Row {
-  if (receiptType !== "DMR") return row;
+/** Initial defaults for every receipt tab; OCR, drafts and subsequent edits retain their values. */
+export function dmrHeaderDefaults(row: Row, fields: FieldDef[], _receiptType: string): Row {
   const next = { ...row };
   for (const field of fields) {
     if (normalize(field.key) === "entrytype" && !String(next[field.key] ?? "").trim()) next[field.key] = "IN";

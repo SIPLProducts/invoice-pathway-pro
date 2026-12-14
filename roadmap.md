@@ -1,3 +1,10 @@
+# Same fields in DMR, DSR and DER tabs
+- [x] Keep the existing tabs and show identical fields, including Vehicle Number beside Remarks and hidden EntryType with its saved value.
+- [x] Add type-scoped Save Draft and OCR invoice attachments, preserving existing DMR drafts, pending recovery, private storage and one-create retry safeguards.
+- [x] Apply and package migration 0031 for same-type invoice finalization; 91 focused tests, TypeScript and 12 deployment checks passed.
+- [ ] Verify the signed-in desktop/mobile DMR, DSR and DER flows with simulated SAP and attachment responses.
+- [ ] Quality/Production frontend and migration installation waits on the operator; no middleware or function changes.
+
 # User Plant and Roles checkbox dropdowns
 - [x] Add Select all and Unselect all to Plant, Roles and each plant's role dropdown, preserving assignment cleanup and disabled options.
 - [x] Verified 15 focused tests and signed-in 951×495 / 390×844 checks with simulated requests: bulk select/clear, individual and keyboard toggles, exact saved pairs and Edit readback; no runtime errors or real user changes.

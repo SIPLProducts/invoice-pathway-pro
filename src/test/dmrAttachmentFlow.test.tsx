@@ -28,7 +28,7 @@ describe('DMR attachment lifecycle', () => {
     await act(async () => { await result.current.select(file); });
     await act(async () => { await result.current.prepare(); await result.current.prepare(); });
     expect(mocks.stage).toHaveBeenCalledTimes(1);
-    expect(mocks.stage).toHaveBeenCalledWith(file, 'user-a');
+    expect(mocks.stage).toHaveBeenCalledWith(file, 'user-a', 'DMR');
   });
   it('keeps upload failure retryable without recording SAP success', async () => {
     mocks.stage.mockRejectedValueOnce(new Error('Storage unavailable'));
@@ -55,7 +55,7 @@ describe('DMR attachment lifecycle', () => {
     const { result } = renderHook(() => useDmrAttachment(true));
     expect(result.current.pending?.gateId).toBe('G123');
     await act(async () => { expect(await result.current.retry()).toBe(true); });
-    expect(mocks.finish.mock.calls).toEqual([['attachment-1', 'G123'], ['attachment-1', 'G123']]);
+    expect(mocks.finish.mock.calls).toEqual([['attachment-1', 'G123', 'DMR'], ['attachment-1', 'G123', 'DMR']]);
     expect(mocks.stage).toHaveBeenCalledTimes(1);
     expect(result.current.pending).toBeNull();
     expect(localStorage.getItem('dmr.invoicePending.v1:user-a')).toBeNull();
@@ -95,7 +95,7 @@ describe('multiple DMR originals', () => {
     expect(JSON.parse(localStorage.getItem('dmr.invoicePending.v1:user-a') || '{}')).toEqual({ id: 'attachment-2', gateId: 'G123', ids: ['attachment-2'] });
     mounted.unmount(); const reloaded = renderHook(() => useDmrAttachment(true));
     await act(async () => { expect(await reloaded.result.current.retry()).toBe(true); });
-    expect(mocks.finish.mock.calls).toEqual([['attachment-1','G123'], ['attachment-2','G123'], ['attachment-2','G123']]);
+    expect(mocks.finish.mock.calls).toEqual([['attachment-1','G123','DMR'], ['attachment-2','G123','DMR'], ['attachment-2','G123','DMR']]);
     expect(mocks.stage).not.toHaveBeenCalled(); expect(reloaded.result.current.pending).toBeNull();
   });
   it('appends after cancelled selection and removes one original only', async () => {

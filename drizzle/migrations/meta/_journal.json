@@ -218,6 +218,13 @@
       "when": 1796984361648,
       "tag": "0030_receipt_type_posting_targets",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797239647261,
+      "tag": "0031_receipt_invoice_attachment_types",
+      "breakpoints": true
     }
   ]
 }

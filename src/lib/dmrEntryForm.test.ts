@@ -12,9 +12,11 @@ describe("DMR EntryType initialization", () => {
     const initial = dmrHeaderDefaults({ EntryType: "" }, fields, "DMR");
     expect({ ...initial, ...dmrOcrHeader({ EntryType: "OUT" }, [], fields) }).toEqual({ EntryType: "OUT" });
   });
-  it("does not add unconfigured fields or change other receipt types", () => {
+  it("does not add unconfigured fields and initializes every receipt type", () => {
     expect(dmrHeaderDefaults({}, [], "DMR")).toEqual({});
-    expect(dmrHeaderDefaults({ EntryType: "" }, [{ key: "EntryType", label: "Entry Type", type: "string" }], "DSR")).toEqual({ EntryType: "" });
+    for (const type of ["DMR", "DSR", "DER"]) {
+      expect(dmrHeaderDefaults({ EntryType: "" }, [{ key: "EntryType", label: "Entry Type", type: "string" }], type)).toEqual({ EntryType: "IN" });
+    }
   });
 });
 

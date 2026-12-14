@@ -12,6 +12,18 @@ describe("DMR browser drafts", () => {
     saveDmrDraft(store, "user-1", draft);
     expect(loadDmrDraft(store, "user-1")).toEqual(draft);
   });
+  it("keeps independent DMR, DSR and DER drafts with legacy DMR storage", () => {
+    const store = storage();
+    saveDmrDraft(store, "user-1", draft, "DMR");
+    saveDmrDraft(store, "user-1", { ...draft, id: "dsr-draft", header: { Remarks: "Service note" } }, "DSR");
+    saveDmrDraft(store, "user-1", { ...draft, id: "der-draft", header: { Remarks: "Expense note" } }, "DER");
+    expect(loadDmrDraft(store, "user-1", "DMR")?.id).toBe("draft-1");
+    expect(loadDmrDraft(store, "user-1", "DSR")?.header.Remarks).toBe("Service note");
+    expect(loadDmrDraft(store, "user-1", "DER")?.header.Remarks).toBe("Expense note");
+    expect(store.getItem("dmr.entryDraft.v1:user-1")).toContain("draft-1");
+    expect(store.getItem("dsr.entryDraft.v1:user-1")).toContain("dsr-draft");
+    expect(store.getItem("der.entryDraft.v1:user-1")).toContain("der-draft");
+  });
   it("isolates drafts by signed-in account and updates the same draft slot", () => {
     const store = storage();
     saveDmrDraft(store, "user-1", draft);

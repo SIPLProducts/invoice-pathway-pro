@@ -20,6 +20,7 @@ $$;
 INSERT INTO public.screens VALUES ('70000000-0000-4000-8000-000000000020','dmr');
 \ir ../../drizzle/migrations/0024_dmr_invoice_attachments.sql
 \ir ../../drizzle/migrations/0025_serialize_dmr_invoice_cleanup.sql
+\ir ../../drizzle/migrations/0031_receipt_invoice_attachment_types.sql
 BEGIN;
 INSERT INTO public.profiles(id,user_code,sap_user_id,name,email) VALUES
  ('70000000-0000-4000-8000-000000000001','ATTACH-TEST-1','ATTACH-TEST-1','Attachment test','attachment-test@example.invalid');
@@ -64,6 +65,29 @@ DO $$ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  DELETE FROM public.dmr_invoice_attachments WHERE id='70000000-0000-4000-8000-000000000010';
  IF NOT EXISTS(SELECT 1 FROM public.dmr_invoice_attachments WHERE id='70000000-0000-4000-8000-000000000010') THEN RAISE EXCEPTION 'Finalized evidence deleted'; END IF;
+END $$;
+RESET ROLE;
+INSERT INTO public.receipt_records(gate_id,receipt_type,created_by) VALUES
+ ('AT-DSR-SQL','DSR','70000000-0000-4000-8000-000000000001'),
+ ('AT-DER-SQL','DER','70000000-0000-4000-8000-000000000001');
+INSERT INTO public.dmr_invoice_attachments(id,uploaded_by,object_path,file_name,mime_type,size_bytes,receipt_type) VALUES
+ ('70000000-0000-4000-8000-000000000014','70000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001/70000000-0000-4000-8000-000000000014/invoice','service.pdf','application/pdf',100,'DSR'),
+ ('70000000-0000-4000-8000-000000000015','70000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001/70000000-0000-4000-8000-000000000015/invoice','expense.pdf','application/pdf',100,'DER'),
+ ('70000000-0000-4000-8000-000000000016','70000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001/70000000-0000-4000-8000-000000000016/invoice','mismatch.pdf','application/pdf',100,'DSR');
+INSERT INTO storage.objects(bucket_id,name,metadata) VALUES
+ ('dmr-invoices','70000000-0000-4000-8000-000000000001/70000000-0000-4000-8000-000000000014/invoice','{"size":100,"mimetype":"application/pdf"}'),
+ ('dmr-invoices','70000000-0000-4000-8000-000000000001/70000000-0000-4000-8000-000000000015/invoice','{"size":100,"mimetype":"application/pdf"}');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','70000000-0000-4000-8000-000000000001',true);
+DO $$ BEGIN
+ PERFORM public.finalize_dmr_invoice_attachment('70000000-0000-4000-8000-000000000014','AT-DSR-SQL');
+ PERFORM public.finalize_dmr_invoice_attachment('70000000-0000-4000-8000-000000000015','AT-DER-SQL');
+ IF NOT EXISTS(SELECT 1 FROM public.dmr_invoice_attachments WHERE id='70000000-0000-4000-8000-000000000014' AND gate_id='AT-DSR-SQL' AND receipt_type='DSR') THEN RAISE EXCEPTION 'DSR invoice not linked'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.dmr_invoice_attachments WHERE id='70000000-0000-4000-8000-000000000015' AND gate_id='AT-DER-SQL' AND receipt_type='DER') THEN RAISE EXCEPTION 'DER invoice not linked'; END IF;
+ BEGIN
+  PERFORM public.finalize_dmr_invoice_attachment('70000000-0000-4000-8000-000000000016','AT-DER-SQL');
+  RAISE EXCEPTION 'Mismatched receipt type accepted';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'Your created receipt record with the same type is required' THEN RAISE; END IF; END;
 END $$;
 RESET ROLE;
 UPDATE public.screen_permissions SET can_create=false WHERE id='70000000-0000-4000-8000-000000000004';

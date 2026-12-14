@@ -52,6 +52,8 @@ Back up the actual Quality database first. Compare its migration history AND sch
 
 - `0026_independent_screen_permissions.sql` and `0027_screen_permission_role_union.sql`: separate screen access in module cards, safe initialization from legacy route permissions and additive active-role checks. Apply after 0025 and deploy the matching frontend plus the two changed server functions; follow [SCREEN-PERMISSIONS.md](SCREEN-PERMISSIONS.md).
 
+- `0031_receipt_invoice_attachment_types.sql`: type-tagged private DMR/DSR/DER invoice staging and same-type finalization. For a target verified through 0030, apply this missing migration once and deploy the updated frontend. Existing attachments remain DMR, permissions stay unchanged, and no middleware or function-runner change is needed.
+
 For a database verified complete through **0017**, apply **0018 and 0019 together** using the existing helper from the full repository checkout:
 
 ```bash

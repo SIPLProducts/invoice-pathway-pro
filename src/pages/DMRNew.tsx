@@ -81,10 +81,12 @@ const ITEM_ALIASES: Record<string, string[]> = {
 const HEADER_ALIASES: Record<string, string[]> = {
   vendor: ["vendor", "Vendor"],
   vendorcode: ["Vendor", "vendor"],
-  gst: ["GstNumber", "Gstin", "VendorGst", "VendorGstin"],
-  gstnumber: ["Gst", "Gstin", "VendorGst", "VendorGstin"],
-  gstin: ["Gst", "GstNumber", "VendorGst", "VendorGstin"],
-  vendorgst: ["Gst", "GstNumber", "Gstin", "VendorGstin"],
+  gst: ["GstNumber", "Gstin", "VendorGst", "VendorGstin", "VendorGstNo"],
+  gstnumber: ["Gst", "Gstin", "VendorGst", "VendorGstin", "VendorGstNo"],
+  gstin: ["Gst", "GstNumber", "VendorGst", "VendorGstin", "VendorGstNo"],
+  vendorgst: ["Gst", "GstNumber", "Gstin", "VendorGstin", "VendorGstNo"],
+  vendorgstin: ["Gst", "GstNumber", "Gstin", "VendorGst", "VendorGstNo"],
+  vendorgstno: ["Gst", "GstNumber", "Gstin", "VendorGst", "VendorGstin"],
   vendorname: ["vendor_name", "VendorName"],
   plant: ["Plant"],
 };

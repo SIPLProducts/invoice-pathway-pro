@@ -48,6 +48,7 @@ async function extract(type: string) {
   fireEvent.change(upload, { target: { files: [new File(["invoice"], "invoice.pdf", { type: "application/pdf" })] } });
   fireEvent.click(screen.getByRole("button", { name: "Extract with AI" }));
   await waitFor(() => expect(screen.getByRole("button", { name: `Save ${type}` })).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "PO Number" })).toHaveValue(po));
 }
 async function enter() {
   fireEvent.click(screen.getByRole("button", { name: "Enter" }));
@@ -64,6 +65,24 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M3 OCR and validation flows", () => {
+  it.each(["DMR", "DSR", "DER"])("%s fills Vendor GST from the PO VendorGstNo and validates it", async (type) => {
+    const response = { ...sapLine, vendor: "1000010", vendor_name: "ABC HYDERABAD", VendorGstNo: "36AABCG1234N1ZS" };
+    const { Vendor, GstNumber, ...poResponse } = response;
+    mocks.lookup.mockResolvedValue([poResponse]);
+    mount("/dmr/new", { receiptType: type });
+    fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: po } });
+    await enter();
+    const gst = document.querySelector('[data-dmr-field="GstNumber"]');
+    if (!gst) throw new Error("Vendor GST field missing");
+    expect(gst).toHaveValue("36AABCG1234N1ZS");
+    fireEvent.change(screen.getByRole("textbox", { name: "Quantity" }), { target: { value: "2" } });
+    fireEvent.change(gst, { target: { value: "WRONG" } });
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    expect(mocks.submit).not.toHaveBeenCalled();
+    fireEvent.change(gst, { target: { value: "36AABCG1234N1ZS" } });
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+  });
   it("waits for saved API fields before allowing extraction", () => {
     mocks.apis = []; mount();
     const upload = document.querySelector('input[accept=".pdf,.jpg,.jpeg,.png,.webp"]');

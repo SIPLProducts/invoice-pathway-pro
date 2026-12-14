@@ -5,7 +5,7 @@ export type CheckState = "pass" | "fail" | "unverified";
 export interface ReceiptCheck { label: string; state: CheckState; detail: string }
 const normalize = (key: string) => key.toLowerCase().replace(/[\s_\-./]+/g, "");
 const aliases = {
-  vendor: ["Vendor", "VendorCode"], gst: ["Gst", "Gstin", "GstNumber", "VendorGst", "VendorGstin", "GSTINNumber"],
+  vendor: ["Vendor", "VendorCode"], gst: ["Gst", "Gstin", "GstNumber", "VendorGst", "VendorGstin", "GSTINNumber", "VendorGstNo"],
   po: ["PoNumber"], item: ["PoItem", "PurchaseOrderItem"],
   material: ["Material", "MaterialsCode", "MaterialCode"], unit: ["Unit", "Uom"],
   quantity: ["Quantity", "GoodsReceiptQuantity", "GrQuantity", "Qty"], open: ["OpenQuantity", "OpenQty"],

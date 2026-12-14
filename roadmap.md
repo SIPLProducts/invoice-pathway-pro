@@ -1,3 +1,8 @@
+# Vendor GST PO response mapping
+- [x] Map PO VendorGstNo to the existing Vendor GST field after Vendor Name in DMR, DSR and DER, preserving configured keys and SAP create contracts.
+- [x] Align GST validation with the same response property; 87 focused tests passed and signed-in browser checks verified 36AABCG1234N1ZS in all three tabs with no runtime errors or SAP writes.
+- Quality/Production require the frontend update only; operator deployment remains outside this workspace.
+
 # Controlled refresh and separate Glassy appearance
 - [x] Removed focus/visibility and timed background reloads while retaining screen-entry, explicit Refresh, and real local/cross-tab workflow notifications.
 - [x] Added a browser-persisted Light/Glassy switcher with reference-inspired pastel glass surfaces and complete card borders; Light remains the unchanged default.

@@ -28,7 +28,7 @@ export function dmrHeaderDefaults(row: Row, fields: FieldDef[], _receiptType: st
 
 const rows: Array<Array<[string, string, FieldDef["type"]?]>> = [
   [["plant", "Plant"]],
-  [["po_number", "PO / OBD Number"], ["vendor", "Vendor Code"], ["vendor_name", "Vendor Name"], ["gst", "GST"]],
+  [["po_number", "PO / OBD Number"], ["vendor", "Vendor Code"], ["vendor_name", "Vendor Name"], ["gst", "Vendor GST"]],
   [["gate_id", "Gate No"], ["gate_date", "Gate Date", "date"], ["gate_time", "Gate Time", "time"], ["driver_name", "Driver Name"]],
   [["invoice_no", "DC/Invoice Number"], ["invoice_date", "Invoice Date", "date"], ["mode_of_transport", "Mode of Transport"], ["transporter_name", "Transporter Name"]],
   [["lr_no", "LR Number"], ["lr_date", "LR Date", "date"], ["vehicle_report_date", "Vehicle Report Date", "date"], ["vehicle_report_time", "Vehicle Report Time", "time"], ["vehicle_release_date", "Vehicle Release Date", "date"], ["vehicle_release_time", "Vehicle Release Time", "time"]],
@@ -37,7 +37,7 @@ const rows: Array<Array<[string, string, FieldDef["type"]?]>> = [
   [["vehicle_no", "Vehicle Number"], ["remarks", "Remarks"]],
 ];
 const aliases: Record<string, string[]> = {
-  gateid: ["GateNo", "GateEntryNo"], vendor: ["VendorCode"], gst: ["GstNumber", "Gstin", "VendorGst"],
+  gateid: ["GateNo", "GateEntryNo"], vendor: ["VendorCode"], gst: ["GstNumber", "Gstin", "VendorGst", "VendorGstin", "VendorGstNo"],
   invoiceno: ["InvoiceNumber"], lrno: ["LrNumber"], ewaybillno: ["EWayBillNumber"], weighmentticketno: ["WeighmentTicketNumber"],
   vehicleno: ["VehicleNumber"],
 };

@@ -8,7 +8,7 @@ import type { FieldDef, SapApi } from "@/lib/sapApisStore";
 const mocks = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], submit: vi.fn(), refresh: vi.fn(), loading: false, error: null as { message: string } | null }));
 const field = (key: string, type: FieldDef["type"] = "string"): FieldDef => ({ key, label: key, type });
 const headerFields = [field("Remarks"), field("EntryType"), field("Plant"), field("gate_id"), field("invoice_no"), field("mode_of_transport"), field("sgst", "number"), field("vehicle_report_date", "date"), field("vehicle_report_time", "time")];
-const createApi = { name: "Create DMR ", requestHeaderFields: headerFields } as SapApi;
+const createApi = { name: "Create DMR ", method: "POST", status: "Active", endpoint: "/configured/GateHeader", requestHeaderFields: headerFields } as SapApi;
 const readApi = { name: "Get DMR List", rowKey: "gate_id", childKey: "_Item", proxyPath: "/api/gate/headers", responseHeaderFields: [field("gate_id")], responseItemFields: [field("Material")] } as SapApi;
 const updateApi = { name: "Update DMR Based on Gate ID", keyField: "gate_id", updateEndpoint: "/api/gate/headers/{gate_id}", requestHeaderFields: headerFields } as SapApi;
 

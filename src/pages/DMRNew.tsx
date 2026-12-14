@@ -1,4 +1,5 @@
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
+import { dmrCreateApi } from '@/lib/dmrCreateApi';
 import { newUuid } from '@/lib/uuid';
 import { scopeHasPlant, selectedScopePlants, getUserScope, plantProperty, rowInScope, scopePlantValue, useUserScope, workspacePlantLabel } from '@/lib/userScope';
 import { useAuth } from "@/lib/auth";
@@ -199,21 +200,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   useSapConnection();
   const navigate = useNavigate();
   const apis = useSapApis();
-  // New DMR is always Create_Gate_Service. No dropdown.
-  // Fallback to any gate-shaped API if Create_Gate_Service isn't configured yet.
-  const selectedName = useMemo(() => {
-    const dmr = apis.find((a) => /^\s*create[_ ]?dmr\s*$/i.test(a.name));
-    if (dmr) return dmr.name;
-    const cgs = apis.find((a) => /create[_ ]?gate[_ ]?service/i.test(a.name));
-    if (cgs) return cgs.name;
-    const gate = apis.find((a) => /gate/i.test(a.name));
-    return gate?.name ?? "";
-  }, [apis]);
-
-  const api: SapApi | undefined = useMemo(
-    () => apis.find((a) => a.name === selectedName),
-    [apis, selectedName],
-  );
+  const api = useMemo(() => dmrCreateApi(apis), [apis]);
 
   // If request fields are missing, allow user to derive them from response fields (in-memory only).
   const [derivedHeaderFields, setDerivedHeaderFields] = useState<FieldDef[] | null>(null);
@@ -633,7 +620,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
 
       {!api ? (
         <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
-          No SAP API selected.
+          Create DMR configuration is missing, inactive or ambiguous. Configure one active Create DMR POST API in SAP API Settings.
         </div>
       ) : (
         <div className="space-y-5">
@@ -746,6 +733,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
               </div>
             </Section>
 
+            {itemFields.length === 0 && <MessageInfo destructive={false} summary="Line item fields are not configured."><p>Configure the Create DMR request item fields or response item schema in SAP API Settings. No SAP fields or values will be invented.</p></MessageInfo>}
             {itemFields.length > 0 && (
               <Section title="Line Items (_Item)">
                 <div className="overflow-x-auto">

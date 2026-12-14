@@ -16,7 +16,7 @@ vi.mock("@/components/ui/calendar", () => ({
 }));
 vi.mock("@/lib/sapApisStore", () => ({
   GATE_AMOUNT_KEYS: [],
-  useSapApis: () => [{ name: "Create DMR", endpoint: "/configured/create", requestHeaderFields: [
+  useSapApis: () => [{ name: "Create DMR", method: "POST", status: "Active", endpoint: "/configured/create", requestHeaderFields: [
     { key: "VehicleReportDate", label: "Vehicle Report Date", type: "date", required: true },
     { key: "VehicleReportTime", label: "Vehicle Report Time", type: "time", required: true },
     { key: "VehicleReleaseDate", label: "Vehicle Release Date", type: "date" },

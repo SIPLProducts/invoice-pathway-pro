@@ -55,7 +55,7 @@ async function enter() {
   await waitFor(() => expect(screen.getByRole("button", { name: "Enter" })).not.toBeDisabled());
 }
 beforeEach(() => {
-  mocks.apis = [{ name: "Create DMR", endpoint: "/sap/example/GateHeader", childKey: "_Item", requestHeaderFields: [
+  mocks.apis = [{ name: "Create DMR", method: "POST", status: "Active", endpoint: "/sap/example/GateHeader", childKey: "_Item", requestHeaderFields: [
     { key: "Plant", label: "Plant", type: "string", required: true }, { key: "Vendor", label: "Vendor", type: "string" }, { key: "GstNumber", label: "GST", type: "string" },
   ], requestItemFields: [{ key: "Material", label: "Material", type: "string", required: true }, { key: "Quantity", label: "Quantity", type: "number", required: true }, { key: "Unit", label: "Unit", type: "string" }] } as SapApi];
   mocks.invoke.mockResolvedValue({ data: extracted, error: null }); mocks.lookup.mockResolvedValue([sapLine]);

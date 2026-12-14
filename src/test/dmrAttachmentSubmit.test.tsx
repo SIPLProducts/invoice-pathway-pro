@@ -9,7 +9,7 @@ vi.mock('@/lib/dmrAttachments', async original => ({ ...await original<typeof im
 vi.mock('@/hooks/useDmrDraft', () => ({ useDmrDraft: () => ({ available: false, draft: null, error: '' }) }));
 vi.mock('@/hooks/useDmrInvoiceCheck', () => ({ useDmrInvoiceCheck: () => ({ blocked: false, needsVerification: false }) }));
 vi.mock('@/lib/sapConnection', () => ({ useSapConnection: () => ({}) }));
-vi.mock('@/lib/sapApisStore', () => ({ GATE_AMOUNT_KEYS: [], useSapApis: () => [{ name: 'Create DMR', endpoint: '/configured/create', rowKey: 'GateId', requestHeaderFields: [{ key: 'Plant', label: 'Plant', type: 'string', defaultValue: '0056' }], requestItemFields: [] }] }));
+vi.mock('@/lib/sapApisStore', () => ({ GATE_AMOUNT_KEYS: [], useSapApis: () => [{ name: 'Create DMR', method: "POST", status: "Active", endpoint: '/configured/create', rowKey: 'GateId', requestHeaderFields: [{ key: 'Plant', label: 'Plant', type: 'string', defaultValue: '0056' }], requestItemFields: [] }] }));
 vi.mock('@/hooks/useSapCreate', () => ({ useSapCreate: () => ({ submit: mocks.submit, loading: false, proxyConfigured: true }) }));
 vi.mock('@/hooks/useSapPoLookup', () => ({ useSapPoLookup: () => ({ reset: vi.fn(), lookup: vi.fn(), lines: [], loading: false }) }));
 vi.mock('@/lib/receiptHistory', () => ({ recordReceiptEvent: mocks.history }));

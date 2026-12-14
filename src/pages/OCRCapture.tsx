@@ -3,6 +3,7 @@ import { scopeHasPlant, getUserScope, plantProperty, scopePlantValue } from '@/l
 import { toast } from 'sonner';
 import { useAuth } from "@/lib/auth";
 import { transferInvoice } from "@/lib/dmrAttachments";
+import { dmrCreateApi } from "@/lib/dmrCreateApi";
 import { dmrOcrFields } from "@/lib/dmrEntryForm";
 import { useSapConnection } from "@/lib/sapConnection";
 import { useMemo, useState } from "react";
@@ -25,13 +26,7 @@ export default function OCRCapture() {
   useWorkspaceEdits(false, busy);
 
   // Same API the Create DMR screen uses, so extracted keys match its fields.
-  const api = useMemo(
-    () =>
-      apis.find((a) => /^\s*create[_ ]?dmr\s*$/i.test(a.name)) ??
-      apis.find((a) => /create[_ ]?gate[_ ]?service/i.test(a.name)) ??
-      apis.find((a) => /gate/i.test(a.name)),
-    [apis],
-  );
+  const api = useMemo(() => dmrCreateApi(apis), [apis]);
 
   const pick = (req?: FieldDef[], res?: FieldDef[]) => {
     const r = (req ?? []).filter((f) => f.showInForm !== false && f.key);

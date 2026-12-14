@@ -12,7 +12,7 @@ vi.mock("sonner", () => ({ toast: { error, success: vi.fn() } }));
 vi.mock("@/lib/sapConnection", () => ({ useSapConnection: () => {} }));
 vi.mock("@/lib/sapApisStore", () => ({
   GATE_AMOUNT_KEYS: [],
-  useSapApis: () => [{ name: "Create DMR", endpoint: "/configured/create", requestHeaderFields: [
+  useSapApis: () => [{ name: "Create DMR", method: "POST", status: "Active", endpoint: "/configured/create", requestHeaderFields: [
     { key: "ReceivedDate", type: "date", label: "Received Date", defaultValue: config.date },
   ], requestItemFields: [] }],
 }));

@@ -1,3 +1,4 @@
+import { isRetiredSapApi } from "./dmrCreateApi";
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { refreshGrnPostConfig } from "./grnPostConfig";
@@ -585,7 +586,7 @@ function mergeSeedNonDestructive(existing: SapApi[]): SapApi[] {
  *  UI is never empty. The real Cloud data overwrites this as soon as it loads. */
 function bootstrapState(): SapApi[] {
   const cached = readLocalArray(LOCAL_CACHE_KEY);
-  if (cached && cached.length > 0) return cached;
+  if (cached && cached.length > 0) return cached.filter(api => !isRetiredSapApi(api.name));
   return seed;
 }
 
@@ -595,7 +596,7 @@ let cloudReady = false;
 let cloudReadyPromise: Promise<void> | null = null;
 
 function setState(next: SapApi[], persistCache = true) {
-  state = next;
+  state = next.filter(api => !isRetiredSapApi(api.name));
   if (persistCache) writeLocalCache(next);
   listeners.forEach((l) => l());
 }
@@ -628,11 +629,12 @@ async function fetchAllFromCloud(): Promise<SapApi[]> {
   // Re-hydrate using the stored name as the canonical key.
   // Reserved rows (e.g. "__connection__") hold shared settings, not APIs.
   return rows
-    .filter((r) => !r.name.startsWith("__"))
+    .filter((r) => !r.name.startsWith("__") && !isRetiredSapApi(r.name))
     .map((r) => ({ ...(r.config ?? ({} as SapApi)), name: r.name }));
 }
 
 async function upsertOne(api: SapApi) {
+  if (isRetiredSapApi(api.name)) throw new Error("This SAP API has been permanently retired.");
   const row = { name: api.name, config: api as unknown as never };
   const { error } = await supabase
     .from("sap_api_configs")
@@ -647,7 +649,8 @@ async function deleteOne(name: string) {
 
 async function bulkUpsert(apis: SapApi[]) {
   if (apis.length === 0) return;
-  const payload = apis.map((api) => ({ name: api.name, config: api as unknown as never }));
+  const payload = apis.filter(api => !isRetiredSapApi(api.name)).map((api) => ({ name: api.name, config: api as unknown as never }));
+  if (!payload.length) return;
   const { error } = await supabase.from("sap_api_configs").upsert(payload as never, { onConflict: "name" });
   if (error) throw error;
 }
@@ -948,6 +951,7 @@ export function getSapApi(name: string): SapApi | undefined {
 }
 
 export function addApi(api: SapApi) {
+  if (isRetiredSapApi(api.name)) throw new Error("This SAP API has been permanently retired.");
   // Optimistic update.
   setState([...state, api]);
   ensureCloudReady()
@@ -961,6 +965,7 @@ export function addApi(api: SapApi) {
 }
 
 export function updateApi(originalName: string, api: SapApi) {
+  if (isRetiredSapApi(api.name)) throw new Error("This SAP API has been permanently retired.");
   setState(state.map((a) => (a.name === originalName ? api : a)));
   ensureCloudReady()
     .then(async () => {
@@ -1038,7 +1043,7 @@ export function importApis(json: string): { added: number; replaced: number } {
   const byName = new Map(state.map((a) => [a.name, a] as const));
   const valid: SapApi[] = [];
   for (const api of incoming) {
-    if (!api || typeof api.name !== "string") continue;
+    if (!api || typeof api.name !== "string" || isRetiredSapApi(api.name)) continue;
     if (existingNames.has(api.name)) {
       replaced += 1;
     } else {

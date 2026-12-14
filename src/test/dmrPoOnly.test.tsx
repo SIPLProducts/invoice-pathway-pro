@@ -10,7 +10,7 @@ const { lookup } = vi.hoisted(() => ({ lookup: vi.fn(async () => {}) }));
 vi.mock("@/lib/sapConnection", () => ({ useSapConnection: () => {} }));
 vi.mock("@/lib/sapApisStore", () => ({
   GATE_AMOUNT_KEYS: [],
-  useSapApis: () => [{ name: "Create DMR", endpoint: "/configured/create", requestHeaderFields: [], requestItemFields: [] }],
+  useSapApis: () => [{ name: "Create DMR", method: "POST", status: "Active", endpoint: "/configured/create", requestHeaderFields: [], requestItemFields: [] }],
 }));
 vi.mock("@/hooks/useSapCreate", () => ({ useSapCreate: () => ({ submit: vi.fn(), loading: false, proxyConfigured: true }) }));
 vi.mock("@/hooks/useSapPoLookup", () => ({

@@ -27,3 +27,6 @@
 - Create client identifiers through newUuid, never crypto.randomUUID directly; why: plain-HTTP LAN origins lack the native generator and attachment IDs must stay valid UUIDs.
 
 - Represent admin workspace plants as validated assignment sets with common-role grants, shared membership helpers and set-based read keys; retain one explicit receipt plant and fail closed on empty selection; why: combined reads must not widen write eligibility or allow mixed-plant receipts.
+
+- Resolve receipt creation and OCR through one ambiguity-safe active POST selector; never fall back to Gate readers or updates or invent missing line schemas, because missing settings must not dispatch the wrong SAP operation.
+- Filter retired API names from caches/imports and reject them at database writes, because old clients must not restore unwanted settings.

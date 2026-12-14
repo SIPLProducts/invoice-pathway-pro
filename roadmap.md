@@ -1,3 +1,9 @@
+# Create DMR API safety and permanent API retirement
+- [x] Share active POST-only selection across Create, OCR and saved-header presentation; preserve configured line fields.
+- [x] Apply migration 0033 removing and blocking the two unwanted API names.
+- [x] 119 frontend tests, 3 temporary-table SQL tests and 12 deployment checks passed; signed-in desktop/mobile verified all three line tables, retired settings absent and update-only Save blocked with zero runtime errors or SAP writes.
+- [ ] Quality/Production rollout requires operator server access.
+
 # Quality and Production screen-access consistency
 - [x] Normalize supported operations from checked screen Access for existing and future role grants without disabling RLS or widening unrelated screens; migration 0032 applied to the connected database.
 - [x] Preserve and display the real attachment finalization error across DMR, DSR and DER; retain attachment-only retry.

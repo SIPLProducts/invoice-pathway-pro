@@ -42,7 +42,7 @@ vi.mock("@/hooks/useSapPoLookup", async () => {
 
 function api(endpoint = "/sap/example/GateHeader", entryType?: string): SapApi {
   return {
-    name: "Create DMR", endpoint, childKey: "_Item",
+    name: "Create DMR", method: "POST", status: "Active", endpoint, childKey: "_Item",
     requestHeaderFields: [
       { key: "Plant", label: "Plant", type: "string", required: true },
       ...(entryType !== undefined ? [{ key: "EntryType", label: "Entry Type", type: "string" as const, defaultValue: entryType }] : []),
@@ -78,6 +78,14 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M2 receipt forms", () => {
+  it.each(["DMR", "DSR", "DER"] as const)("%s refuses update-only configuration instead of dispatching SAP creation", async type => {
+    mocks.apis = [{ ...api(), name: "Update DMR Based on Gate ID", method: "PATCH", status: "Active", requestItemFields: [] }];
+    mount();
+    if (type !== "DMR") await choose(type);
+    expect(screen.getByRole("button", { name: `Save ${type}` })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
   it("initializes hidden EntryType when settings arrive after opening", async () => {
     mocks.apis = [];
     const mounted = render(<MemoryRouter><DMRNew /></MemoryRouter>);

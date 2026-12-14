@@ -31,7 +31,7 @@ const existing = { Plant: "2007", Vendor: "001234", InvoiceNo: "INV-007", GateId
 const save = () => screen.getByRole("button", { name: "Save DMR" });
 beforeEach(() => {
   localStorage.clear(); mocks.userId = "draft-user";
-  mocks.apis = [{ name: "Create DMR", endpoint: "/configured/create", requestHeaderFields: [
+  mocks.apis = [{ name: "Create DMR", method: "POST", status: "Active", endpoint: "/configured/create", requestHeaderFields: [
     { key: "Plant", label: "Plant", type: "string" }, { key: "Vendor", label: "Vendor Code", type: "string" }, { key: "InvoiceNo", label: "Invoice", type: "string" },
   ], requestItemFields: [] }, { name: "Get DMR List", endpoint: "/sap/example/Headers", method: "GET", status: "Active", responseHeaderFields: [], rowKey: "gate_id" }] as SapApi[];
   mocks.read.mockResolvedValue([]); mocks.submit.mockResolvedValue({ ok: false, error: "Test rejection" }); mocks.confirm.mockResolvedValue(true);

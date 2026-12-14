@@ -8,7 +8,7 @@ vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'ocr-type-user' } }
 vi.mock('@/lib/sapConnection', () => ({ useSapConnection: () => ({}) }));
 vi.mock('@/lib/workspaceEdits', () => ({ useWorkspaceEdits: () => {} }));
 vi.mock('@/lib/sapApisStore', () => ({ useSapApis: () => [{
-  name: 'Create DMR', endpoint: '/sap/example/GateHeader',
+  name: 'Create DMR', method: "POST", status: "Active", endpoint: '/sap/example/GateHeader',
   requestHeaderFields: [{ key: 'Plant', label: 'Plant', type: 'string' }, { key: 'Remarks', label: 'Remarks', type: 'string' }],
   requestItemFields: [{ key: 'Material', label: 'Material', type: 'string' }],
 }] }));

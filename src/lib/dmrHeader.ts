@@ -32,12 +32,7 @@ export function dmrHeaderKey(row: Row, key: string): string | undefined {
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-/** Same precedence as Create DMR; this does not change its existing selector. */
-export function dmrCreateApi(apis: SapApi[]): SapApi | undefined {
-  return apis.find((api) => /^\s*create[_ ]?dmr\s*$/i.test(api.name))
-    ?? apis.find((api) => /create[_ ]?gate[_ ]?service/i.test(api.name))
-    ?? apis.find((api) => /gate/i.test(api.name));
-}
+export { dmrCreateApi } from "./dmrCreateApi";
 
 export interface DmrHeaderBinding {
   field: FieldDef;

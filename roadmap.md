@@ -1,3 +1,9 @@
+# Selected-tab receipt classification
+- [x] Confirm Save DSR/DER labels and shared SAP API; preserve selected type as app metadata, never infer it from the API name.
+- [x] Added insert-only matching-type recovery, precise conflict errors and user/type-scoped registration-only retries after SAP success; selected tab survives reload and failed registration blocks repeat Save.
+- [x] 118 distinct focused tests passed across type/history/recovery, forms, attachments, drafts, worklists and Dashboard; signed-in intercepted DSR/DER/DMR saves used one shared SAP path and read back exact types in All DMR, with DSR failed-history reload/retry producing no second create, zero runtime errors; desktop/mobile screenshots reviewed and preview build OK. Exact frontend files and LAN diagnostic queries are in deployment/Backend/RECEIPT-CLASSIFICATION.md.
+- [ ] LAN receipts 2007260126/127 are absent from the connected database; diagnosis/correction requires their LAN metadata and original creation evidence. No speculative relabelling.
+
 # Complete Change/Display DMR and Create GRN reads
 - [x] Enable the existing configured multi-page All DMR reader on Change DMR, Display DMR and the Create GRN picker without altering SAP writes or PO eligibility.
 - [x] Verified later-page Change/Display lookup, refresh and failed-page recovery; signed-in intercepted three-page checks found Gate 2007260125 on all three screens with GRN quantity 7 and Received Date preserved, desktop/mobile screenshots reviewed, zero runtime errors or SAP writes; preview build OK.

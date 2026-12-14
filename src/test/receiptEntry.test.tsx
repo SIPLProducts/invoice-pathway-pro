@@ -69,6 +69,7 @@ function fill() {
   fireEvent.change(screen.getByRole("textbox", { name: "Quantity" }), { target: { value: "2.75" } });
 }
 beforeEach(() => {
+  localStorage.clear(); mocks.history.mockResolvedValue(true);
   mocks.apis = [api()];
   mocks.confirm.mockResolvedValue(true);
   mocks.submit.mockResolvedValue({ ok: false, error: "SAP rejected" });
@@ -78,6 +79,20 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M2 receipt forms", () => {
+  it.each(['DSR', 'DER'] as const)('%s registration failure locks SAP save and tab changes; retry registers without another SAP create', async type => {
+    mocks.submit.mockResolvedValue({ ok: true, data: { GateId: '2007260126' } });
+    mocks.history.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    mount(); await choose(type); fill();
+    fireEvent.click(screen.getByRole('button', { name: `Save ${type}` }));
+    await screen.findByRole('button', { name: 'Retry registration' });
+    expect(screen.getByRole('button', { name: `Save ${type}` })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /^DMR / })).toBeDisabled();
+    expect(mocks.success).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry registration' }));
+    await screen.findByText('Saved receipt list');
+    expect(mocks.submit).toHaveBeenCalledTimes(1);
+    expect(mocks.history.mock.calls).toEqual([['2007260126', 'created', { type }, type], ['2007260126', 'created', { type }, type]]);
+  });
   it.each(["DMR", "DSR", "DER"] as const)("%s refuses update-only configuration instead of dispatching SAP creation", async type => {
     mocks.apis = [{ ...api(), name: "Update DMR Based on Gate ID", method: "PATCH", status: "Active", requestItemFields: [] }];
     mount();

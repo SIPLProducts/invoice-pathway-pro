@@ -3,6 +3,7 @@ import { newUuid } from './uuid';
 import { invoiceFileError } from './dmrInvoiceFileRules';
 import type { Tables } from '@/integrations/supabase/types';
 import type { ReceiptType } from './receiptEntry';
+import { ensureReceiptType } from './receiptRegistration';
 export type InvoiceAttachment = Tables<'dmr_invoice_attachments'>;
 export type PendingInvoice = { id: string; gateId: string; ids?: string[] };
 export const INVOICE_BUCKET = 'dmr-invoices';
@@ -78,8 +79,7 @@ export async function removeStagedInvoice(staged: InvoiceAttachment) {
 export async function finalizeInvoice(id: string, gateId: string, receiptType: ReceiptType = 'DMR') {
   if (!gateId.trim()) throw new Error(`SAP did not return the ${receiptType} ID. Keep this page open and contact your administrator; do not save the ${receiptType} again.`);
   // Recover bookkeeping only, never the SAP create. The RPC verifies receipt ownership and type.
-  const receipt = await supabase.from('receipt_records').insert({ gate_id: gateId, receipt_type: receiptType });
-  if (receipt.error && receipt.error.code !== '23505') throw receipt.error;
+  await ensureReceiptType(gateId, receiptType);
   const result = await supabase.rpc('finalize_dmr_invoice_attachment', { _attachment: id, _gate: gateId });
   if (result.error) throw result.error;
   return result.data;

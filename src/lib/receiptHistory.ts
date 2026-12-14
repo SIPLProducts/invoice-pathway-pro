@@ -3,19 +3,27 @@ import { toast } from 'sonner';
 import type { ReceiptType } from './receiptEntry';
 import type { ReceiptEvent } from './receiptWorklist';
 import type { Json } from '@/integrations/supabase/types';
+import { ensureReceiptType } from './receiptRegistration';
+import { notifyReceiptUpdate } from './receiptUpdates';
 /** Await before navigation, but never let app bookkeeping change SAP success. */
 export async function recordReceiptEvent(gateId: string, event: ReceiptEvent, summary: Json = {}, type?: ReceiptType): Promise<boolean> {
   try {
     if (!gateId.trim()) throw new Error('SAP did not return a receipt identifier');
     if (type) {
-      const result = await supabase.from('receipt_records').insert({ gate_id: gateId, receipt_type: type });
-      if (result.error) throw result.error;
+      const existing = await ensureReceiptType(gateId, type);
+      if (existing && event === 'created') {
+        const previous = await supabase.from('receipt_events').select('id').eq('gate_id', gateId).eq('event', 'created').limit(1);
+        if (previous.error) throw previous.error;
+        if (previous.data?.length) { notifyReceiptUpdate(); return true; }
+      }
     }
     const result = await supabase.from('receipt_events').insert({ gate_id: gateId, event, summary });
     if (result.error) throw result.error;
+    notifyReceiptUpdate();
     return true;
-  } catch {
-    toast.warning('SAP succeeded, but receipt type or history could not be recorded.');
+  } catch (error) {
+    const reason = error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' ? error.message : 'Receipt registration failed.';
+    toast.warning('SAP succeeded, but receipt type or history could not be recorded.', { description: reason });
     return false;
   }
 }

@@ -22,6 +22,7 @@
 - Pair each approval level's role with a selected internal user ID and snapshot both for each new round; enforce selected-user decisions through a receipt-scoped server check and row trigger, retain legacy role-only rounds, and keep posting writer permissions unchanged so same-role users cannot substitute for a selected approver.
 
 - Keep DMR/DSR/DER invoices in private storage with user-owned type-tagged staging and idempotent same-type receipt finalization; carry OCR files across receipt-tab switches and persist only type-scoped recovery identifiers so retries cannot repeat SAP creation.
+- Verify duplicate receipt registrations against the saved type without updates; persist user/type-scoped SAP-success recovery before bookkeeping and retry only registration/history, because selected tabs must not silently relabel known receipts or recreate SAP records.
 - Position All DMR History through the optional shared-table action-column hook and apply Plant filtering before paging without replacing configured readers or truncating exports; why: other worklists keep their existing presentation and read contracts.
 - Scope material documents through their own pure helper that derives the plant from the Gate ID prefix only when no plant property exists; why: the service returns no plant, and the shared scope must keep excluding unreadable plants elsewhere.
 - Create client identifiers through newUuid, never crypto.randomUUID directly; why: plain-HTTP LAN origins lack the native generator and attachment IDs must stay valid UUIDs.

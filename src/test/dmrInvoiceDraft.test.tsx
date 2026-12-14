@@ -30,6 +30,7 @@ function fill(invoice = "INV-007", plant = "2007", vendor = "001234") {
 const existing = { Plant: "2007", Vendor: "001234", InvoiceNo: "INV-007", GateId: "2007260101" };
 const save = () => screen.getByRole("button", { name: "Save DMR" });
 beforeEach(() => {
+  mocks.history.mockResolvedValue(true);
   localStorage.clear(); mocks.userId = "draft-user";
   mocks.apis = [{ name: "Create DMR", method: "POST", status: "Active", endpoint: "/configured/create", requestHeaderFields: [
     { key: "Plant", label: "Plant", type: "string" }, { key: "Vendor", label: "Vendor Code", type: "string" }, { key: "InvoiceNo", label: "Invoice", type: "string" },

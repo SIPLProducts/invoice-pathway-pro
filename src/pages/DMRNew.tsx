@@ -7,7 +7,7 @@ import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrAttachment } from "@/hooks/useDmrAttachment";
 import { movePendingInvoiceType } from "@/lib/dmrAttachments";
 import { DmrOcrFiles } from "@/components/DmrOcrFiles";
-import { recordReceiptEvent } from "@/lib/receiptHistory";
+import { useReceiptRegistration } from "@/hooks/useReceiptRegistration";
 import { dmrEntryFields, dmrWritableHeaderFields, isEntryTypeField, isRemarksField, dmrEntryItems, dmrHeaderDefaults, dmrOcrHeader, isDmrHeaderWeight, isTransportModeField, TRANSPORT_MODES } from "@/lib/dmrEntryForm";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { vehicleDateTimePair, updateVehicleDateTime } from "@/lib/dmrVehicleDateTime";
@@ -179,7 +179,7 @@ export default function DMRNew() {
       }
       // Discard OCR field values, but retain the original files for the newly selected receipt type.
       const pendingToken = (location.state as { invoiceToken?: string } | null)?.invoiceToken;
-      if (location.state) navigate(location.pathname, { replace: true, state: pendingToken ? { receiptType: next, invoiceToken: pendingToken } : null });
+      navigate(location.pathname, { replace: true, state: { receiptType: next, ...(pendingToken ? { invoiceToken: pendingToken } : {}) } });
       state.current = { dirty: false, busy: false };
       setReceiptType(next);
     } finally {
@@ -187,7 +187,7 @@ export default function DMRNew() {
       setSwitching(false);
     }
   };
-  return <ReceiptEntryForm key={receiptType} receiptType={receiptType} switching={switching} onSwitch={switchType} reportState={reportState} />;
+  return <ReceiptEntryForm key={`${user?.id ?? ''}:${receiptType}`} receiptType={receiptType} switching={switching} onSwitch={switchType} reportState={reportState} />;
 }
 
 function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
@@ -357,7 +357,8 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ocr, api, ocrApplied, itemFields.length]);
 
-  const {can} = useAuth();
+  const {can, user} = useAuth();
+  const registration = useReceiptRegistration(user?.id ?? '', receiptType);
   const canSave = can("dmr_create", "create");
   const { submit, loading, proxyConfigured } = useSapCreate(api ?? null);
   const invoiceCheck = useDmrInvoiceCheck(receiptType === "DMR", apis, header, headerFields);
@@ -371,11 +372,11 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const resetLookup = poLookup.reset;
   useEffect(() => () => resetLookup(), [resetLookup]);
   const dirty = (!!attachment.file || !!attachment.pending || receiptEntryDirty(header, items, initialHeader(headerFields), emptyRowFromFields(itemFields), itemFields.length > 0));
-  useWorkspaceEdits(dirty, loading || preparing || attachment.busy || !!attachment.pending);
-  useEffect(() => { reportState(dirty, loading || preparing || attachment.busy || !!attachment.pending); }, [dirty, loading, preparing, attachment.busy, attachment.pending, reportState]);
+  useWorkspaceEdits(dirty, loading || preparing || attachment.busy || !!attachment.pending || !!registration.pending);
+  useEffect(() => { reportState(dirty, loading || preparing || attachment.busy || !!attachment.pending || !!registration.pending); }, [dirty, loading, preparing, attachment.busy, attachment.pending, registration.pending, reportState]);
 
   const saveDraft = () => {
-    if (!api || !draftStore.available || loading || preparing) return;
+    if (!api || !draftStore.available || loading || preparing || registration.pending) return;
     try {
       const id = newUuid();
       const keys = new Set(headerFields.map((field) => field.key));
@@ -443,7 +444,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
 
   const onSubmit = async () => {
     if (!canSave) { toast.error(`You do not have permission to save ${receiptType}.`); return; }
-    if (!api || loading || poLookup.loading || submitLock.current || attachment.pending || attachment.busy) return;
+    if (!api || loading || poLookup.loading || submitLock.current || attachment.pending || attachment.busy || registration.pending) return;
     if (scope && (!rowInScope({ ...header, _scopeItems: items }, scope, plantKey))) {
       toast.error(`The ${receiptType} and its items must belong to the selected plant.`); return;
     }
@@ -522,18 +523,22 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       gate ? { headerFields: [], itemFields: [], childKey } : { headerFields: headerFieldsRaw, itemFields, childKey },
     );
     if (res.ok) {
-      if (activeDraftId) {
-        try { draftStore.remove(activeDraftId); }
-        catch { toast.error(`${receiptType} was created, but its browser draft could not be removed. Do not save it to SAP again.`); }
-      }
       const d = (res.data as Record<string, unknown> | undefined) ?? {};
       const norm = (k: string) => k.toLowerCase().replace(/_/g, "");
       const want = norm(api.rowKey ?? "GateId");
       const idKey = Object.keys(d).find((k) => norm(k) === want) ?? Object.keys(d).find((k) => norm(k) === "gateid");
       const gateId = idKey ? String(d[idKey] ?? "") : "";
-      // Lock the successful DMR immediately; an attachment retry must never post to SAP.
+      // Lock SAP success before any bookkeeping; recovery can only register this identifier/type.
+      const savedRegistration = registration.markSaved(gateId);
       const savedAttachment = stagedInvoice ? attachment.markSaved(stagedInvoice, gateId) : null;
-      await recordReceiptEvent(gateId, "created", { type: receiptType }, receiptType);
+      if (activeDraftId) {
+        try { draftStore.remove(activeDraftId); }
+        catch { toast.error(`${receiptType} was created, but its browser draft could not be removed. Do not save it to SAP again.`); }
+      }
+      if (!await registration.finish(savedRegistration)) {
+        toast.warning(`${receiptType} saved in SAP; receipt registration pending. Retry registration only.`);
+        return;
+      }
       if (savedAttachment && !await attachment.finish(savedAttachment)) {
         toast.warning(`${receiptType} saved; attachment pending. Retry the attachment only.`);
         return;
@@ -558,6 +563,14 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     } finally { submitLock.current = false; setPreparing(false); }
   };
 
+  const retryRegistration = async () => {
+    const saved = registration.pending;
+    if (!saved || !canSave || !await registration.retry()) return;
+    if (attachment.pending && !await attachment.retry()) return;
+    await alertSuccess(`${saved.receiptType} created`, [{ label: "Gate ID", value: saved.gateId }]);
+    navigate("/dmr/sap-gate-entries");
+  };
+
   return (
     <>
       <Link
@@ -571,7 +584,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         actions={
           <div className="flex shrink-0 flex-nowrap items-center gap-2">
             <Button variant="success" size="sm" onClick={saveDraft}
-              disabled={!api || !draftStore.available || loading || preparing || attachment.busy || !!attachment.pending}>
+              disabled={!api || !draftStore.available || loading || preparing || attachment.busy || !!attachment.pending || !!registration.pending}>
               <Save className="h-4 w-4" />
               Save Draft
             </Button>
@@ -579,7 +592,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
               size="sm"
               variant="success"
               onClick={onSubmit}
-              disabled={!canSave || loading || preparing || poLookup.loading || !api || invoiceCheck.blocked || attachment.busy || !!attachment.pending}
+              disabled={!canSave || loading || preparing || poLookup.loading || !api || invoiceCheck.blocked || attachment.busy || !!attachment.pending || !!registration.pending}
             >
               <Send className="h-4 w-4" />
               {loading ? "Submitting…" : attachment.busy ? "Uploading…" : preparing ? "Checking…" : `Save ${receiptType}`}
@@ -588,10 +601,15 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         }
       />
 
+      {registration.pending && <section role="status" className="mb-4 border-b pb-4">
+        <p className="font-semibold">{registration.pending.receiptType} saved in SAP; receipt registration pending{registration.pending.gateId ? ` — ${registration.pending.gateId}` : ""}</p>
+        <MessageInfo summary="Receipt type registration is pending."><p>{registration.storageError || "The selected receipt type or creation history could not be confirmed. Retry registration only; do not save this receipt to SAP again. A conflicting saved type requires administrator review."}</p></MessageInfo>
+        <Button type="button" variant="success" size="sm" className="mt-2" disabled={!canSave || registration.busy || preparing || !registration.pending.gateId} onClick={() => void retryRegistration()}><RefreshCw className="h-4 w-4" />{registration.busy ? "Registering…" : "Retry registration"}</Button>
+      </section>}
       {attachment.pending && <section role="status" className="mb-4 border-b pb-4">
         <p className="font-semibold">{receiptType} saved; attachment pending{attachment.pending.gateId ? ` — ${attachment.pending.gateId}` : ""}</p>
         <div className="mt-1"><MessageInfo summary="Invoice attachment is pending."><p>{attachment.error || `Use Retry attachment to complete the invoice link. The ${receiptType} is already saved; do not create it again.`}</p></MessageInfo></div>
-        <Button type="button" variant="success" size="sm" className="mt-2" disabled={attachment.busy || preparing || !attachment.pending.gateId} onClick={async () => { if (await attachment.retry()) navigate("/dmr/sap-gate-entries"); }}><RefreshCw className="h-4 w-4" />{attachment.busy ? "Saving attachment…" : "Retry attachment"}</Button>
+        <Button type="button" variant="success" size="sm" className="mt-2" disabled={attachment.busy || preparing || !attachment.pending.gateId || !!registration.pending} onClick={async () => { if (await attachment.retry()) navigate("/dmr/sap-gate-entries"); }}><RefreshCw className="h-4 w-4" />{attachment.busy ? "Saving attachment…" : "Retry attachment"}</Button>
       </section>}
       <DmrOcrFiles files={attachment.files ?? (attachment.file ? [attachment.file] : [])} error={attachment.pending ? "" : attachment.error} />
       {(draftStore.draft || draftStore.error) && <div className="mb-4 flex flex-wrap items-center gap-2 border-b pb-3">
@@ -610,7 +628,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         {RECEIPT_TYPES.map((type) => (
           <Button key={type.id} type="button" role="radio" aria-checked={receiptType === type.id}
             variant={receiptType === type.id ? "default" : "outline"}
-            disabled={loading || preparing || switching} className="h-auto min-h-11 justify-start whitespace-normal px-3 py-2 text-left"
+            disabled={loading || preparing || switching || !!registration.pending || !!attachment.pending} className="h-auto min-h-11 justify-start whitespace-normal px-3 py-2 text-left"
             onClick={() => void onSwitch(type.id)}>
             <span className="font-semibold">{type.id}</span><span className="text-xs">{type.name}</span>
           </Button>

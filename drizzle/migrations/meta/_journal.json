@@ -225,6 +225,13 @@
       "when": 1797239647261,
       "tag": "0031_receipt_invoice_attachment_types",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797265836891,
+      "tag": "0032_normalize_screen_access_operations",
+      "breakpoints": true
     }
   ]
 }

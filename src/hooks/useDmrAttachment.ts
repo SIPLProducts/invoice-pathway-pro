@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import {
-  clearInvoiceTransfer, finalizeInvoice, invoicePendingKey, pendingInvoiceAttachment, removeStagedInvoice,
+  clearInvoiceTransfer, finalizeInvoice, invoiceAttachmentError, invoicePendingKey, pendingInvoiceAttachment, removeStagedInvoice,
   setPendingInvoice, stageInvoice, transferredInvoices, type InvoiceAttachment, type PendingInvoice,
 } from '@/lib/dmrAttachments';
 import { invoiceFileError } from '@/lib/dmrInvoiceFileRules';
@@ -71,7 +71,7 @@ export function useDmrAttachment(receiptTypeOrEnabled: ReceiptType | boolean, to
       while (remaining.length) { await finalizeInvoice(remaining[0], saved.gateId, receiptType); remaining.shift(); if (remaining.length) persist({ id: remaining[0], gateId: saved.gateId, ids: [...remaining] }); }
       try { localStorage.removeItem(key); } catch { /* Idempotent replay is safe. */ }
       clearInvoiceTransfer(token); setPending(null); setFiles([]); staged.current.clear(); return true;
-    } catch (e) { setError(e instanceof Error ? e.message : `Retry attachments only; do not save this ${receiptType} again.`); return false; }
+    } catch (e) { setError(invoiceAttachmentError(e, `Retry attachments only; do not save this ${receiptType} again.`)); return false; }
     finally { lock.current = false; setBusy(false); }
   };
   const retry = async () => pending && !lock.current ? finish(pending) : false;

@@ -10,6 +10,21 @@ const staged = { id: 'attachment-1', file_name: 'invoice.pdf', object_path: 'use
 beforeEach(() => { localStorage.clear(); mocks.userId = 'user-a'; mocks.stage.mockResolvedValue(staged); mocks.finish.mockResolvedValue({ ...staged, gate_id: 'G123' }); mocks.remove.mockResolvedValue(undefined); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 describe('DMR attachment lifecycle', () => {
+  it.each(['DMR', 'DSR', 'DER'] as const)('retains the real %s link error and retries only the exact saved attachment', async receiptType => {
+    mocks.finish.mockRejectedValueOnce({ message: 'Complete invoice upload required', code: 'P0001' });
+    const { result } = renderHook(() => useDmrAttachment(receiptType));
+    await act(async () => {
+      expect(await result.current.finish(result.current.markSaved(staged as never, '2007260138'))).toBe(false);
+    });
+    expect(result.current.error).toBe('Complete invoice upload required (P0001)');
+    expect(result.current.pending?.gateId).toBe('2007260138');
+    await act(async () => { await expect(result.current.prepare()).rejects.toThrow('already saved'); });
+    await act(async () => { expect(await result.current.retry()).toBe(true); });
+    expect(mocks.finish.mock.calls).toEqual([
+      ['attachment-1', '2007260138', receiptType], ['attachment-1', '2007260138', receiptType],
+    ]);
+    expect(mocks.stage).not.toHaveBeenCalled();
+  });
   it('retains the exact original OCR file only for its signed-in user', () => {
     const token = transferInvoice('user-a', file);
     expect(transferredInvoice('user-a', token)).toBe(file);

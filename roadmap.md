@@ -1,3 +1,9 @@
+# Quality and Production screen-access consistency
+- [x] Normalize supported operations from checked screen Access for existing and future role grants without disabling RLS or widening unrelated screens; migration 0032 applied to the connected database.
+- [x] Preserve and display the real attachment finalization error across DMR, DSR and DER; retain attachment-only retry.
+- [x] 58 frontend, 20 disposable PostgreSQL and 12 deployment tests passed; signed-in intercepted browser verified exact error, duplicate-save block, attachment-only retry and All DMR navigation without SAP writes. Canonical package parity verified; deployment instructions added.
+- [ ] Apply on Quality and Production: requires the operator’s server access and exact failed attachment response.
+
 # Vendor GST PO response mapping
 - [x] Map PO VendorGstNo to the existing Vendor GST field after Vendor Name in DMR, DSR and DER, preserving configured keys and SAP create contracts.
 - [x] Align GST validation with the same response property; 87 focused tests passed and signed-in browser checks verified 36AABCG1234N1ZS in all three tabs with no runtime errors or SAP writes.

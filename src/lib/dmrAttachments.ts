@@ -6,6 +6,14 @@ import type { ReceiptType } from './receiptEntry';
 export type InvoiceAttachment = Tables<'dmr_invoice_attachments'>;
 export type PendingInvoice = { id: string; gateId: string; ids?: string[] };
 export const INVOICE_BUCKET = 'dmr-invoices';
+/** API errors may be plain objects; preserve their reason without serializing the response. */
+export function invoiceAttachmentError(error: unknown, fallback: string): string {
+  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' && error.message.trim()) {
+    const code = 'code' in error && typeof error.code === 'string' ? error.code : '';
+    return `${error.message.trim()}${code ? ` (${code})` : ''}`;
+  }
+  return fallback;
+}
 const transfers = new Map<string, { userId: string; files: File[] }>();
 export function transferInvoice(userId: string, file: File | File[]): string {
   transfers.clear();

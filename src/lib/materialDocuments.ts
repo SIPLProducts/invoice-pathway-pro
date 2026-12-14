@@ -1,6 +1,6 @@
 import type { SapApi } from "./sapApisStore";
 import { getPath } from "./getPath";
-import { plantProperty, rowInScope, scopePlantValue, type UserScope } from "./userScope";
+import { scopeReady, scopeHasPlant, plantProperty, rowInScope, scopePlantValue, type UserScope } from "./userScope";
 
 export const ALL_MAT_DOC_API = "Get All Material Documents";
 export const GATE_MAT_DOC_API = "Get Material Documents By Gate ID";
@@ -91,8 +91,8 @@ export function scopeMaterialDocuments<T extends Record<string, unknown>>(rows: 
   const path = plantProperty(api);
   return rows.filter((row) => {
     if (!scope) return true;
-    if (!scope.ready || !scope.plant || !scope.role) return false;
+    if (!scopeReady(scope)) return false;
     if (scopePlantValue(row, path)) return rowInScope(row, scope, path);
-    return materialDocumentPlant(row, path) === scope.plant.code.trim();
+    return scopeHasPlant(scope, materialDocumentPlant(row, path));
   });
 }

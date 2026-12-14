@@ -12,7 +12,7 @@ import { DashboardTable } from "@/components/dashboard/DashboardTable";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import { aggregateDashboard, filterDashboardRows, filterDashboardUnmatched } from "@/lib/dashboardData";
 import { exportDashboardExcel } from "@/lib/dashboardExport";
-import { workspacePlantLabel } from "@/lib/userScope";
+import { selectedScopePlants, workspacePlantLabel } from "@/lib/userScope";
 
 const receiptTypes = ["DMR", "DSR", "DER", "Unknown"];
 
@@ -39,7 +39,7 @@ export default function Dashboard() {
       <FileActionButton size="sm" label="Export Excel" disabled={unavailable || (!filtered.length && !unmatched.length)} onAction={() => exportDashboardExcel(filtered, unmatched)} />
     </>} />
     <section aria-label="Dashboard filters" className="dashboard-filter-band border-y px-4 py-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-xs text-muted-foreground"><span className="flex min-w-0 items-center gap-2"><Building2 className="h-4 w-4 shrink-0 text-primary" /><span className="break-words font-medium text-foreground">Plant {data.scope?.plant ? workspacePlantLabel(data.scope.plant) : "—"}</span><span className="hidden sm:inline">/</span><span>{data.scope?.role?.name ?? "—"}</span></span><span>{data.updated ? `Updated ${data.updated.toLocaleTimeString()}` : "All DMR · All Mat Doc"}</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-xs text-muted-foreground"><span className="flex min-w-0 items-center gap-2"><Building2 className="h-4 w-4 shrink-0 text-primary" /><span className="break-words font-medium text-foreground">Plant {selectedScopePlants(data.scope).map(workspacePlantLabel).join(", ") || "—"}</span><span className="hidden sm:inline">/</span><span>{data.scope?.role?.name ?? "—"}</span></span><span>{data.updated ? `Updated ${data.updated.toLocaleTimeString()}` : "All DMR · All Mat Doc"}</span></div>
       <div className="mt-3 grid min-w-0 grid-cols-1 items-end gap-3 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-[minmax(180px,1fr)_minmax(160px,1fr)_minmax(160px,1fr)_minmax(220px,1.4fr)_auto]">
         <div className="min-w-0"><Label className="mb-1 block text-xs">Receipt type</Label><CheckboxMultiSelect label="Receipt type" placeholder="All receipt types" options={receiptTypes.map(value => ({ value, label: value }))} value={types} onChange={setTypes} /></div>
         <div className="min-w-0"><Label htmlFor="dashboard-from" className="mb-1 block text-xs">Received from</Label><Input id="dashboard-from" type="date" value={from} max={to || undefined} aria-invalid={dateError} onChange={event => setFrom(event.target.value)} /></div>

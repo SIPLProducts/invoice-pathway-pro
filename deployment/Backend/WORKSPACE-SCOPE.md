@@ -1,5 +1,45 @@
 # Plant and Role workspace selection
 
+## Admin multi-plant navbar and Dashboard spacing
+
+- With active **Admin** or **Sharvi Admin**, Plant uses checkbox selection with Select all and Unselect all. Options are active assigned plants where that role applies; selections start with the existing plant.
+- The active role must apply to every checked plant. Other roles remain single-plant; role grants are never combined. Empty selection returns no operational data and blocks receipt actions.
+- Dashboard, All DMR, All Mat Doc and approval worklists combine checked plants. Material documents without Plant retain their Gate ID prefix scope. Counts and exports stay scoped; stale reads and record windows reset when the set changes.
+- Create DMR/DSR/DER uses one explicit receipt Plant from the selected set. PO/OCR and header/item plant consistency remain required; SAP endpoints, bodies and server authorization are unchanged.
+- Dashboard alone uses exactly 4px outer left/right spacing. Other screens and internal chart/table spacing are unchanged.
+- Frontend-only rollout: use the existing reproducible build/copy process for Quality, verify, then Production. No migrations, middleware, function deployment, secret or permission changes are needed.
+- Verification: 283 tests across 25 files passed. Signed-in intercepted desktop 951×495 and mobile 390×844 checks verified both admin roles, combined counts, select/unselect, ordinary-role fallback, All DMR and All Mat Doc readback, Create DMR Plant selection, declined unsaved-change confirmation, and exact Dashboard spacing. No live SAP writes or runtime errors. Remote rollout still requires the operator.
+- Two obsolete posting tests were updated to enforce the existing DMR→GRN-only rule; no posting behavior changed.
+
+### Exact files for this update
+
+- `AGENTS.md`
+- `src/lib/AGENTS.md`
+- `roadmap.md`
+- `deployment/Backend/WORKSPACE-SCOPE.md`
+- `src/components/AppShell.tsx`
+- `src/components/WorkspaceSelectors.tsx`
+- `src/components/ReceiptApprovalPanel.tsx`
+- `src/hooks/useDashboardData.ts`
+- `src/hooks/useDashboardData.test.tsx`
+- `src/lib/auth.tsx`
+- `src/lib/authScope.test.tsx`
+- `src/lib/userScope.ts`
+- `src/lib/multiPlantScope.test.ts`
+- `src/lib/materialDocuments.ts`
+- `src/lib/sapConfiguredRead.ts`
+- `src/lib/receiptApprovals.ts`
+- `src/lib/receiptGrnCancellation.ts`
+- `src/lib/receiptGrnCancellation.test.ts`
+- `src/pages/Dashboard.tsx`
+- `src/pages/SapGateEntries.tsx`
+- `src/pages/Approvals.tsx`
+- `src/pages/DMRNew.tsx`
+- `src/pages/OCRCapture.tsx`
+- `src/test/receiptPostingRefresh.test.tsx`
+
+The approved plan is archived under `.lovable/plan/`; it is documentation, not a server installation file.
+
 ## Quality and Production deployment
 
 This update changes the frontend only. No database migration, middleware replacement, backend-function deployment, secret change or permission grant is required.

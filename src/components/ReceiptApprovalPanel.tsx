@@ -1,5 +1,5 @@
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
-import { rowInScope, useUserScope } from '@/lib/userScope';
+import { scopeHasPlant, rowInScope, useUserScope } from '@/lib/userScope';
 import { useCallback, useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -74,7 +74,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  let resolvedPlant: PlantRow|undefined;
  let plantError=source.sourceError;
  if(source.data&&!plantError){try{resolvedPlant=resolveDmrApprovalPlant(source.data.rows,gateId,source.data.rowKey,source.data.path,source.data.plants,approval?.plant_id);}catch(e){plantError=e instanceof Error?e.message:'DMR plant could not be resolved.';}}
- if (workspace && resolvedPlant && resolvedPlant.id !== workspace.plant?.id) { resolvedPlant=undefined; plantError='This DMR is outside the selected plant.'; }
+ if (workspace && resolvedPlant && !scopeHasPlant(workspace,resolvedPlant.id,'id')) { resolvedPlant=undefined; plantError='This DMR is outside the selected plant.'; }
  const resolvedId=resolvedPlant?.id;
  useEffect(()=>{
   let cancelled=false;setHierarchyReady(false);setHierarchyError('');
@@ -84,7 +84,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
   return()=>{cancelled=true;};
  },[resolvedId,receiptType,version]);
  async function act(action: ApprovalAction) {
-  if (busy || loading || error || (workspace && resolvedId !== workspace.plant?.id)) return;
+  if (busy || loading || error || (workspace && !scopeHasPlant(workspace,resolvedId??'','id'))) return;
   if ((action === 'submit' && !controls.submit) || (action === 'resubmit' && !controls.resubmit) || ((action === 'approve' || action === 'reject') && !controls.decide)) return;
   if((action==='submit'||action==='resubmit')&&(source.loading||plantError||!resolvedPlant||!hierarchyReady||hierarchyLoading)) return;
   setBusy(true);
@@ -106,7 +106,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  {mode === 'submission' && grnState === 'Posted' && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={()=>setVersion(v=>v+1)}/>}
  </div>
  </>}
- {mode === 'full' && postingGate === gateId && (!workspace || (approval ? rowInScope(approval,workspace) : resolvedId === workspace.plant?.id)) && <ReceiptPostingPanel key={gateId} gateId={gateId} approval={approval} receiptType={receiptType} onInteractionStateChange={onPostingInteractionChange}/>}
+ {mode === 'full' && postingGate === gateId && (!workspace || (approval ? rowInScope(approval,workspace) : scopeHasPlant(workspace,resolvedId??'','id'))) && <ReceiptPostingPanel key={gateId} gateId={gateId} approval={approval} receiptType={receiptType} onInteractionStateChange={onPostingInteractionChange}/>}
  <div className="flex justify-end"><Button variant="outline" disabled={closeBlocked} onClick={onClose}>Close approval</Button></div>
  </DialogContent></Dialog>;
 }

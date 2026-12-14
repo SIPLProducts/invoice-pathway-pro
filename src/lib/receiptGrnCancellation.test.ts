@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Posting } from './receiptPosting';
 const mocks = vi.hoisted(() => ({ invoke:vi.fn(), notify:vi.fn(), scope:{ready:true,plant:{id:'plant'},role:{id:'role'}} as {ready:boolean;plant:unknown;role:{id:string}|null} }));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:mocks.invoke}}}));
-vi.mock('./userScope',()=>({getUserScope:()=>mocks.scope}));
+vi.mock('./userScope',async importOriginal=>({...await importOriginal<typeof import('./userScope')>(),getUserScope:()=>mocks.scope}));
 vi.mock('./receiptUpdates',()=>({notifyReceiptUpdate:mocks.notify}));
 import { cancelReceiptGrn, receiptGrnCancellationAccess } from './receiptGrnCancellation';
 beforeEach(()=>{vi.clearAllMocks();mocks.scope.role={id:'role'};mocks.invoke.mockResolvedValue({data:{allowed:true,ok:true,verified:true},error:null});});

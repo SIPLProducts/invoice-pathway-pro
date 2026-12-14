@@ -5,7 +5,7 @@ import { useSapConnection } from "@/lib/sapConnection";
 import { readSapConfigured } from "@/lib/sapConfiguredRead";
 import { ALL_MAT_DOC_API, materialDocumentKey, scopeMaterialDocuments } from "@/lib/materialDocuments";
 import { loadReceiptTypes } from "@/lib/receiptHistory";
-import { scopeKey, scopeRows, useUserScope } from "@/lib/userScope";
+import { scopeReady, scopeKey, scopeRows, useUserScope } from "@/lib/userScope";
 import { buildDashboardRows, type DashboardSourceRow } from "@/lib/dashboardData";
 import { useReceiptUpdates } from "@/lib/receiptUpdates";
 import { getPath } from "@/lib/getPath";
@@ -27,7 +27,7 @@ export function useDashboardData() {
     const controller = new AbortController();
     const version = ++generation.current;
     setSnapshot({ key, receipts: [], documents: [], types: {}, updated: null, loading: true, errors: [] });
-    if (!scope?.ready || !scope.plant || !scope.role) {
+    if (!scope || !scopeReady(scope)) {
       setSnapshot({ key, receipts: [], documents: [], types: {}, updated: null, loading: false, errors: ["Select an assigned Plant and Role to load the dashboard."] });
       return () => controller.abort();
     }

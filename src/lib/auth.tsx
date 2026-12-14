@@ -1,4 +1,4 @@
-import { rolesForPlant, setUserScope, type ScopePlant, type ScopeRole, type ScopeAssignment } from './userScope';
+import { allowsMultiplePlants, rolesForPlant, rolesForPlants, setUserScope, type ScopePlant, type ScopeRole, type ScopeAssignment } from './userScope';
 import { screenPermissionAllowed } from './screenAccess';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
@@ -28,6 +28,9 @@ export interface AuthState {
   plants: ScopePlant[];
   availableRoles: ScopeRole[];
   selectedPlant: ScopePlant | null;
+  selectedPlants: ScopePlant[];
+  selectablePlants: ScopePlant[];
+  selectPlants: (ids: string[]) => void;
   selectedRole: ScopeRole | null;
   selectPlant: (id: string) => void;
   selectRole: (id: string) => void;
@@ -59,18 +62,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [assignedRoles, setAssignedRoles] = useState<ScopeRole[]>([]);
   const [assignments, setAssignments] = useState<ScopeAssignment[]>([]);
   const [plantId, setPlantId] = useState('');
+  const [plantIds, setPlantIds] = useState<string[] | null>(null);
   const [roleId, setRoleId] = useState('');
   const [rolePermissions, setRolePermissions] = useState<Record<string, Record<string, Record<PermAction, boolean>>>>({});
-  const selectedPlant = plants.find(p => p.id === plantId) ?? plants[0] ?? null;
-  const availableRoles = useMemo(() => rolesForPlant(assignedRoles, assignments, selectedPlant?.id ?? null), [assignedRoles, assignments, selectedPlant]);
+  const selectedPlants = useMemo(() => plantIds === null
+    ? [plants.find(p => p.id === plantId) ?? plants[0]].filter((p): p is ScopePlant => !!p)
+    : plants.filter(p => plantIds.includes(p.id)), [plants, plantId, plantIds]);
+  const selectedPlant = selectedPlants[0] ?? null;
+  const availableRoles = useMemo(() => rolesForPlants(assignedRoles, assignments, selectedPlants.map(p => p.id)), [assignedRoles, assignments, selectedPlants]);
   const selectedRole = availableRoles.find(r => r.id === roleId) ?? availableRoles[0] ?? null;
+  const selectablePlants = plants.filter(p => !allowsMultiplePlants(selectedRole) || rolesForPlant(assignedRoles, assignments, p.id).some(r => r.id === selectedRole?.id));
   useLayoutEffect(() => {
     setPermissions(selectedRole ? rolePermissions[selectedRole.id] ?? {} : {});
     setIsMaster(selectedRole?.is_master ?? false);
-    setUserScope(session?.user ? { userId: session.user.id, plant: selectedPlant, role: selectedRole, ready: !loading } : null);
-  }, [session?.user.id, selectedPlant, selectedRole, rolePermissions, loading]);
-  const selectPlant = useCallback((id: string) => { if (plants.some(p => p.id === id)) { setPlantId(id); setRoleId(''); } }, [plants]);
-  const selectRole = useCallback((id: string) => { if (availableRoles.some(r => r.id === id)) setRoleId(id); }, [availableRoles]);
+    setUserScope(session?.user ? { userId: session.user.id, plant: selectedPlant, plants: selectedPlants, role: selectedRole, ready: !loading } : null);
+  }, [session?.user.id, selectedPlant, selectedPlants, selectedRole, rolePermissions, loading]);
+  const selectPlant = useCallback((id: string) => { if (plants.some(p => p.id === id)) { setPlantId(id); setPlantIds(null); setRoleId(''); } }, [plants]);
+  const selectPlants = (ids: string[]) => {
+    if (!selectedRole || !allowsMultiplePlants(selectedRole) || ids.some(id => !selectablePlants.some(p => p.id === id))) return;
+    setRoleId(selectedRole.id);
+    setPlantIds([...new Set(ids)]);
+  };
+  const selectRole = useCallback((id: string) => {
+    const role = availableRoles.find(r => r.id === id);
+    if (!role) return;
+    setRoleId(id);
+    if (!allowsMultiplePlants(role)) {
+      const plant = selectedPlants[0] ?? plants.find(p => rolesForPlant(assignedRoles, assignments, p.id).some(r => r.id === id));
+      if (plant) setPlantIds([plant.id]);
+    }
+  }, [availableRoles, selectedPlants, plants, assignedRoles, assignments]);
+  useEffect(() => {
+    if (selectedRole && !allowsMultiplePlants(selectedRole) && selectedPlants.length > 1) setPlantIds([selectedPlants[0].id]);
+  }, [selectedRole, selectedPlants]);
+  // Revalidate selections after assignments change; revoked memberships cannot survive refresh.
+  useEffect(() => {
+    if (plantIds === null || !plantIds.length) return;
+    const retained = plantIds.filter(id => plants.some(p => p.id === id));
+    if (retained.length !== plantIds.length) setPlantIds(retained.length ? retained : null);
+  }, [plants, plantIds]);
 
   const loadContext = useCallback(async (uid: string) => {
     const { data: prof } = await supabase
@@ -136,7 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setRoleNames([]);
       setIsMaster(false);
       setPlants([]); setAssignedRoles([]); setAssignments([]); setRolePermissions({});
-      setPlantId(''); setRoleId(''); setUserScope(null);
+      setPlantId(''); setPlantIds(null); setRoleId(''); setUserScope(null);
       loadedFor = null;
     };
 
@@ -233,8 +263,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AuthState>(
-    () => ({ session, user: session?.user ?? null, profile, loading, isMaster, roleNames, plants, availableRoles, selectedPlant, selectedRole, selectPlant, selectRole, permissions, can, refresh, signIn, signOut }),
-    [session, profile, loading, isMaster, roleNames, plants, availableRoles, selectedPlant, selectedRole, selectPlant, selectRole, permissions, can, refresh, signIn, signOut],
+    () => ({ session, user: session?.user ?? null, profile, loading, isMaster, roleNames, plants, availableRoles, selectedPlant, selectedPlants, selectablePlants, selectedRole, selectPlant, selectPlants, selectRole, permissions, can, refresh, signIn, signOut }),
+    [session, profile, loading, isMaster, roleNames, plants, availableRoles, selectedPlant, selectedPlants, selectablePlants, selectedRole, selectPlant, selectPlants, selectRole, permissions, can, refresh, signIn, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

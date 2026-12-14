@@ -1,4 +1,4 @@
-import { getUserScope, scopeKey, scopeRows } from './userScope';
+import { scopeReady, getUserScope, scopeKey, scopeRows } from './userScope';
 import type { SapApi } from "./sapApisStore";
 import { ensureSapConnectionLoaded, getSapConnection } from "./sapConnection";
 import { getSapTargetHeaders } from "./sapTarget";
@@ -44,7 +44,7 @@ export async function readSapConfigured(api: SapApi, initialPath: string, signal
 /** Workspace read; the unscoped reader remains available for complete validation/settings reads. */
 export async function readSapScoped(api: SapApi, path: string, signal: AbortSignal) {
   const scope = getUserScope();
-  if (scope && (!scope.ready || !scope.plant || !scope.role)) return [];
+  if (scope && (!scopeReady(scope))) return [];
   const rows = await readSapConfigured(api, path, signal);
   if (signal.aborted || scopeKey(scope) !== scopeKey(getUserScope())) throw new DOMException('Workspace changed', 'AbortError');
   return scopeRows(rows, api, scope);

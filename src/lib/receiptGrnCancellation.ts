@@ -1,7 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import type { Posting } from './receiptPosting';
-import { getUserScope } from './userScope';
+import { scopeReady, getUserScope } from './userScope';
 import { notifyReceiptUpdate } from './receiptUpdates';
 async function invoke(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('cancel-receipt-grn', { body });
@@ -17,7 +17,8 @@ async function invoke(body: Record<string, unknown>) {
 }
 function roleId() {
   const scope = getUserScope();
-  if (!scope?.ready || !scope.role || !scope.plant) throw new Error('Select an assigned Plant and Role before cancellation.');
+  if (!scopeReady(scope)) throw new Error('Select an assigned Plant and Role before cancellation.');
+  if (!scope?.role) throw new Error('Select an assigned Role.');
   return scope.role.id;
 }
 export async function receiptGrnCancellationAccess(gateId: string): Promise<{ allowed: boolean; reason: string }> {

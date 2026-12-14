@@ -1,3 +1,9 @@
+# Admin multi-plant navbar and Dashboard spacing
+- [x] Enable Admin / Sharvi Admin checkbox plants and combined scoped data while preserving receipt safeguards.
+- [x] Set Dashboard-only side spacing to 4px.
+- [x] 283 focused regressions passed; signed-in intercepted desktop/mobile verified combined counts, All DMR/All Mat Doc, receipt Plant selection, unsaved-change protection, role switching, select/clear and 4px spacing; no runtime errors or SAP writes.
+- [ ] Quality/Production frontend rollout requires operator access; exact files are listed in deployment/Backend/WORKSPACE-SCOPE.md.
+
 # Dashboard reference-inspired visual refresh
 - [x] Apply coordinated gradient receipt totals, tinted filters, horizontal shaded charts and matching table accents without changing data logic.
 - [x] 99 dashboard regressions passed; signed-in intercepted browser flow verified exact counts, shaded bars/tooltips, filters, export, sorting/paging, Plant/Role switching, error/retry and empty states. Desktop/mobile light/dark screenshots reviewed; no live SAP writes or runtime errors; preview build OK.

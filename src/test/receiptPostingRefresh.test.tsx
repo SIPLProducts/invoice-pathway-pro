@@ -147,7 +147,7 @@ it('records an administrator checked NotPosted outcome before resuming exactly o
 });
 
 
-it('posts both automatic DMR targets sequentially and does not replay either on Refresh', async () => {
+it('posts only GRN for DMR despite legacy SES settings and never replays on Refresh', async () => {
   mocks.configs = [{ posting_kind: 'GRN', posting_mode: 'Automatic' }, { posting_kind: 'SES', posting_mode: 'Automatic' }];
   const current = ['GRN','SES'].map(kind => ({ ...job, id: kind, kind, state: 'Prepared', api_name: mocks.api.name, endpoint: mocks.api.endpoint, request_body: { PostingDate: localSapDate(), PerformanceDate: '2026-12-08' } }));
   mocks.load.mockImplementation(async () => current.map(row => ({ ...row })));
@@ -162,22 +162,23 @@ it('posts both automatic DMR targets sequentially and does not replay either on 
     return { ok: true, documents: submitted.kind === 'GRN' ? [{ material_doc: '5000009999', material_doc_year: '2026' }] : [{ service_entry_sheet: '1000009999' }] };
   });
   render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
-  await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
-  expect(mocks.execute.mock.calls.map(call => call[3].kind)).toEqual(['GRN','SES']);
+  expect(mocks.execute.mock.calls.map(call => call[3].kind)).toEqual(['GRN']);
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  await waitFor(() => expect(mocks.load.mock.calls.length).toBeGreaterThan(3));
-  expect(mocks.execute).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(mocks.load.mock.calls.length).toBeGreaterThan(2));
+  expect(mocks.execute).toHaveBeenCalledTimes(1);
 });
 
-it('an uncertain GRN does not block an independently prepared automatic SES', async () => {
+it('an uncertain DMR GRN never dispatches a legacy prepared SES target', async () => {
   mocks.configs = [{ posting_kind: 'GRN', posting_mode: 'Automatic' }, { posting_kind: 'SES', posting_mode: 'Automatic' }];
   const ses = { ...job, id: 'ses', kind: 'SES', state: 'Prepared', api_name: mocks.api.name, endpoint: mocks.api.endpoint, request_body: { PostingDate: localSapDate(), PerformanceDate: '2026-12-08' } };
   mocks.load.mockResolvedValue([{ ...job }, ses]);
   mocks.execute.mockResolvedValue({ ok: true, documents: [{ service_entry_sheet: '1000009999' }] });
   render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
-  await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
-  expect(mocks.execute.mock.calls[0][3].kind).toBe('SES');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
+  expect(screen.getByText('Outcome unconfirmed', { exact: false })).toBeVisible();
+  expect(mocks.execute).not.toHaveBeenCalled();
   expect(mocks.command).not.toHaveBeenCalled();
 });
 

@@ -1,6 +1,6 @@
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { newUuid } from '@/lib/uuid';
-import { getUserScope, plantProperty, rowInScope, scopePlantValue, useUserScope, workspacePlantLabel } from '@/lib/userScope';
+import { scopeHasPlant, selectedScopePlants, getUserScope, plantProperty, rowInScope, scopePlantValue, useUserScope, workspacePlantLabel } from '@/lib/userScope';
 import { useAuth } from "@/lib/auth";
 import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrAttachment } from "@/hooks/useDmrAttachment";
@@ -417,7 +417,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   // Fill Line Items (and Vendor/Plant in header) from the PO lines SAP returns.
   useEffect(() => {
     if (!poLookup.lines.length) return;
-    if (getUserScope() && !poLookup.lines.every(line => rowInScope(line as Row, getUserScope()))) {
+    if (getUserScope() && !rowInScope({ _items: poLookup.lines }, getUserScope())) {
       toast.error('The PO does not belong to the selected plant.');
       poLookup.reset();
       return;
@@ -447,7 +447,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const onSubmit = async () => {
     if (!canSave) { toast.error(`You do not have permission to save ${receiptType}.`); return; }
     if (!api || loading || poLookup.loading || submitLock.current || attachment.pending || attachment.busy) return;
-    if (scope && (!rowInScope(header, scope, plantKey) || items.some(item => scopePlantValue(item) && !rowInScope(item, scope)))) {
+    if (scope && (!rowInScope({ ...header, _scopeItems: items }, scope, plantKey))) {
       toast.error(`The ${receiptType} and its items must belong to the selected plant.`); return;
     }
     const submittedVersion = formVersion.current;
@@ -865,10 +865,10 @@ function FieldInput({
 
   if (workspace && (['plant', 'plantcode'].includes(normKey(field.key)) || normKey(field.label) === 'plant')) {
     const selected = String(v);
-    const wrong = !!selected && selected !== workspace.plant?.code;
-    return <><Select value={selected} onValueChange={onChange} disabled={!workspace.plant}>
+    const wrong = !!selected && !scopeHasPlant(workspace, selected);
+    return <><Select value={selected} onValueChange={onChange} disabled={!selectedScopePlants(workspace).length}>
       <SelectTrigger data-dmr-field={field.key} aria-label={field.label || field.key} aria-invalid={invalid || wrong} className={base}><SelectValue placeholder="Select plant" /></SelectTrigger>
-      <SelectContent>{wrong && <SelectItem value={selected} disabled>{selected} — outside selected plant</SelectItem>}{workspace.plant && <SelectItem value={workspace.plant.code}>{workspacePlantLabel(workspace.plant)}</SelectItem>}</SelectContent>
+      <SelectContent>{wrong && <SelectItem value={selected} disabled>{selected} — outside selected plant</SelectItem>}{selectedScopePlants(workspace).map(p => <SelectItem key={p.id} value={p.code}>{workspacePlantLabel(p)}</SelectItem>)}</SelectContent>
     </Select>{wrong && <p role="alert" className="mt-1 text-xs text-destructive">This value is outside the selected plant.</p>}{error}</>;
   }
   if (restrictReceivedDate) {

@@ -24,6 +24,21 @@ beforeEach(() => {
 afterEach(() => { cleanup(); setUserScope(null); });
 
 describe("live dashboard snapshot", () => {
+  it("combines receipts and SAP documents for both checked plants", async () => {
+    const first = scope("2007");
+    setUserScope({ ...first, plants: [first.plant, scope("2008").plant] });
+    const { result } = renderHook(useDashboardData);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.rows.map(row => row.gateId)).toEqual(["2007260107", "2008260008"]);
+    expect(result.current.rows.map(row => row.posting)).toEqual(["GRN posted", "SES posted"]);
+  });
+  it("does not read either source when all navbar plants are unchecked", async () => {
+    setUserScope({ ...scope("2007"), plants: [] });
+    const { result } = renderHook(useDashboardData);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(mocks.read).not.toHaveBeenCalled();
+    expect(result.current.rows).toEqual([]);
+  });
   it("loads both configured sources and matches plant scope, including Gate-prefix material documents", async () => {
     const { result } = renderHook(useDashboardData);
     await waitFor(() => expect(result.current.loading).toBe(false));

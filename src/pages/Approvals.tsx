@@ -1,4 +1,4 @@
-import { rowInScope, useUserScope } from '@/lib/userScope';
+import { scopeHasPlant, rowInScope, useUserScope } from '@/lib/userScope';
 import { useCallback, useEffect, useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -44,7 +44,7 @@ export default function Approvals() {
  useReceiptUpdates(()=>void load());
  useEffect(()=>{ if(selectedGate){setGate(selectedGate);setSearch(selectedGate);setStatus("All");setScope("All");setPlant("All");setType("All");} },[selectedGate]);
  const filtered=rows.filter(x=>rowInScope(x,workspace)&&(status==='All'||x.status===status)&&(type==='All'||x.receipt_type===type)&&(plant==='All'||x.plant_id===plant)&&x.gate_id.toLowerCase().includes(search.toLowerCase())&&(scope==='All'||(scope==='Mine'?x.submitted_by===user?.id:x.status==='Pending'&&eligible.has(x.gate_id))));
- const plantOptions=dmrPlantOptions(source.sourceError?[]:source.data?.codes??[],source.data?.plants??plants,rows.map(x=>x.plant_id)).filter(p=>!workspace||p.id===workspace.plant?.id);
+ const plantOptions=dmrPlantOptions(source.sourceError?[]:source.data?.codes??[],source.data?.plants??plants,rows.map(x=>x.plant_id)).filter(p=>!workspace||scopeHasPlant(workspace,p.id,'id'));
  return <><PageHeader title="Approvals Inbox" actions={<Button variant="outline" disabled={loading} onClick={()=>{void load();source.refresh();}}><RefreshCw className="h-4 w-4"/>Refresh</Button>}/>
  <DmrPlantSourceStatus loading={source.loading} error={source.sourceError} refresh={source.refresh}/>
  <div className="mb-5 flex flex-wrap gap-3"><Input aria-label="Search approval receipts" placeholder="DMR No" value={search} onChange={e=>setSearch(e.target.value)} className="w-48"/>

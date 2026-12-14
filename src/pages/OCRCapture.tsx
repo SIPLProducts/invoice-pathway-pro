@@ -1,5 +1,5 @@
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
-import { getUserScope, plantProperty, scopePlantValue } from '@/lib/userScope';
+import { scopeHasPlant, getUserScope, plantProperty, scopePlantValue } from '@/lib/userScope';
 import { toast } from 'sonner';
 import { useAuth } from "@/lib/auth";
 import { transferInvoice } from "@/lib/dmrAttachments";
@@ -70,7 +70,7 @@ export default function OCRCapture() {
         onExtracted={({ files, header, items, confidence, confidenceThreshold, highlightLowConfidence }) => {
           const scope = getUserScope();
           const code = scopePlantValue(header, plantProperty(api));
-          if (scope && (code && code !== scope.plant?.code || items.some(item => scopePlantValue(item) && scopePlantValue(item) !== scope.plant?.code))) {
+          if (scope && (code && !scopeHasPlant(scope, code) || new Set([code, ...items.map(item => scopePlantValue(item))].filter(Boolean)).size > 1 || items.some(item => scopePlantValue(item) && !scopeHasPlant(scope, scopePlantValue(item))))) {
             toast.error('This invoice belongs to a different plant. Select its assigned plant before continuing.'); return;
           }
           navigate("/dmr/new", { state: { receiptType, invoiceToken: user ? transferInvoice(user.id, files) : undefined, ocr: { header, items, confidence, confidenceThreshold, highlightLowConfidence } } });

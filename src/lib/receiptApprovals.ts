@@ -1,4 +1,4 @@
-import { getUserScope, rowInScope, scopeKey } from './userScope';
+import { scopeReady, scopeHasPlant, selectedScopePlants, getUserScope, rowInScope, scopeKey } from './userScope';
 import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
 import { dmrPlantCommand } from './dmrPlantCommands';
@@ -26,7 +26,7 @@ export function approvalControls(approval: Approval | null, userId: string | und
 }
 export async function approvalAction(gate: string, action: ApprovalAction, plant?: string, comment = '', approval?: Approval) {
   const scope = getUserScope();
-  if (scope && ((!scope.plant || !scope.role) || (plant && plant !== scope.plant.id) || (approval && !rowInScope(approval, scope)) || ((action === 'approve' || action === 'reject') && approval?.role_ids[approval.current_level - 1] !== scope.role.id))) throw new Error('This action is not available for the selected plant and role.');
+  if (scope && ((!scopeReady(scope)) || (plant && !scopeHasPlant(scope, plant, 'id')) || (approval && !rowInScope(approval, scope)) || ((action === 'approve' || action === 'reject') && approval?.role_ids[approval.current_level - 1] !== scope.role?.id))) throw new Error('This action is not available for the selected plant and role.');
   if(action==='submit'||action==='resubmit'){
     await dmrPlantCommand({action,gateId:gate,plantId:plant,comment,expectedLevel:approval?.current_level,expectedRound:approval?.round});
     return;
@@ -37,11 +37,11 @@ export async function approvalAction(gate: string, action: ApprovalAction, plant
 export async function loadApprovals() {
   const scope = getUserScope();
   const key = scopeKey(scope);
-  if (scope && (!scope.ready || !scope.plant || !scope.role)) return [];
+  if (scope && (!scopeReady(scope))) return [];
   const rows: Approval[] = [];
   for (let start = 0; ; start += 1000) {
     let query = supabase.from('receipt_approvals').select('*');
-    if (scope?.plant) query = query.eq('plant_id', scope.plant.id);
+    if (scope) query = query.in('plant_id', selectedScopePlants(scope).map(p => p.id));
     const { data, error } = await query.order('created_at', { ascending: false }).order('id').range(start,start+999);
     if (error) throw error;
     if (key !== scopeKey(getUserScope())) return [];

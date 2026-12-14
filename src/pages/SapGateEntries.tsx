@@ -1,7 +1,7 @@
 import { isEntryTypeField } from "@/lib/dmrEntryForm";
 import { MultiSelectFilter } from "@/components/MultiSelectFilter";
 import { matchesDmrSelections } from "@/lib/multiSelectFilter";
-import { useUserScope } from '@/lib/userScope';
+import { scopeHasPlant, useUserScope } from '@/lib/userScope';
 import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrPlants } from "@/hooks/useDmrPlants";
 import { statusColumnPath } from "@/lib/dmrPlantFilter";
@@ -242,7 +242,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
         }
       />
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        {!report && <><MultiSelectFilter label="Plant filter" allLabel="All plants" value={plantFilter} onChange={setPlantFilter} options={(plantSource.data?.codes ?? []).filter(code => !workspace || code === workspace.plant?.code).map(code => ({ value: code, label: code }))} />
+        {!report && <><MultiSelectFilter label="Plant filter" allLabel="All plants" value={plantFilter} onChange={setPlantFilter} options={(plantSource.data?.codes ?? []).filter(code => !workspace || scopeHasPlant(workspace, code)).map(code => ({ value: code, label: code }))} />
         {plantSource.loading && <span role="status" className="text-xs text-muted-foreground">Loading plants…</span>}
         {plantSource.sourceError && <div className="flex items-center gap-2"><MessageInfo summary="Plant choices unavailable."><p>{plantSource.sourceError}</p></MessageInfo><Button variant="outline" size="sm" onClick={plantSource.refresh}>Retry plants</Button></div>}</>}
 

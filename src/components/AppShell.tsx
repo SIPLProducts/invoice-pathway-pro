@@ -392,7 +392,7 @@ export function AppShell() {
         </header>
 
         <main
-          className="px-3 py-4 lg:px-5 lg:py-5 animate-fade-in"
+          className={cn("py-4 lg:py-5 animate-fade-in", location.pathname === "/" ? "px-[4px]" : "px-3 lg:px-5")}
           style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
         >
           <div key={workspaceKey} onChangeCapture={() => { if (/\/(new|update|edit)(\/|$)|^\/ocr$/.test(location.pathname)) changedForm.current = true; }}>

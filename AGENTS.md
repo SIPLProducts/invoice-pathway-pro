@@ -44,3 +44,4 @@
 
 - Derive workspace Plant/Role from active assignments and per-role grants; scope operational reads, not validation/admin reads, reset stale UI, exclude unverified sample plants, and retain server authorization and SAP identifiers.
 - Share checkbox list filters and pure OR-within/AND-across matching; why: keep filters consistent.
+- Follow src/lib/AGENTS.md for multi-plant scope.

@@ -1,6 +1,6 @@
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { newUuid } from '@/lib/uuid';
-import { getUserScope, plantProperty, rowInScope, scopePlantValue, useUserScope } from '@/lib/userScope';
+import { getUserScope, plantProperty, rowInScope, scopePlantValue, useUserScope, workspacePlantLabel } from '@/lib/userScope';
 import { useAuth } from "@/lib/auth";
 import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrAttachment } from "@/hooks/useDmrAttachment";
@@ -860,7 +860,7 @@ function FieldInput({
     const wrong = !!selected && selected !== workspace.plant?.code;
     return <><Select value={selected} onValueChange={onChange} disabled={!workspace.plant}>
       <SelectTrigger data-dmr-field={field.key} aria-label={field.label || field.key} aria-invalid={invalid || wrong} className={base}><SelectValue placeholder="Select plant" /></SelectTrigger>
-      <SelectContent>{wrong && <SelectItem value={selected} disabled>{selected} — outside selected plant</SelectItem>}{workspace.plant && <SelectItem value={workspace.plant.code}>{workspace.plant.code} · {workspace.plant.name}</SelectItem>}</SelectContent>
+      <SelectContent>{wrong && <SelectItem value={selected} disabled>{selected} — outside selected plant</SelectItem>}{workspace.plant && <SelectItem value={workspace.plant.code}>{workspacePlantLabel(workspace.plant)}</SelectItem>}</SelectContent>
     </Select>{wrong && <p role="alert" className="mt-1 text-xs text-destructive">This value is outside the selected plant.</p>}{error}</>;
   }
   if (restrictReceivedDate) {

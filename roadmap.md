@@ -1,3 +1,8 @@
+# All DMR complete SAP pagination
+- [x] Opt All DMR into the existing configured reader until no nextLink remains, before plant filtering, totals and downloads; other proxy consumers remain unchanged. Dashboard already uses complete reads.
+- [x] 47 focused tests passed. Signed-in intercepted browser verified 201 receipts over three pages, last-page search, Refresh and Excel containing all 201 receipts, without runtime errors or SAP writes; preview build OK. Plant choices retain their independent complete read.
+- [ ] Quality/Production frontend rollout requires the operator’s server access; no backend changes.
+
 # OCR PO lookup and complete response display
 - [x] Fetch the OCR PO automatically once connection/settings are ready; retain manual Enter and protect invoice quantities.
 - [x] Map corresponding header/item fields and display every returned PO property read-only; compact item Remarks for all receipt tabs.

@@ -119,6 +119,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
               <SapLiveTable
                 key={refreshKey}
                 api={selectedApi}
+                configuredRead
                 schema={selectedSchema ?? buildSchemaFromApi(selectedApi)}
                 columnFilter={dmrColumnVisible}
                 onEdit={!report && updateApi && can("dmr_all", "edit") ? (row) => { const { receipt_type: _type, ...sapRow } = row; setEditing({ row: sapRow }); } : undefined}

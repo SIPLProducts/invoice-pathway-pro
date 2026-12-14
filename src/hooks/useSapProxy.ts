@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SapApiSchema } from "@/lib/sapApiSchemas";
 import type { SapApi } from "@/lib/sapApisStore";
 import { getPath } from "@/lib/getPath";
+import { readSapConfigured } from "@/lib/sapConfiguredRead";
 import {
   getSapSessionHeaders,
   useSapSession,
@@ -109,6 +110,7 @@ export function resolveProxySecret(api?: SapApi | null): string {
 export function useSapProxy<T = Record<string, unknown>>(
   api: SapApi | null | undefined,
   schema: SapApiSchema,
+  configuredRead = false,
 ): UseSapProxyResult<T> {
   const workspace = useUserScope();
   const workspaceKey = scopeKey(workspace);
@@ -143,6 +145,15 @@ export function useSapProxy<T = Record<string, unknown>>(
         // Make sure the shared proxy secret is loaded for this signed-in user first.
         await ensureSapConnectionLoaded();
         if (cancelled) return;
+        if (configuredRead) {
+          if (!api) throw new Error("Configure the DMR list API first.");
+          const complete = await readSapConfigured({ ...api, rowsPath: schema.rowsPath }, api.endpoint, controller.signal);
+          if (!cancelled) {
+            setRows(scopeRows(complete, api, workspace) as T[]);
+            setLastFetched(new Date());
+          }
+          return;
+        }
         const liveSecret = resolveProxySecret(api) || secret;
         const headers: Record<string, string> = {
           Accept: "application/json",
@@ -225,7 +236,7 @@ export function useSapProxy<T = Record<string, unknown>>(
       cancelled = true;
       controller.abort();
     };
-  }, [proxyUrl, proxyConfigured, secret, schema.proxyPath, schema.rowsPath, tick, sessionKey, api?.endpoint, workspaceKey]);
+  }, [proxyUrl, proxyConfigured, secret, schema.proxyPath, schema.rowsPath, tick, sessionKey, api?.endpoint, workspaceKey, configuredRead]);
 
   const visibleRows = useMemo(() => scopeRows(rows, api, workspace), [rows, api, workspaceKey]);
   return { rows: visibleRows, loading, error, lastFetched, proxyConfigured, proxyUrl, refresh };

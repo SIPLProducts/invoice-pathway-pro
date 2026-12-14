@@ -30,6 +30,8 @@ import { EditableItemsTable } from "@/components/EditableItemsTable";
 
 interface Props {
   api: SapApi;
+  /** Opt in to complete service-scoped reads without changing other worklists. */
+  configuredRead?: boolean;
   schema: SapApiSchema;
   onEdit?: (row: Record<string, unknown>) => void;
   itemUpdateApi?: SapApi;
@@ -71,8 +73,8 @@ function formatCell(value: unknown, col: ColumnDef): string {
   }
 }
 
-export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName, renderCell, rowFilter, mapRow, editAllowed, renderActions, actionsAfterColumn, columnFilter }: Props) {
-  const { rows: rawRows, loading, error, lastFetched, proxyConfigured, refresh } = useSapProxy(api, schema);
+export function SapLiveTable({ api, schema, configuredRead, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName, renderCell, rowFilter, mapRow, editAllowed, renderActions, actionsAfterColumn, columnFilter }: Props) {
+  const { rows: rawRows, loading, error, lastFetched, proxyConfigured, refresh } = useSapProxy(api, schema, configuredRead);
   // Add a derived Total Quantity (sum of line-item Quantity) to each header row.
   const rows = useMemo(() => {
     const sorted = sortNewestFirst((rawRows as Record<string, unknown>[]).map(r => mapRow ? mapRow(r) : r));

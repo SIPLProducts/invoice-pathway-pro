@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { MultiSelectFilter } from "@/components/MultiSelectFilter";
+import { CheckboxMultiSelect } from "@/components/CheckboxMultiSelect";
 import { matchesSelection } from "@/lib/multiSelectFilter";
 import { ChevronDown, Eye, EyeOff, Loader2, Pencil, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -7,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -33,7 +33,7 @@ import { useAuth } from "@/lib/auth";
 import { callAdmin, type PlantRow, type RoleRow, type UserRow } from "@/lib/rbac";
 import { useDmrPlants } from '@/hooks/useDmrPlants';
 import { dmrPlantOptions } from '@/lib/dmrPlants';
-import { collectPlantRoles, selectedPlantRolePairs, userPlantLabel, type RolesByPlant } from "@/lib/userPlantRoles";
+import { collectPlantRoles, retainPlantRoles, retainSelectedRoles, selectedPlantRolePairs, userPlantLabel, type RolesByPlant } from "@/lib/userPlantRoles";
 import { DmrPlantSourceStatus } from '@/components/DmrPlantSourceStatus';
 
 interface Props {
@@ -155,27 +155,10 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
     setOpen(true);
   };
 
-  const togglePlant = (id: string) => {
-    setForm((f) => {
-      const has = f.plant_ids.includes(id);
-      const plant_ids = has ? f.plant_ids.filter((p) => p !== id) : [...f.plant_ids, id];
-      const roleByPlant = { ...f.roleByPlant };
-      if (has) delete roleByPlant[id];
-      return { ...f, plant_ids, roleByPlant };
-    });
-  };
-
-  const toggleRole = (id: string) => {
-    setForm((f) => {
-      const has = f.role_ids.includes(id);
-      const role_ids = has ? f.role_ids.filter((r) => r !== id) : [...f.role_ids, id];
-      const roleByPlant = { ...f.roleByPlant };
-      if (has) {
-        for (const k of Object.keys(roleByPlant)) roleByPlant[k] = roleByPlant[k].filter(rid => rid !== id);
-      }
-      return { ...f, role_ids, roleByPlant };
-    });
-  };
+  const selectPlants = (plant_ids: string[]) => setForm(f => ({ ...f, plant_ids, roleByPlant: retainPlantRoles(plant_ids, f.roleByPlant) }));
+  const selectRoles = (role_ids: string[]) => setForm(f => ({ ...f, role_ids, roleByPlant: retainSelectedRoles(role_ids, f.roleByPlant) }));
+  const togglePlant = (id: string) => selectPlants(form.plant_ids.filter(p => p !== id));
+  const toggleRole = (id: string) => selectRoles(form.role_ids.filter(r => r !== id));
 
   const validate = (): boolean => {
     const e: Record<string, string> = {};
@@ -507,25 +490,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
               Plants <span className="text-destructive">*</span>
             </Label>
 
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" disabled={source.loading || !!source.sourceError} className="w-full justify-between font-normal">
-                  {form.plant_ids.length ? `${form.plant_ids.length} plant(s) selected` : "Select one or more plants"}
-                  <ChevronDown className="h-4 w-4 opacity-60" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[--radix-popover-trigger-width] p-2" align="start">
-                <div className="max-h-56 space-y-1 overflow-y-auto">
-                  {plantOptions.map((p) => (
-                    <label key={p.value} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
-                      <Checkbox checked={!!p.id && form.plant_ids.includes(p.id)} disabled={!p.id || (p.disabled && !form.plant_ids.includes(p.id))} onCheckedChange={() => { if (p.id) togglePlant(p.id); }} />
-                      {p.label}
-                    </label>
-                  ))}
-                  {plantOptions.length === 0 && <span className="block px-2 py-1.5 text-sm text-muted-foreground">No DMR plants available.</span>}
-                </div>
-              </PopoverContent>
-            </Popover>
+            <CheckboxMultiSelect label="User plants" placeholder="Select one or more plants" disabled={source.loading || !!source.sourceError} value={form.plant_ids} onChange={selectPlants} options={plantOptions.map(p => ({ value: p.value, label: p.label, disabled: !p.id || p.disabled, removable: !!p.id }))} />
             <DmrPlantSourceStatus loading={source.loading} error={source.sourceError} refresh={source.refresh} allowSync onSynced={reload}/>
             {form.plant_ids.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -546,24 +511,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
             <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Roles <span className="text-destructive">*</span>
             </Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className="w-full justify-between font-normal">
-                  {form.role_ids.length ? `${form.role_ids.length} role(s) selected` : "Select roles"}
-                  <ChevronDown className="h-4 w-4 opacity-60" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[--radix-popover-trigger-width] p-2" align="start">
-                <div className="max-h-56 space-y-1 overflow-y-auto">
-                  {roles.map((r) => (
-                    <label key={r.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
-                      <Checkbox checked={form.role_ids.includes(r.id)} onCheckedChange={() => toggleRole(r.id)} />
-                      {r.name}
-                    </label>
-                  ))}
-                </div>
-              </PopoverContent>
-            </Popover>
+            <CheckboxMultiSelect label="User roles" placeholder="Select roles" value={form.role_ids} onChange={selectRoles} options={roles.map(r => ({ value: r.id, label: r.name }))} />
             {form.role_ids.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {form.role_ids.map((rid) => (
@@ -582,26 +530,9 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
               {form.plant_ids.map((pid) => (
                 <div key={pid} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                   <span className="w-24 shrink-0 text-sm font-medium">{plantName(pid)}</span>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant="outline" className="h-auto min-h-9 min-w-0 flex-1 justify-between font-normal" aria-label={`Roles for plant ${plantName(pid)}`}>
-                        <span className="min-w-0 break-words text-left">{(form.roleByPlant[pid] ?? []).length ? (form.roleByPlant[pid] ?? []).map(roleName).join(", ") : "Select roles"}</span>
-                        <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-[--radix-popover-trigger-width] p-2" align="start">
-                      <div className="max-h-56 space-y-1 overflow-y-auto">
-                        {selectableRoles.map(r => <label key={r.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
-                          <Checkbox aria-label={`${r.name} for plant ${plantName(pid)}`} checked={(form.roleByPlant[pid] ?? []).includes(r.id)} onCheckedChange={() => setForm(f => {
-                            const selected = f.roleByPlant[pid] ?? [];
-                            const next = selected.includes(r.id) ? selected.filter(id => id !== r.id) : [...selected, r.id];
-                            return { ...f, roleByPlant: { ...f.roleByPlant, [pid]: next } };
-                          })} />
-                          {r.name}
-                        </label>)}
-                      </div>
-                    </PopoverContent>
-                  </Popover>
+                  <div className="min-w-0 flex-1">
+                    <CheckboxMultiSelect label={`Roles for plant ${plantName(pid)}`} placeholder="Select roles" value={form.roleByPlant[pid] ?? []} options={selectableRoles.map(r => ({ value: r.id, label: r.name }))} onChange={selected => setForm(f => ({ ...f, roleByPlant: { ...f.roleByPlant, [pid]: selected } }))} />
+                  </div>
                 </div>
               ))}
               {form.plant_ids.length === 0 && (

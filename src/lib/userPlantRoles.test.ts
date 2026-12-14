@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { collectPlantRoles, selectedPlantRolePairs } from './userPlantRoles';
+import { collectPlantRoles, retainPlantRoles, retainSelectedRoles, selectedPlantRolePairs } from './userPlantRoles';
 
 describe('Multiple roles per plant', () => {
+  it('removes deselected plants and does not invent assignments for newly selected plants', () => {
+    expect(retainPlantRoles(['2007', '2005'], { '2007': ['Approver'], '2008': ['Create DMR'] })).toEqual({ '2007': ['Approver'] });
+    expect(retainPlantRoles([], { '2007': ['Approver'] })).toEqual({});
+  });
+  it('removes deselected roles from every plant without adding roles', () => {
+    expect(retainSelectedRoles(['Create DMR', 'New role'], { '2007': ['Approver'], '2008': ['Create DMR', 'Approver'] })).toEqual({ '2007': [], '2008': ['Create DMR'] });
+    expect(retainSelectedRoles([], { '2007': ['Approver'] })).toEqual({ '2007': [] });
+  });
   it('preserves Create DMR and Approver together when opening and saving plant 2007', () => {
     const pairs = [{ plant_id: '2007', role_id: 'Create DMR' }, { plant_id: '2007', role_id: 'Approver' }];
     const grouped = collectPlantRoles(pairs);

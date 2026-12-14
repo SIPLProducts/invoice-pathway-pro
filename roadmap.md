@@ -1,3 +1,8 @@
+# User Plant and Roles checkbox dropdowns
+- [x] Add Select all and Unselect all to Plant, Roles and each plant's role dropdown, preserving assignment cleanup and disabled options.
+- [x] Verified 15 focused tests and signed-in 951×495 / 390×844 checks with simulated requests: bulk select/clear, individual and keyboard toggles, exact saved pairs and Edit readback; no runtime errors or real user changes.
+- Frontend-only update; no migrations, middleware or server function changes. Quality/Production deployment requires the operator.
+
 # Vehicle Number beside Remarks
 - [x] Combine Vehicle Number and Remarks in one shared header row; retain full-width Remarks when no vehicle field is configured.
 - [x] Verified 78 focused tests and signed-in Create, draft resume, save, Change and Display at 1280×900, 951×495 and 390×844 using intercepted SAP requests; desktop fields share one row, mobile stacks cleanly, values read back and no runtime errors occur.

@@ -1,5 +1,13 @@
 export type RolesByPlant = Record<string, string[]>;
 
+export function retainPlantRoles(plantIds: string[], assignments: RolesByPlant): RolesByPlant {
+  return Object.fromEntries(Object.entries(assignments).filter(([id]) => plantIds.includes(id)));
+}
+
+export function retainSelectedRoles(roleIds: string[], assignments: RolesByPlant): RolesByPlant {
+  return Object.fromEntries(Object.entries(assignments).map(([id, roles]) => [id, roles.filter(role => roleIds.includes(role))]));
+}
+
 export function collectPlantRoles(assignments: { plant_id: string | null; role_id: string }[]): RolesByPlant {
   const result: RolesByPlant = {};
   for (const assignment of assignments) {

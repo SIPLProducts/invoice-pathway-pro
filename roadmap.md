@@ -1,3 +1,9 @@
+# Receipt type correction and explicit save warnings
+- [x] Show pre-save Save/Discard confirmation before staging/SAP and exact SweetAlert registration errors; preserve registration-only recovery after SAP success, never misleading SAP discard.
+- [x] Add DMR/DSR/DER correction in Change DMR through server-verified plant/Change permission, atomic expected-type checks and audit; block approval/posting/cancellation/linked invoice dependencies and serialize invoice finalization on the same receipt lock.
+- [x] 73 focused frontend tests, eight isolated PostgreSQL tests, signed-in isolated server-handler checks and 12 deployment checks passed. Signed-in intercepted browser verified three same-path creates, exact failed-history SweetAlert and registration-only retry, type-change Discard/no-write, DMR→DSR correction and All DMR readback, plus pre-save Discard/no-create; desktop/mobile screenshots reviewed, zero runtime errors. Canonical 58-file package and exact rollout files documented. Cloud migrations 0034/0035 and dmr-plants deployed; no live SAP writes or real receipt edits.
+- [ ] LAN receipts 2007260126/127/128 require LAN metadata and operator deployment; no remote SAP writes or speculative record edits.
+
 # Selected-tab receipt classification
 - [x] Confirm Save DSR/DER labels and shared SAP API; preserve selected type as app metadata, never infer it from the API name.
 - [x] Added insert-only matching-type recovery, precise conflict errors and user/type-scoped registration-only retries after SAP success; selected tab survives reload and failed registration blocks repeat Save.

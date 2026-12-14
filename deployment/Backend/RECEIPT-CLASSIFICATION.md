@@ -38,4 +38,30 @@ Application files:
 
 Rebuild using the existing locked dependencies and deploy the generated frontend output on Quality/Production. No middleware, function, SAP API setting or migration changes are required for these safeguards. Retain existing backend prerequisites through migration 0033; this frontend update does not repair a missing backend rollout.
 
-After SAP success, failed type/history registration keeps the returned identifier and selected type in user/type-scoped browser recovery, blocks Save and tab switches, and offers Retry registration. Retry never calls SAP Create. Duplicate registrations must match the existing saved type; conflicts surface for administrator review, never overwrite known types. Attachment retry follows the same matching-type verification. Successful registration notifies open receipt views to reload classification.
+After SAP success, failed type/history registration keeps the returned identifier and selected type in user/type-scoped browser recovery, blocks Save and tab switches, and offers Retry registration. Retry never calls SAP Create. Duplicate registrations must match the existing saved type; conflicts surface for review, never silently overwrite known types. Attachment retry follows the same matching-type verification. Successful registration notifies open receipt views to reload classification.
+
+## Save confirmation and guarded type correction rollout
+
+The screenshots show receipt 2007260128 was returned by SAP while app registration reports an existing DMR type instead of selected DSR. This proves a classification conflict, not why the LAN record was first registered as DMR. The connected database does not contain that LAN receipt; do not recreate it or bulk-relabel records.
+
+New Save DMR/DSR/DER confirmation offers **Save** or **Discard** before invoice staging and SAP dispatch. Known validation failures block Save. After SAP success, SweetAlert shows the exact registration failure, Gate ID and selected type; recovery stays registration-only. There is no misleading post-success Discard that claims to undo SAP. A future database/network failure cannot be guaranteed away before SAP returns its new identifier.
+
+Change DMR now loads the saved app type and offers DMR/DSR/DER with **Save type** and a confirmation's **Discard** option. The server re-reads the configured complete SAP list, verifies the exact receipt and plant, and checks Change DMR permission for that plant. SAP must be open or explicitly blank-status; missing/ambiguous status blocks correction. Existing approval, posting, cancellation or linked invoice evidence blocks reclassification. Successful correction is atomic, audited and app-only; original creator, creation event and SAP data remain untouched. Retry registration afterwards if this same receipt has pending creation bookkeeping.
+
+Back up the database and storage; confirm prerequisites through 0033. Apply, in order, the canonical packaged incremental migrations:
+- `deployment/Backend/migrations/incremental/0034_guarded_receipt_type_correction.sql`
+- `deployment/Backend/migrations/incremental/0035_serialize_invoice_type_correction.sql`
+
+Deploy `deployment/Backend/functions/dmr-plants/index.ts` through the existing function runner, preserving its configured middleware allowlist, environment and certificate trust. No middleware or SAP API setting changes. Rebuild/deploy the frontend using locked dependencies. Cloud migrations and the changed function are applied; Quality/Production/LAN rollout still requires the operator.
+
+Exact new/changed runtime frontend files for this request:
+- `src/components/ReceiptTypeCorrection.tsx` (new)
+- `src/pages/DMRUpdate.tsx`
+- `src/pages/DMRNew.tsx`
+- `src/hooks/useReceiptRegistration.ts`
+- `src/lib/receiptHistory.ts`
+- `src/lib/dmrPlantCommands.ts`
+- `src/lib/alerts.ts`
+- `src/integrations/supabase/types.ts` (generated)
+
+Verification files: `src/components/ReceiptTypeCorrection.test.tsx`, `src/hooks/useReceiptRegistration.test.tsx`, `src/test/receiptEntry.test.tsx`, `src/test/dmrScreenPagination.test.tsx`, `supabase/functions/dmr-plants/tests/lan-handler.test.ts`, `supabase/functions/dmr-plants/tests/mock-client.ts`, `deployment/test_receipt_type_correction_sql.py`. Generated migration journal/snapshots and `deployment/Backend/SHA256SUMS` accompany the canonical package. `roadmap.md` records completion and remaining operator dependencies.

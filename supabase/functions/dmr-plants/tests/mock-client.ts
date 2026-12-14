@@ -22,7 +22,7 @@ export function createClient() {
     },
     rpc: async (name: string, args: Record<string, unknown>) => {
       state.calls.push({ name, args });
-      return { data: name === 'has_permission' ? state.permission : name === 'bind_dmr_approval_plant' ? plant : name === 'receipt_approval_action' ? 'test-approval-id' : true, error: null };
+      return { data: name === 'has_permission' ? state.permission : name === 'correct_receipt_type' ? { gateId: args._gate, receiptType: args._type, changed: true } : name === 'bind_dmr_approval_plant' ? plant : name === 'receipt_approval_action' ? 'test-approval-id' : true, error: null };
     },
   };
 }

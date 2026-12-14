@@ -6,6 +6,7 @@ let handler: ((request: Request) => Promise<Response>) | undefined;
 let allowlist = '';
 let reads = 0;
 let reversalPresent = true;
+let gateStatus = 'Open';
 Deno.env.get = (key: string) => key === 'DMR_MIDDLEWARE_ALLOWED_ORIGINS' ? allowlist : ({ SUPABASE_URL: 'https://backend.example.test', SUPABASE_ANON_KEY: 'test-only-public', SUPABASE_SERVICE_ROLE_KEY: 'test-only-private' }[key]);
 Deno.serve = ((callback: typeof handler) => { handler = callback; return {} as Deno.HttpServer; }) as typeof Deno.serve;
 globalThis.fetch = async (url, init) => {
@@ -14,7 +15,7 @@ globalThis.fetch = async (url, init) => {
   const path = (init.headers as Record<string, string>)['x-sap-path'];
   return new Response(JSON.stringify({ value: path.includes('Documents')
     ? (reversalPresent ? [{ GateId: '2007260101', MaterialDoc: '5000002002', MaterialDocYear: '2026', CancelRefDoc: '5000002001', CancelRefYear: '2026' }] : [])
-    : [{ GateId: '2007260101', Plant: '2007' }] }));
+    : [{ GateId: '2007260101', Plant: '2007', GateStatus: gateStatus }] }));
 };
 function assert(value: boolean, message: string) { if (!value) throw new Error(message); }
 async function request(body: unknown) {
@@ -39,6 +40,17 @@ Deno.test('authenticated LAN submission and cancellation verification use server
     assert(bind?.args._actor === actor && bind?.args._code === '2007' && submit?.args._plant === plant && submit?.args._action === 'submit', 'route only verified SAP plant for authenticated actor');
     state.calls = [];
     assert((await request({ action: 'submit', gateId: '2007260101', plantId: '10000000-0000-4000-8000-000000000003' })).status === 409 && !state.calls.some(call => call.name === 'receipt_approval_action'), 'plant mismatch must block submission');
+    state.calls = [];
+    response = await request({ action: 'correctType', gateId: '2007260101', expectedType: 'DMR', receiptType: 'DSR' });
+    assert(response.status === 200 && (await response.json()).receiptType === 'DSR', 'DMR to DSR correction must read back DSR');
+    const correction = state.calls.find(call => call.name === 'correct_receipt_type');
+    assert(correction?.args._actor === actor && correction.args._code === '2007' && correction.args._expected === 'DMR' && correction.args._type === 'DSR', 'correction uses actual actor, verified SAP plant and expected type');
+    assert(!state.calls.some(call => call.name === 'bind_dmr_approval_plant' || call.name === 'receipt_approval_action'), 'type correction must not create approval or plant binding');
+    gateStatus = 'GR Posted'; state.calls = [];
+    assert((await request({ action: 'correctType', gateId: '2007260101', expectedType: 'DMR', receiptType: 'DSR' })).status === 400 && !state.calls.some(call => call.name === 'correct_receipt_type'), 'posted SAP receipt blocks correction even without app posting history');
+    gateStatus = 'Open'; state.calls = []; state.permission = false;
+    assert((await request({ action: 'correctType', gateId: '2007260101', expectedType: 'DMR', receiptType: 'DER' })).status === 403 && !state.calls.some(call => call.name === 'correct_receipt_type'), 'Change DMR access required');
+    state.permission = true;
     await import('../../verify-grn-cancellation/index.ts');
     state.calls = []; reversalPresent = false;
     assert((await request({ gateId: '2007260101' })).status === 400 && !state.calls.some(call => call.name === 'confirm_grn_cancellation'), 'absent SAP reversal must not unlock repost');

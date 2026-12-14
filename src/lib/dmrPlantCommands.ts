@@ -11,6 +11,6 @@ export async function dmrPlantCommand(body: Record<string, unknown>) {
     throw error;
   }
   if (data?.error) throw new Error(data.error);
-  if (!data || (body.action === 'sync' ? typeof data.registered !== 'number' : !data.approvalId)) throw new Error('DMR plant request did not return a confirmed result.');
+  if (!data || (body.action === 'sync' ? typeof data.registered !== 'number' : body.action === 'correctType' ? data.gateId !== body.gateId || data.receiptType !== body.receiptType : !data.approvalId)) throw new Error('DMR plant request did not return a confirmed result.');
   return data;
 }

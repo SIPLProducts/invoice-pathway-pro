@@ -79,6 +79,14 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M2 receipt forms", () => {
+  it.each(['DMR', 'DSR', 'DER'] as const)('%s discard creates nothing and clears unsaved entries', async type => {
+    mount(); await choose(type); fill();
+    mocks.confirm.mockResolvedValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: `Save ${type}` }));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Material' })).toHaveValue(''));
+    expect(mocks.submit).not.toHaveBeenCalled();
+    expect(mocks.history).not.toHaveBeenCalled();
+  });
   it.each(['DSR', 'DER'] as const)('%s registration failure locks SAP save and tab changes; retry registers without another SAP create', async type => {
     mocks.submit.mockResolvedValue({ ok: true, data: { GateId: '2007260126' } });
     mocks.history.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
@@ -91,7 +99,7 @@ describe("M2 receipt forms", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry registration' }));
     await screen.findByText('Saved receipt list');
     expect(mocks.submit).toHaveBeenCalledTimes(1);
-    expect(mocks.history.mock.calls).toEqual([['2007260126', 'created', { type }, type], ['2007260126', 'created', { type }, type]]);
+    expect(mocks.history.mock.calls.map(call => call.slice(0, 4))).toEqual([['2007260126', 'created', { type }, type], ['2007260126', 'created', { type }, type]]);
   });
   it.each(["DMR", "DSR", "DER"] as const)("%s refuses update-only configuration instead of dispatching SAP creation", async type => {
     mocks.apis = [{ ...api(), name: "Update DMR Based on Gate ID", method: "PATCH", status: "Active", requestItemFields: [] }];
@@ -295,7 +303,7 @@ describe("M2 receipt forms", () => {
     await act(async () => { resolve({ ok: true, data: { GateId: "2008260036" } }); });
     expect(mocks.success).toHaveBeenCalledWith("DSR created", [{ label: "Gate ID", value: "2008260036" }]);
     expect(screen.getByText("Saved receipt list")).toBeInTheDocument();
-    expect(mocks.history).toHaveBeenCalledWith("2008260036", "created", { type: "DSR" }, "DSR");
+    expect(mocks.history).toHaveBeenCalledWith("2008260036", "created", { type: "DSR" }, "DSR", expect.any(Function));
   });
 });
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: {id:"form-test-user"} }) }));

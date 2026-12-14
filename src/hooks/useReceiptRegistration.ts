@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { recordReceiptEvent } from '@/lib/receiptHistory';
 import { readPendingReceiptRegistration, receiptRegistrationKey, type PendingReceiptRegistration } from '@/lib/receiptRegistration';
 import type { ReceiptType } from '@/lib/receiptEntry';
+import { alertError } from '@/lib/alerts';
 
 /** SAP-success recovery contains identifiers only and never invokes the SAP transport. */
 export function useReceiptRegistration(userId: string, receiptType: ReceiptType) {
@@ -20,7 +21,17 @@ export function useReceiptRegistration(userId: string, receiptType: ReceiptType)
     if (lock.current || saved.receiptType !== receiptType) return false;
     lock.current = true; setBusy(true);
     try {
-      if (!await recordReceiptEvent(saved.gateId, 'created', { type: saved.receiptType }, saved.receiptType)) return false;
+      let reason = '';
+      const recorded = await recordReceiptEvent(saved.gateId, 'created', { type: saved.receiptType }, saved.receiptType, message => { reason = message; });
+      if (!recorded) {
+        await alertError('SAP saved; registration pending', [
+          { label: 'Gate ID', value: saved.gateId },
+          { label: 'Selected type', value: saved.receiptType },
+          { label: 'Issue', value: reason || 'Receipt type or history could not be recorded.' },
+          { label: 'Next step', value: 'Do not save again. Resolve any type conflict in Change DMR, then retry registration only. Discarding this form cannot delete the SAP receipt.' },
+        ]);
+        return false;
+      }
       try { if (userId) localStorage.removeItem(receiptRegistrationKey(userId, receiptType)); }
       catch { setStorageError('Registration succeeded, but browser recovery could not be cleared. Keep this page open.'); return false; }
       setPending(null); setStorageError(''); return true;

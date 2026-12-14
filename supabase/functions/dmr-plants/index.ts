@@ -1,10 +1,11 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3.25.76';
-import { asRecord, selectDmrApi, plantField, sapPlantCodes, gatePlantCode, readDmrPlants } from '../_shared/dmrPlants.ts';
+import { asRecord, fieldValue, selectDmrApi, plantField, sapPlantCodes, gatePlantCode, readDmrPlants } from '../_shared/dmrPlants.ts';
 
 const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('sync') }).strict(),
+  z.object({ action: z.literal('correctType'), gateId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), expectedType: z.enum(['DMR','DSR','DER']), receiptType: z.enum(['DMR','DSR','DER']) }).strict(),
   z.object({ action: z.enum(['submit', 'resubmit']), gateId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), plantId: z.string().uuid().optional(), comment: z.string().max(2000).default(''), expectedLevel: z.number().int().optional(), expectedRound: z.number().int().optional() }).strict(),
 ]);
 const json = (data: unknown, status=200) => new Response(JSON.stringify(data), {status,headers:{...corsHeaders,'Content-Type':'application/json'}});
@@ -20,7 +21,7 @@ Deno.serve(async req => {
     const parsed=input.safeParse(await req.json());if(!parsed.success)return json({error:'Invalid plant request.'},400);
     const body=parsed.data;const actor=auth.user.id;
     const service=createClient(url,key,{auth:{persistSession:false}});
-    const [{data:profile},permission]=await Promise.all([service.from('profiles').select('status,deleted_at').eq('id',actor).maybeSingle(),service.rpc('has_permission',{_user_id:actor,_screen_key:body.action==='sync'?'user_management':'dmr',_action:body.action==='sync'?'create':'view'})]);
+    const [{data:profile},permission]=await Promise.all([service.from('profiles').select('status,deleted_at').eq('id',actor).maybeSingle(),service.rpc('has_permission',{_user_id:actor,_screen_key:body.action==='sync'?'user_management':body.action==='correctType'?'dmr_change':'dmr',_action:body.action==='sync'?'create':body.action==='correctType'?'edit':'view'})]);
     if(profile?.status!=='active'||profile.deleted_at||permission.error||permission.data!==true)return json({error:body.action==='sync'?'Plant-create permission required.':'DMR submission permission required.'},403);
     if(body.action!=='sync'){
       const {data:receipt,error}=await service.from('receipt_records').select('created_by').eq('gate_id',body.gateId).maybeSingle();
@@ -37,6 +38,19 @@ Deno.serve(async req => {
       if(error)throw new Error(error.message);return json({registered:count});
     }
     const code=gatePlantCode(rows,body.gateId,String(api.rowKey||'gate_id'),field);
+    if(body.action==='correctType'){
+      const key=String(api.rowKey||'gate_id');
+      const receipts=rows.filter(row=>String(fieldValue(row,key)??'').trim()===body.gateId);
+      // SAP posting evidence must never be relabelled, even when app history is missing.
+      if(!receipts.length)throw new Error('Exact SAP receipt required; refresh before changing type.');
+      for(const receipt of receipts){
+        const status=fieldValue(receipt,'GateStatus');
+        if(status===undefined)throw new Error('SAP receipt status could not be verified; type change blocked.');
+        if(String(status??'').trim() && String(status).trim().toUpperCase()!=='OPEN')throw new Error('Receipt is posted, cancelled or not open in SAP; type change blocked.');
+      }
+      const {data,error}=await service.rpc('correct_receipt_type',{_actor:actor,_gate:body.gateId,_expected:body.expectedType,_type:body.receiptType,_code:code});
+      if(error)throw new Error(error.message);return json(data);
+    }
     const {data:plantId,error:bindError}=await service.rpc('bind_dmr_approval_plant',{_actor:actor,_gate:body.gateId,_code:code});
     if(bindError)throw new Error(bindError.message);
     if(body.plantId&&body.plantId!==plantId)return json({error:'The DMR plant changed. Refresh before submitting.'},409);

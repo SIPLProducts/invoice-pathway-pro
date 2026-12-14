@@ -6,7 +6,7 @@ import type { Json } from '@/integrations/supabase/types';
 import { ensureReceiptType } from './receiptRegistration';
 import { notifyReceiptUpdate } from './receiptUpdates';
 /** Await before navigation, but never let app bookkeeping change SAP success. */
-export async function recordReceiptEvent(gateId: string, event: ReceiptEvent, summary: Json = {}, type?: ReceiptType): Promise<boolean> {
+export async function recordReceiptEvent(gateId: string, event: ReceiptEvent, summary: Json = {}, type?: ReceiptType, onError?: (message: string) => void): Promise<boolean> {
   try {
     if (!gateId.trim()) throw new Error('SAP did not return a receipt identifier');
     if (type) {
@@ -23,7 +23,8 @@ export async function recordReceiptEvent(gateId: string, event: ReceiptEvent, su
     return true;
   } catch (error) {
     const reason = error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' ? error.message : 'Receipt registration failed.';
-    toast.warning('SAP succeeded, but receipt type or history could not be recorded.', { description: reason });
+    if (onError) onError(reason);
+    else toast.warning('SAP succeeded, but receipt type or history could not be recorded.', { description: reason });
     return false;
   }
 }

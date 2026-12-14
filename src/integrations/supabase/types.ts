@@ -1009,6 +1009,16 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      correct_receipt_type: {
+        Args: {
+          _actor: string
+          _code: string
+          _expected: string
+          _gate: string
+          _type: string
+        }
+        Returns: Json
+      }
       dmr_invoice_stage_removable: { Args: { _path: string }; Returns: boolean }
       finalize_dmr_invoice_attachment: {
         Args: { _attachment: string; _gate: string }

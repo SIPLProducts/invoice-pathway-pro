@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DMRUpdate from '@/pages/DMRUpdate';
 import DMRDetail from '@/pages/DMRDetail';
 import type { SapApi } from '@/lib/sapApisStore';
+vi.mock('@/components/ReceiptTypeCorrection', () => ({ ReceiptTypeCorrection: () => null }));
 
 const endpoint = '/sap/opu/odata4/sap/zsb_gate_entry_o4/srvd_a2x/sap/zsd_gate_entry/0001/GateHeader?$expand=_Item';
 const api = { name: 'Get DMR List', endpoint, method: 'GET', status: 'Active', rowKey: 'GateId', childKey: '_Item', baseUrl: 'https://sap.example.test', responseHeaderFields: [{ key: 'GateId', label: 'Gate ID', type: 'string' }] } as SapApi;

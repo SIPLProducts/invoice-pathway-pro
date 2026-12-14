@@ -15,6 +15,7 @@ import { buildSchemaFromApi, mergeColumnsWithData } from "@/lib/sapApiSchemas";
 import { getPath } from "@/lib/getPath";
 import { dmrCreateApi, dmrHeaderModel } from "@/lib/dmrHeader";
 import { DmrHeaderFields } from "@/components/DmrHeaderFields";
+import { ReceiptTypeCorrection } from "@/components/ReceiptTypeCorrection";
 
 type Row = Record<string, unknown>;
 const show = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : String(v));
@@ -92,12 +93,13 @@ export default function DMRUpdate() {
             <>
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-base">DMR {show(getPath(found, keyPath))}</CardTitle>
+                  <CardTitle className="text-base">Receipt {show(getPath(found, keyPath))}</CardTitle>
                   {receiptEditable(found) ? <Button onClick={() => { if (editable) setEditing(true); }} disabled={!updateApi || !editable}>
                     <Pencil className="h-4 w-4" /> Edit & Update in SAP
                   </Button> : <span className="text-xs text-muted-foreground">Locked — posted in SAP</span>}
                 </CardHeader>
                 <CardContent>
+                  <ReceiptTypeCorrection key={String(getPath(found, keyPath))} gateId={String(getPath(found, keyPath) ?? '')} editable={editable && receiptEditable(found)} />
                   {headerModel && <DmrHeaderFields model={headerModel} />}
                   {!updateApi && <div className="col-span-full text-xs text-muted-foreground">No Update Header API configured in SAP Settings.</div>}
                 </CardContent>

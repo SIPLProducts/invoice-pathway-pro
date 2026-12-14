@@ -239,6 +239,20 @@
       "when": 1797267307595,
       "tag": "0033_retire_unwanted_sap_apis",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797273974229,
+      "tag": "0034_guarded_receipt_type_correction",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797274075932,
+      "tag": "0035_serialize_invoice_type_correction",
+      "breakpoints": true
     }
   ]
 }

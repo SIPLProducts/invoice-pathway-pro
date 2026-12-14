@@ -449,10 +449,10 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       toast.error(`The ${receiptType} and its items must belong to the selected plant.`); return;
     }
     const submittedVersion = formVersion.current;
-    if (invoiceCheck.blocked) { toast.error(invoiceCheck.message || "Check the invoice number before saving DMR."); return; }
+    if (invoiceCheck.blocked) { await alertError(`${receiptType} not saved`, invoiceCheck.message || "Check the invoice number before saving."); return; }
     const failures = validation.filter((check) => check.state === "fail");
     if (failures.length) {
-      toast.error(failures.map((check) => `${check.label}: ${check.detail}`).join(" — "));
+      await alertError(`${receiptType} not saved`, failures.map((check) => `${check.label}: ${check.detail}`).join(" — "));
       return;
     }
     // Validate required fields
@@ -476,7 +476,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     }
     const missing = findMissingRequired(header, items, headerFields, itemFields);
     if (missing) {
-      toast.error(missing);
+      void alertError(`${receiptType} not saved`, missing);
       setTimeout(() => {
         const first = document.querySelector<HTMLElement>('[data-dmr-field][aria-invalid="true"]');
         first?.scrollIntoView({ block: "center", inline: "center" });
@@ -514,9 +514,21 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       return;
     }
 
+    if (!await confirmAction(`Save ${receiptType}?`, [
+      { label: 'Receipt type', value: receiptType },
+      { label: 'Checks', value: 'Current form checks passed. Save creates the receipt in SAP; discard clears the unsaved form without creating a receipt.' },
+    ], `Save ${receiptType}`, 'success', 'Discard', false)) {
+      await attachment.select(null);
+      poLookup.reset();
+      setHeader(initialHeader(headerFields));
+      setItems(itemFields.length ? [emptyRowFromFields(itemFields)] : []);
+      setAttempted(false);
+      return;
+    }
+    if (formVersion.current !== submittedVersion) { await alertError(`${receiptType} not saved`, 'Entries changed during confirmation. Review them and save again.'); return; }
     let stagedInvoice;
     try { stagedInvoice = attachment.file ? await attachment.prepare() : null; }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Invoice upload failed. Nothing was sent to SAP."); return; }
+    catch (e) { await alertError(`${receiptType} not saved`, e instanceof Error ? e.message : 'Invoice upload failed. Nothing was sent to SAP.'); return; }
     if (formVersion.current !== submittedVersion) { toast.error("Entries changed during upload. Review them and save again."); return; }
     const res = await submit(
       body,

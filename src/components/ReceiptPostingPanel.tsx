@@ -21,7 +21,6 @@ import { readSapScoped } from '@/lib/sapConfiguredRead';
 import { findGrnGate, grnGateReadPath } from '@/lib/grnGateData';
 import { buildSchemaFromApi } from '@/lib/sapApiSchemas';
 import { notifyReceiptUpdate, useReceiptUpdates } from '@/lib/receiptUpdates';
-import { GrnCancellationButton } from './GrnCancellationButton';
 import { MessageInfo } from './MessageInfo';
 import { GrnReceiptPreview } from './GrnReceiptPreview';
 import { approvalGrnReceipt } from '@/lib/approvalGrnReceipt';
@@ -282,7 +281,6 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteracti
         {type === 'DSR' ? <p className="text-sm text-muted-foreground">SES cancellation is not available yet.</p> : <>
         {jobs.filter(job => job.kind === 'GRN').map(job => <div key={job.id} className="space-y-3">
           <PostedGrnCancelButton job={job} approvalRound={approval?.round ?? null} refreshVersion={historyVersion} disabled={busy || refreshing} onBusyChange={setBusy} onChanged={() => void load()} />
-          {['Posted', 'Cancelled'].includes(job.state) && !job.verified_cancellation && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={() => void load()} />}
           {job.state === 'Cancelled' && job.verified_cancellation && <MessageInfo summary="Cancellation verified."><p>Reposting requires a new manual request or a fresh approval round. Nothing is reposted by viewing this tab or clicking Refresh.</p></MessageInfo>}
           {!['Posted', 'Cancelled'].includes(job.state) && <p className="text-sm text-muted-foreground">Cancellation is unavailable until a successful GRN posting is confirmed.</p>}
         </div>)}

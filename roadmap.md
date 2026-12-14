@@ -1,3 +1,9 @@
+# Single approval cancellation action
+- [x] Remove the separate SAP cancellation-check control from the Cancellation tab and keep Cancel GRN using the configured action.
+- [x] Retain server authorization and uncertain-attempt protection, with read-only recovery through the same control.
+- [x] Verify focused cancellation tests and signed-in browser flow without live SAP writes: 28 tests passed; desktop 951×495 and phone 390×844 confirmed one cancellation, Cancelled read-back, retained popup, no replay on Refresh, and zero runtime errors using intercepted responses.
+- [ ] Quality installation waits on the operator; remote server access is unavailable.
+
 # Approver GRN cancellation
 - [x] Enable receipt-specific Approver cancellation in the Cancellation tab with server reservation and verified reversal.
 - [x] Verify authorization, duplicate protection, popup flow and desktop/mobile without live SAP writes.

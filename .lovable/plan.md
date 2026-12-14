@@ -5,6 +5,12 @@
 - Show only the user's active assigned plants, with **Select all**, **Unselect all**, and a compact selected-plant summary.
 - Keep the Role dropdown single-select. Other roles retain the existing single-plant dropdown.
 - Keep the current navbar placement beside Full Screen and its existing appearance.
+- Set Dashboard outer left and right spacing to **4px**, within the requested 3–5px range, without changing other screens or internal card/table spacing.
+
+## Dashboard spacing
+- The shared page wrapper currently applies 12px horizontal spacing, increasing to 20px on large screens. Apply a Dashboard-only 4px horizontal override while preserving vertical spacing, existing colors and charts.
+- Check that the wider Dashboard still fits desktop and mobile screens without horizontal overflow.
+- Record both the Plant multi-select and Dashboard spacing tasks in the project roadmap when implementation starts; source and roadmap edits remain deferred until approval.
 
 ## Behaviour
 1. Start with the current selected plant; do not silently select every plant.
@@ -26,4 +32,5 @@
 - Add tests for the two eligible roles, ordinary-role single selection, assigned-plant restrictions, select/unselect all, empty selection, compatible role assignments and removed assignments.
 - Test combined counts/exports, material documents without a Plant column, unrelated-plant exclusion, mixed-plant receipt rejection and stale-read cancellation.
 - Verify signed-in desktop/mobile flows, selection-change confirmations, dashboard/table filtering, role switching and receipt Plant selection using intercepted SAP responses; make no live SAP writes.
+- Verify Admin and Sharvi Admin can check both 2007 and 2008 when assigned, and confirm Dashboard outer spacing is 4px on each side while other pages retain their current spacing.
 - Run the affected regression tests and check the preview for errors before reporting the exact changed files and rollout scope.

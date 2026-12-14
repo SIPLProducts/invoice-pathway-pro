@@ -601,3 +601,64 @@ table :is(td, th):is(.py-3, .py-4, .p-4) { padding-block: .5rem; }
   .portal-button, .portal-button.button-fill:not(.button-link), .portal-button.login-submit, .portal-alert-button, .file-action-label { transition: none; }
   .portal-button.button-fill:not(.button-link)::before, .portal-alert-button::before, .file-action-button .animate-spin, .file-action-button .file-action-state-icon { transition: none; animation: none; }
 }
+
+
+/* Dashboard-only analytics palette; shared actions and SAP state tokens are unchanged. */
+:root {
+  --dashboard-blue: 213 76% 43%;
+  --dashboard-teal: 173 70% 30%;
+  --dashboard-violet: 282 42% 43%;
+  --dashboard-amber: 34 87% 43%;
+  --dashboard-green: 148 57% 35%;
+  --dashboard-red: 354 66% 47%;
+  --dashboard-on-color: 0 0% 100%;
+  --dashboard-track: 215 34% 91%;
+  --dashboard-filter: linear-gradient(110deg, hsl(213 90% 93%), hsl(213 35% 96%));
+  --dashboard-shadow: 0 5px 14px -6px hsl(215 50% 25% / .25), inset 0 1px 0 hsl(0 0% 100% / .2);
+  --dashboard-total-gradient: linear-gradient(115deg, hsl(213 66% 51%), hsl(213 76% 39%));
+  --dashboard-dmr-gradient: linear-gradient(115deg, hsl(173 41% 43%), hsl(173 74% 28%));
+  --dashboard-dsr-gradient: linear-gradient(115deg, hsl(282 35% 51%), hsl(282 43% 38%));
+  --dashboard-der-gradient: linear-gradient(115deg, hsl(32 78% 48%), hsl(32 89% 35%));
+  --dashboard-plant-surface: linear-gradient(120deg, hsl(213 85% 95%), hsl(213 55% 98%));
+  --dashboard-process-surface: linear-gradient(120deg, hsl(334 85% 96%), hsl(334 50% 99%));
+  --dashboard-trend-surface: linear-gradient(120deg, hsl(173 47% 96%), hsl(var(--card)));
+}
+.dark {
+  --dashboard-blue: 213 83% 70%;
+  --dashboard-teal: 173 58% 60%;
+  --dashboard-violet: 282 62% 74%;
+  --dashboard-amber: 34 87% 67%;
+  --dashboard-green: 148 57% 61%;
+  --dashboard-red: 354 80% 72%;
+  --dashboard-track: 215 20% 21%;
+  --dashboard-filter: linear-gradient(110deg, hsl(213 28% 17%), hsl(213 22% 12%));
+  --dashboard-plant-surface: linear-gradient(120deg, hsl(213 30% 15%), hsl(213 20% 10%));
+  --dashboard-process-surface: linear-gradient(120deg, hsl(334 24% 15%), hsl(334 15% 10%));
+  --dashboard-trend-surface: linear-gradient(120deg, hsl(173 25% 12%), hsl(var(--card)));
+  --dashboard-shadow: 0 5px 14px -6px hsl(0 0% 0% / .5), inset 0 1px 0 hsl(0 0% 100% / .1);
+}
+.dashboard-filter-band { background: var(--dashboard-filter); border-color: hsl(var(--dashboard-blue) / .25); }
+.dashboard-stat { color: hsl(var(--dashboard-on-color)); box-shadow: var(--dashboard-shadow); }
+.dashboard-total { background: var(--dashboard-total-gradient); }
+.dashboard-dmr { background: var(--dashboard-dmr-gradient); }
+.dashboard-dsr { background: var(--dashboard-dsr-gradient); }
+.dashboard-der { background: var(--dashboard-der-gradient); }
+.dashboard-stat-icon { background: hsl(var(--dashboard-on-color) / .17); }
+.dashboard-stat-detail { color: hsl(var(--dashboard-on-color) / .92); }
+.dashboard-posting-band { border-color: hsl(var(--dashboard-teal) / .25); }
+.dashboard-posted-text { color: hsl(var(--dashboard-green)); }
+.dashboard-pending-text { color: hsl(var(--dashboard-amber)); }
+.dashboard-plant-chart { background: var(--dashboard-plant-surface); border-color: hsl(var(--dashboard-blue) / .25); }
+.dashboard-process-chart { background: var(--dashboard-process-surface); border-color: hsl(var(--dashboard-violet) / .25); }
+.dashboard-trend-chart { background: var(--dashboard-trend-surface); border-color: hsl(var(--dashboard-teal) / .25); }
+.dashboard-chart-heading { border-bottom: 1px solid hsl(var(--border)); padding-bottom: .75rem; }
+.dashboard-bar-count { fill: hsl(var(--foreground)); font-size: 11px; font-weight: 600; }
+.dashboard-bar-track { fill: hsl(var(--dashboard-track)); pointer-events: none; }
+.dashboard-type-badge { border-color: hsl(var(--dashboard-type, var(--muted-foreground)) / .3); background: hsl(var(--dashboard-type, var(--muted-foreground)) / .1); color: hsl(var(--dashboard-type, var(--muted-foreground))); }
+.dashboard-type-dmr { --dashboard-type: var(--dashboard-teal); }
+.dashboard-type-dsr { --dashboard-type: var(--dashboard-violet); }
+.dashboard-type-der { --dashboard-type: var(--dashboard-amber); }
+.operations-dashboard .dashboard-table thead { background: hsl(var(--dashboard-blue) / .07); }
+.operations-dashboard .dashboard-table tbody tr:nth-child(even) { background: hsl(var(--dashboard-blue) / .025); }
+
+.dark .operations-dashboard .dashboard-table .text-warning-foreground { color: hsl(var(--dashboard-amber)); }

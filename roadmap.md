@@ -1,3 +1,8 @@
+# Dashboard reference-inspired visual refresh
+- [x] Apply coordinated gradient receipt totals, tinted filters, horizontal shaded charts and matching table accents without changing data logic.
+- [x] 99 dashboard regressions passed; signed-in intercepted browser flow verified exact counts, shaded bars/tooltips, filters, export, sorting/paging, Plant/Role switching, error/retry and empty states. Desktop/mobile light/dark screenshots reviewed; no live SAP writes or runtime errors; preview build OK.
+- Quality/Production rollout needs the operator; frontend-only change.
+
 # Live DMR / DSR dashboard
 - [x] Replace sample data with complete configured All DMR / All Mat Doc reads and saved classifications; preserve scope and read-only behavior.
 - [x] Add live counts, type/date filters, plant/process/trend charts, complete searchable/sortable table and full-match Excel export.

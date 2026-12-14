@@ -1,0 +1,1 @@
+- Keep dashboard analytics gradients and series colors in dashboard-scoped semantic theme tokens; why: reference-inspired visuals must not recolor shared actions or change SAP state semantics.

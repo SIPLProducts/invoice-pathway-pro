@@ -17,6 +17,7 @@ export default {
         mono: ["'JetBrains Mono'", "ui-monospace", "monospace"],
       },
       colors: {
+        dashboard: { blue: "hsl(var(--dashboard-blue))", teal: "hsl(var(--dashboard-teal))", violet: "hsl(var(--dashboard-violet))", amber: "hsl(var(--dashboard-amber))" },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

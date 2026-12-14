@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DashboardTable } from "./DashboardTable";
-import { buildDashboardRows } from "@/lib/dashboardData";
+import { buildDashboardRows, type DashboardRow } from "@/lib/dashboardData";
 
 afterEach(cleanup);
 const sources = Array.from({ length: 45 }, (_, index) => ({ GateId: `200726${String(index).padStart(4, "0")}`, Plant: "2007", GateStatus: "OPEN", InvoiceNo: `INV-${index}` }));
@@ -43,5 +43,11 @@ describe("complete dashboard table data", () => {
     expect(within(dataRows[1]).getByText("G1")).toBeInTheDocument();
     expect(screen.getByText("Approved")).toBeInTheDocument();
     expect(screen.getByText("PO-1")).toBeInTheDocument();
+  });
+  it("shows safe states when an incomplete row has no approval or posting text", () => {
+    const incomplete = { ...rows[0], approval: undefined, posting: undefined } as unknown as DashboardRow;
+    render(<DashboardTable rows={[incomplete]} unmatched={[]} />);
+    expect(screen.getByText("Not submitted")).toBeInTheDocument();
+    expect(screen.getByText("Needs review")).toBeInTheDocument();
   });
 });

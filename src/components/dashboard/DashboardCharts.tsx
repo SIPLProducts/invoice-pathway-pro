@@ -24,7 +24,7 @@ export function DashboardCharts({ summary }: { summary: Summary }) {
   const receiptKeys = (["DMR", "DSR", "DER", "Unknown"] as const).filter(key => key !== "Unknown" || summary.Unknown > 0);
   return <div className="space-y-6">
     <div className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-6 md:grid-cols-2">
-      <section aria-label="Receipts by plant" className="dashboard-plant-chart min-w-0 border-y px-4 py-4">
+      <section aria-label="Receipts by plant" className="dashboard-plant-chart glass-card min-w-0 border-y px-4 py-4">
         <div className="dashboard-chart-heading mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-base font-semibold">Receipts by plant</h2><span className="text-xs text-muted-foreground">Created · by type</span></div>
         <ChartContainer config={receiptConfig} className="h-80 w-full aspect-auto">
           <BarChart accessibilityLayer data={summary.plants} margin={{ left: 0, right: 12, top: 24, bottom: 0 }} barSize={22} barGap={6}>
@@ -39,7 +39,7 @@ export function DashboardCharts({ summary }: { summary: Summary }) {
           </BarChart>
         </ChartContainer><SeriesLegend config={Object.fromEntries(receiptKeys.map(key => [key, receiptConfig[key]]))} />
       </section>
-      <section aria-label="Posting by process" className="dashboard-process-chart min-w-0 border-y px-4 py-4">
+      <section aria-label="Posting by process" className="dashboard-process-chart glass-card min-w-0 border-y px-4 py-4">
         <div className="dashboard-chart-heading mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-base font-semibold">Posting by process</h2><span className="text-xs text-muted-foreground">Receipt counts</span></div>
         <ChartContainer config={postingConfig} className="h-80 w-full aspect-auto">
           <BarChart accessibilityLayer data={summary.posting} margin={{ left: 0, right: 12, top: 24, bottom: 0 }} barSize={26} barGap={8}>
@@ -55,7 +55,7 @@ export function DashboardCharts({ summary }: { summary: Summary }) {
         </ChartContainer><SeriesLegend config={postingConfig} />
       </section>
     </div>
-    <section aria-label="Receipt creation trend" className="dashboard-trend-chart min-w-0 border-y px-4 py-4">
+    <section aria-label="Receipt creation trend" className="dashboard-trend-chart glass-card min-w-0 border-y px-4 py-4">
       <div className="dashboard-chart-heading mb-5 flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-base font-semibold">Receipt creation trend</h2><span className="text-xs text-muted-foreground">Received Date · daily counts</span></div>
       {!summary.dates.length ? <p className="py-12 text-center text-sm text-muted-foreground">No valid Received Dates in this selection.</p> : <ChartContainer config={receiptConfig} className="h-64 w-full aspect-auto">
         <LineChart accessibilityLayer data={summary.dates} margin={{ left: 0, right: 16, top: 8 }}>

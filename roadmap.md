@@ -1,3 +1,11 @@
+# Controlled refresh and separate Glassy appearance
+- [x] Removed focus/visibility and timed background reloads while retaining screen-entry, explicit Refresh, and real local/cross-tab workflow notifications.
+- [x] Added a browser-persisted Light/Glassy switcher with reference-inspired pastel glass surfaces and complete card borders; Light remains the unchanged default.
+- [x] Hardened incomplete Dashboard status cells. All 974 tests passed; signed-in browser checks verified zero SAP/polling requests from filter input, focus, visibility, or 11 idle seconds, intended Refresh/navigation/workflow reads, appearance persistence, restored Light styling, desktop/mobile screens, no runtime errors, and no SAP writes.
+- [ ] Quality/Production frontend rollout requires the operator; no migration, middleware, or function changes.
+- Application files: src/App.tsx; src/components/AppearanceToggle.tsx, AppShell.tsx, SapLiveTable.tsx, dashboard/DashboardCharts.tsx, dashboard/DashboardTable.tsx, ui/sonner.tsx; src/index.css; src/lib/receiptUpdates.ts; src/pages/AllMatDoc.tsx, AllPoList.tsx, Dashboard.tsx, admin/ApprovalHierarchyTab.tsx.
+- Tests: src/lib/receiptUpdates.test.ts and src/components/dashboard/DashboardTable.test.tsx. Documentation: roadmap.md and the archived approved plan.
+
 # Dashboard vertical bars and richer receipt table
 - [x] Converted Receipts by plant and Posting by process to vertical bars in one 6/6 row from 768px; trend line chart unchanged.
 - [x] Added Posting State / Review Note / Approval Status explanations and Approval Status, PO/Reference, Vehicle Number, Line Items and Remarks columns to the table and Excel export.

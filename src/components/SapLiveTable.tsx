@@ -161,7 +161,7 @@ export function SapLiveTable({ api, schema, onEdit, itemUpdateApi, onItemSaved, 
   const extraCols = (selectable ? 1 : 0) + (hasChildren ? 1 : 0) + (onEdit ? 1 : 0) + (renderActions ? 1 : 0);
 
   return (
-    <div className="rounded-xl border bg-card shadow-card">
+    <div className="glass-card rounded-xl border bg-card shadow-card">
       {/* Toolbar */}
       <div className="portal-header-strip flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">

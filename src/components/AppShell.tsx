@@ -33,6 +33,7 @@ import { confirmAction } from '@/lib/alerts';
 import { scopeKey, useUserScope } from '@/lib/userScope';
 import { InstallPwaButton } from "@/components/InstallPwaButton";
 import { FullscreenButton } from "@/components/FullscreenButton";
+import { AppearanceToggle } from "@/components/AppearanceToggle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -204,7 +205,7 @@ export function AppShell() {
   );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="portal-app-shell min-h-screen bg-background">
       {/* Mobile overlay */}
       {open && (
         <div
@@ -338,7 +339,7 @@ export function AppShell() {
       <div className="lg:pl-64">
         {/* Top bar */}
         <header
-          className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-2 py-2 sm:flex-nowrap sm:gap-3 border-b bg-card/80 px-4 backdrop-blur-md lg:px-8"
+          className="portal-topbar sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-2 py-2 sm:flex-nowrap sm:gap-3 border-b bg-card/80 px-4 backdrop-blur-md lg:px-8"
           style={{ paddingTop: "env(safe-area-inset-top)" }}
         >
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}>
@@ -354,6 +355,7 @@ export function AppShell() {
           <div className="ml-auto flex w-full min-w-0 items-center gap-2 sm:w-auto">
             <InstallPwaButton />
             <FullscreenButton />
+            <AppearanceToggle />
             <WorkspaceSelectors beforeChange={beforeScopeChange} />
 
             <Button variant="ghost" size="icon" className="relative" aria-label="Notifications" title="Notifications">

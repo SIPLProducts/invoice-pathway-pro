@@ -19,7 +19,7 @@ export default function AllPoList() {
 
   return <div className="min-w-0 space-y-4">
     <PageHeader title="All Po List" actions={<Button variant="outline" size="sm" disabled={loading} onClick={() => void refresh()}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin motion-reduce:animate-none" : ""}`} />Refresh</Button>} />
-    <section className="min-w-0 max-w-full border-y bg-card">
+    <section className="glass-card min-w-0 max-w-full border-y bg-card">
       <div className="portal-header-strip flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold"><ListTree className="h-4 w-4" />Purchase Orders</h2>
         <div className="flex w-full min-w-0 flex-wrap items-center gap-3 sm:w-auto sm:justify-end">

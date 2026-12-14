@@ -28,11 +28,6 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
  const [peopleError,setPeopleError]=useState('');
  const [peopleVersion,setPeopleVersion]=useState(0);
  useEffect(()=>{
-  const refresh=()=>{if(document.visibilityState==='visible')setPeopleVersion(v=>v+1);};
-  window.addEventListener('focus',refresh);const timer=window.setInterval(refresh,10000);
-  return()=>{window.removeEventListener('focus',refresh);window.clearInterval(timer);};
- },[]);
- useEffect(()=>{
   let cancelled=false;setPeople([]);setPeopleError('');setPeopleLoading(!!plant);
   if(!plant)return;
   loadPlantApprovalPeople(plant).then(data=>{if(!cancelled)setPeople(data);}).catch(()=>{if(!cancelled)setPeopleError('Approver details unavailable');}).finally(()=>{if(!cancelled)setPeopleLoading(false);});

@@ -27,7 +27,7 @@ export function DashboardTable({ rows, unmatched }: { rows: DashboardRow[]; unma
   const currentPage = Math.min(page, pages);
   const visible = sorted.slice((currentPage - 1) * size, currentPage * size);
   const sortBy = (key: keyof DashboardRow) => { setPage(1); setSort(previous => ({ key, ascending: previous.key === key ? !previous.ascending : true })); };
-  return <section aria-label="Complete receipt table" className="dashboard-table min-w-0 max-w-full border-y bg-card">
+  return <section aria-label="Complete receipt table" className="dashboard-table glass-card min-w-0 max-w-full border-y bg-card">
     <div className="portal-header-strip flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <h2 className="font-display text-base font-semibold">Complete receipt table</h2><span className="text-sm">{rows.length.toLocaleString()} matching receipts</span>
     </div>
@@ -56,8 +56,14 @@ export function DashboardTable({ rows, unmatched }: { rows: DashboardRow[]; unma
 function DashboardCell({ column, row }: { column: { key: keyof DashboardRow; label: string }; row: DashboardRow }) {
   if (column.key === "gateId") return <span className="whitespace-nowrap font-mono text-xs font-semibold text-primary">{row.gateId}</span>;
   if (column.key === "type") return <Badge variant="outline" className={`dashboard-type-badge dashboard-type-${row.type.toLowerCase()} rounded-md`}>{row.type}</Badge>;
-  if (column.key === "posting") return <Badge variant="outline" className={`whitespace-nowrap rounded-md ${row.posting.endsWith("posted") ? "border-success/30 bg-success/10 text-success" : row.posting.endsWith("pending") ? "border-warning/30 bg-warning/10 text-warning-foreground" : row.posting === "Cancelled" || row.posting === "Needs review" ? "border-destructive/30 bg-destructive/10 text-destructive" : "text-muted-foreground"}`}>{row.posting}</Badge>;
-  if (column.key === "approval") return <Badge variant="outline" className={`whitespace-nowrap rounded-md ${row.approval === "Approved" ? "border-success/30 bg-success/10 text-success" : row.approval.startsWith("Pending") ? "border-warning/30 bg-warning/10 text-warning-foreground" : row.approval === "Rejected" ? "border-destructive/30 bg-destructive/10 text-destructive" : "text-muted-foreground"}`}>{row.approval}</Badge>;
+  if (column.key === "posting") {
+    const posting = row.posting || "Needs review";
+    return <Badge variant="outline" className={`whitespace-nowrap rounded-md ${posting.endsWith("posted") ? "border-success/30 bg-success/10 text-success" : posting.endsWith("pending") ? "border-warning/30 bg-warning/10 text-warning-foreground" : posting === "Cancelled" || posting === "Needs review" ? "border-destructive/30 bg-destructive/10 text-destructive" : "text-muted-foreground"}`}>{posting}</Badge>;
+  }
+  if (column.key === "approval") {
+    const approval = row.approval || "Not submitted";
+    return <Badge variant="outline" className={`whitespace-nowrap rounded-md ${approval === "Approved" ? "border-success/30 bg-success/10 text-success" : approval.startsWith("Pending") ? "border-warning/30 bg-warning/10 text-warning-foreground" : approval === "Rejected" ? "border-destructive/30 bg-destructive/10 text-destructive" : "text-muted-foreground"}`}>{approval}</Badge>;
+  }
   if (column.key === "review" && row.review) return <div className="w-44"><MessageInfo summary="Needs review"><p>{row.review}</p></MessageInfo></div>;
   const value = column.key === "receivedDate" ? formatDateDisplay(row.receivedDate) : row[column.key];
   return <span className={`block max-w-64 text-xs ${column.key === "remarks" ? "whitespace-normal" : "whitespace-nowrap"}`}>{value === "" ? "—" : value}</span>;

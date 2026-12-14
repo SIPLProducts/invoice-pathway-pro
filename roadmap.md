@@ -1,3 +1,9 @@
+# OCR PO lookup and complete response display
+- [x] Fetch the OCR PO automatically once connection/settings are ready; retain manual Enter and protect invoice quantities.
+- [x] Map corresponding header/item fields and display every returned PO property read-only; compact item Remarks for all receipt tabs.
+- [x] 102 regressions passed; signed-in OCR → Create verified one automatic PO fetch per DMR/DSR/DER, GST 36AABCG1234N1ZS, open quantity 200, retained invoice quantity 25, complete PO Details, compact Remarks and manual Enter. Desktop/mobile reviewed; no runtime errors or SAP writes; preview build OK.
+- [ ] Quality/Production frontend rollout requires the operator’s server access; no migration, middleware or function changes.
+
 # Create DMR API safety and permanent API retirement
 - [x] Share active POST-only selection across Create, OCR and saved-header presentation; preserve configured line fields.
 - [x] Apply migration 0033 removing and blocking the two unwanted API names.

@@ -14,6 +14,7 @@ export type PoLine = Record<string, string | number | boolean | null>;
 
 export interface UseSapPoLookupResult {
   api: SapApi | undefined;
+  ready: boolean;
   lines: PoLine[];
   loading: boolean;
   /** Human-readable error (middleware/config/network). */
@@ -146,5 +147,5 @@ export function useSapPoLookup(): UseSapPoLookupResult {
     [api],
   );
 
-  return { api, lines, loading, error, notFound, lookup, reset };
+  return { api, ready: Boolean(api && resolveProxyUrl(api)), lines, loading, error, notFound, lookup, reset };
 }

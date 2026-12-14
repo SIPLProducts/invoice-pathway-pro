@@ -24,7 +24,7 @@ vi.mock("@/hooks/useSapPoLookup", async () => {
     const [notFound, setNotFound] = useState(false);
     const id = useRef(0);
     const reset = useCallback(() => { id.current++; setLines([]); setLoading(false); setError(null); setNotFound(false); }, []);
-    return { lines, loading, error, notFound, reset, lookup: async (po: string) => {
+    return { ready: true, lines, loading, error, notFound, reset, lookup: async (po: string) => {
       const request = ++id.current; setLines([]); setLoading(true); setError(null); setNotFound(false);
       try { const rows = await mocks.lookup(po); if (request === id.current) { setLines(rows); setNotFound(!rows.length); } }
       catch { if (request === id.current) setError("Network failed"); }
@@ -65,6 +65,27 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M3 OCR and validation flows", () => {
+  it.each(["DMR", "DSR", "DER"])("%s automatically fetches the OCR PO and maps the supplied PO references without replacing invoice quantity", async (type) => {
+    mocks.apis[0].requestHeaderFields.push({ key: "vendor_name", label: "Vendor Name", type: "string" });
+    mocks.apis[0].requestItemFields.push(
+      { key: "OpenQty", label: "Open Quantity", type: "number" },
+      { key: "MaterialDesc", label: "Material Description", type: "string" },
+      { key: "StorageLocation", label: "Storage Location", type: "string" });
+    mocks.lookup.mockResolvedValue([{ ...sapLine, vendor_name: "ABC HYDERABAD", VendorGstNo: "36AABCG1234N1ZS", GstNumber: undefined,
+      OpenQuantity: 200, PoQuantity: 200, MaterialDesc: "PPC CEMEMT BAG (INTER STATE STO)", StorageLocation: "ST00" }]);
+    mount("/dmr/new", { receiptType: type, ocr: { ...extracted, header: { ...extracted.header, GstNumber: "" } } });
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Open Quantity" })).toHaveValue("200"));
+    expect(mocks.lookup).toHaveBeenCalledTimes(1);
+    expect(mocks.lookup).toHaveBeenCalledWith(po);
+    expect(document.querySelector('[data-dmr-field="GstNumber"]')).toHaveValue("36AABCG1234N1ZS");
+    expect(document.querySelector('[data-dmr-field="vendor_name"]')).toHaveValue("ABC HYDERABAD");
+    expect(screen.getByRole("textbox", { name: "Storage Location" })).toHaveValue("ST00");
+    expect(screen.getByRole("textbox", { name: "Material Description" })).toHaveValue("PPC CEMEMT BAG (INTER STATE STO)");
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
+    fireEvent.change(screen.getByRole("textbox", { name: "Quantity" }), { target: { value: "3" } });
+    expect(mocks.lookup).toHaveBeenCalledTimes(1);
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
   it.each(["DMR", "DSR", "DER"])("%s fills Vendor GST from the PO VendorGstNo and validates it", async (type) => {
     const response = { ...sapLine, vendor: "1000010", vendor_name: "ABC HYDERABAD", VendorGstNo: "36AABCG1234N1ZS" };
     const { Vendor, GstNumber, ...poResponse } = response;
@@ -141,7 +162,7 @@ describe("M3 OCR and validation flows", () => {
     let resolve: (lines: typeof sapLine[]) => void = () => {};
     mocks.lookup.mockReturnValue(new Promise((done) => { resolve = done; }));
     mount(); await extract("DSR");
-    fireEvent.click(screen.getByRole("button", { name: "Enter" }));
+    await waitFor(() => expect(mocks.lookup).toHaveBeenCalledWith(po));
     expect(screen.getByRole("button", { name: "Save DSR" })).toBeDisabled();
     fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "OTHER" } });
     await act(async () => { resolve([sapLine]); });

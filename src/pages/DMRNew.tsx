@@ -323,6 +323,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const invoiceToken = (location.state as { invoiceToken?: string } | null)?.invoiceToken;
   const attachment = useDmrAttachment(receiptType, invoiceToken);
   const [ocrApplied, setOcrApplied] = useState(false);
+  const [ocrPoToFetch, setOcrPoToFetch] = useState<string>();
   const [lowConfidence, setLowConfidence] = useState<string[]>([]);
   const draftStore = useDmrDraft(true, receiptType);
   const [activeDraftId, setActiveDraftId] = useState<string>();
@@ -349,6 +350,8 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       ocr.highlightLowConfidence ?? true,
     ));
     setOcrApplied(true);
+    const transferred = dmrOcrHeader(ocr.header ?? {}, ocr.items ?? [], headerFields);
+    setOcrPoToFetch(String(transferred.po_number ?? "").trim() || undefined);
     // Drop OCR data from history so refresh/back never re-fills a later blank form.
     navigate(location.pathname, { replace: true, state: { receiptType, invoiceToken } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -359,6 +362,11 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const { submit, loading, proxyConfigured } = useSapCreate(api ?? null);
   const invoiceCheck = useDmrInvoiceCheck(receiptType === "DMR", apis, header, headerFields);
   const poLookup = useSapPoLookup();
+  useEffect(() => {
+    if (!ocrPoToFetch || !poLookup.ready || !proxyConfigured || attachment.pending) return;
+    setOcrPoToFetch(undefined);
+    if (String(header.po_number ?? "").trim() === ocrPoToFetch) void poLookup.lookup(ocrPoToFetch);
+  }, [ocrPoToFetch, poLookup.ready, proxyConfigured, attachment.pending, header.po_number, poLookup.lookup]);
   // Reset invalidates pending lookups; keyed sessions isolate late results as well.
   const resetLookup = poLookup.reset;
   useEffect(() => () => resetLookup(), [resetLookup]);
@@ -653,6 +661,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                                 data-low-confidence={lowConfidence.includes("po_number") || undefined}
                                 value={String(header[PO_NUMBER_FIELD.key] ?? "")}
                                 onChange={(event) => {
+                                  setOcrPoToFetch(undefined);
                                   poLookup.reset();
                                   markReviewed(PO_NUMBER_FIELD.key);
                                   setHeader((current) => ({ ...current, [PO_NUMBER_FIELD.key]: event.target.value }));
@@ -734,6 +743,18 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
             </Section>
 
             {itemFields.length === 0 && <MessageInfo destructive={false} summary="Line item fields are not configured."><p>Configure the Create DMR request item fields or response item schema in SAP API Settings. No SAP fields or values will be invented.</p></MessageInfo>}
+            {poLookup.lines.length > 0 && <Section title="PO Details">
+              <div className="overflow-x-auto">
+                <table aria-label="PO Details" className="w-full text-sm">
+                  <thead><tr className="border-b text-left text-xs text-muted-foreground">
+                    {[...new Set(poLookup.lines.flatMap(line => Object.keys(line)))].map(key => <th key={key} className="whitespace-nowrap px-2 py-2 font-medium">{key.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2")}</th>)}
+                  </tr></thead>
+                  <tbody>{poLookup.lines.map((line, index) => <tr key={index} className="border-b last:border-0">
+                    {[...new Set(poLookup.lines.flatMap(row => Object.keys(row)))].map(key => <td key={key} className="whitespace-nowrap px-2 py-2">{line[key] == null ? "—" : String(line[key])}</td>)}
+                  </tr>)}</tbody>
+                </table>
+              </div>
+            </Section>}
             {itemFields.length > 0 && (
               <Section title="Line Items (_Item)">
                 <div className="overflow-x-auto">
@@ -810,6 +831,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
 }
 
 function itemColWidth(f: FieldDef): number {
+  if (isRemarksField(f.key)) return 160;
   if (/desc|name|text|remark/i.test(f.key)) return 260;
   if (f.type === "number") return 120;
   if (f.type === "date" || f.type === "time") return 140;
@@ -887,7 +909,7 @@ function FieldInput({
     </Select>{error}{confidenceWarning}</>;
   }
 
-  if (isRemarksField(field.key)) {
+  if (isRemarksField(field.key) && !compact) {
     return <><Textarea data-dmr-field={field.key} aria-label={field.label || field.key}
       aria-invalid={invalid} aria-describedby={describedBy} value={String(v)}
       onChange={(event) => onChange(event.target.value)} rows={3}

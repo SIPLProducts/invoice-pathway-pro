@@ -1,3 +1,9 @@
+# Live DMR / DSR dashboard
+- [x] Replace sample data with complete configured All DMR / All Mat Doc reads and saved classifications; preserve scope and read-only behavior.
+- [x] Add live counts, type/date filters, plant/process/trend charts, complete searchable/sortable table and full-match Excel export.
+- [x] 89 focused regressions passed for counts, cancellations/reposting, exact Gate joins, configured keys, later pages, scope, failed reads, full export and access. Signed-in intercepted browser checks at 951×495 and 390×844 verified 43 receipts, charts, table paging/sorting, type/date/search filters, Refresh, failure/Retry and Plant/Role switching with no runtime errors or live SAP writes. The downloaded workbook contains all 43 matching receipts plus one unmatched document; preview build OK.
+- [ ] Quality/Production frontend installation waits on operator access.
+
 # Prevent OCR EntryType errors
 - [x] Exclude EntryType from OCR requests and transfer; send IN in DMR/DSR/DER creation and recover stale drafts safely without changing existing receipts.
 - [x] 115 focused regressions passed, including stale drafts and unchanged saved-receipt edits. Signed-in browser checks verified OCR original transfer, IN in one simulated SAP save per type, attachment finalization and All DMR readback, with no runtime errors or live SAP writes; preview build OK.

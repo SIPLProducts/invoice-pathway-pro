@@ -49,7 +49,7 @@ export function buildGateCreatePayload(header: Row, items: Row[], childKey = "_I
     VendorName: str(pick(header, ["VendorName", "vendor_name"])),
     VehicleNo: str(pick(header, ["VehicleNo", "vehicle_no"])),
     DriverName: str(pick(header, ["DriverName", "driver_name"])),
-    EntryType: str(pick(header, ["EntryType", "entry_type"])) ?? "IN",
+    EntryType: "IN",
     Lrno: str(pick(header, ["Lrno", "lr_no", "LrNumber"])),
     VehicleType: str(pick(header, ["VehicleType"])),
     DriverMobile: str(pick(header, ["DriverMobile"])),

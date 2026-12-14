@@ -230,19 +230,30 @@ describe("M2 receipt forms", () => {
     expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", EntryType: "IN", GrossWeight: 0, NetWeight: 0, _Item: [{ Material: "M1", Plant: "1000", Quantity: 2.75, StorageLocation: "", Unit: "EA" }] });
     expect(mocks.submit.mock.calls[0][1]).toEqual({ headerFields: [], itemFields: [], childKey: "_Item" });
   });
-  it.each(["DMR", "DSR", "DER"] as const)("%s preserves configured-field requests and EntryType", async (type) => {
+  it.each(["DMR", "DSR", "DER"] as const)("%s keeps configured-field requests but sends IN", async (type) => {
     mocks.apis = [api("/configured/create", "CUSTOM")];
     mount(); await choose(type); fill();
     fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
-    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", EntryType: "CUSTOM", _Item: [{ Material: "M1", Quantity: "2.75", Unit: "EA" }] });
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", EntryType: "IN", _Item: [{ Material: "M1", Quantity: "2.75", Unit: "EA" }] });
   });
-  it.each(["DMR", "DSR", "DER"] as const)("%s preserves a configured EntryType in deep insert", async (type) => {
+  it.each(["DMR", "DSR", "DER"] as const)("%s sends IN instead of a configured category in deep insert", async (type) => {
     mocks.apis = [api("/sap/example/GateHeader", "CUSTOM")];
     mount(); await choose(type); fill();
     fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
-    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", EntryType: "CUSTOM", GrossWeight: 0, NetWeight: 0, _Item: [{ Material: "M1", Plant: "1000", Quantity: 2.75, StorageLocation: "", Unit: "EA" }] });
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", EntryType: "IN", GrossWeight: 0, NetWeight: 0, _Item: [{ Material: "M1", Plant: "1000", Quantity: 2.75, StorageLocation: "", Unit: "EA" }] });
+  });
+  it.each(["DMR", "DSR", "DER"] as const)("%s ignores OCR Material EntryType and saves once with IN", async (type) => {
+    mocks.apis = [api("/sap/example/GateHeader", "")];
+    mocks.submit.mockResolvedValue({ ok: true, data: { GateId: "2007260999" } });
+    render(<MemoryRouter initialEntries={[{ pathname: "/dmr/new", state: { receiptType: type, ocr: { header: { Plant: "1000", EntryType: "Material", entry_type: "Material" }, items: [{ Material: "M1", Quantity: "2.75", Unit: "EA" }] } } }]}>
+      <Routes><Route path="/dmr/new" element={<DMRNew />} /><Route path="/dmr/sap-gate-entries" element={<div>Saved receipt list</div>} /></Routes>
+    </MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    await screen.findByText("Saved receipt list");
+    expect(mocks.submit).toHaveBeenCalledTimes(1);
+    expect(mocks.submit.mock.calls[0][0]).toMatchObject({ EntryType: "IN", _Item: [{ Material: "M1", Quantity: 2.75 }] });
   });
   it("discards pending OCR on a switch made before API settings arrive", async () => {
     mocks.apis = [];

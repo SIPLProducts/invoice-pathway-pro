@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DMRNew from "@/pages/DMRNew";
 vi.mock("@/hooks/useDmrAttachment", () => ({ useDmrAttachment: () => ({ file: null, pending: null, error: "", busy: false, select: vi.fn(), prepare: vi.fn() }) }));
 import type { SapApi } from "@/lib/sapApisStore";
-import { loadDmrDraft } from "@/lib/dmrDraft";
+import { loadDmrDraft, saveDmrDraft } from "@/lib/dmrDraft";
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), submit: vi.fn(), confirm: vi.fn(), success: vi.fn(), error: vi.fn(), userId: "draft-user", history: vi.fn(), apis: [] as SapApi[] }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: { id: mocks.userId } }) }));
@@ -39,6 +39,18 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 describe("DMR invoice preflight and drafts", () => {
+  it.each(["DMR", "DSR", "DER"] as const)("%s resumes a stale Material EntryType draft and saves IN", async type => {
+    mocks.apis[0].requestHeaderFields?.push({ key: "EntryType", label: "Entry Type", type: "string" });
+    saveDmrDraft(localStorage, "draft-user", { version: 1, id: "stale-entry-type", apiName: "Create DMR", savedAt: "2026-12-14T10:33:00Z", header: { Plant: "2007", Vendor: "001234", EntryType: "Material", entry_type: "Material", InvoiceNo: "INV-STALE", Remarks: "Preserve note" }, items: [], lowConfidence: [], ocrApplied: true }, type);
+    mount();
+    if (type !== "DMR") fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${type} `) }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume Draft" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: `Save ${type}` })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toMatchObject({ Plant: "2007", EntryType: "IN", InvoiceNo: "INV-STALE" });
+    expect(mocks.submit.mock.calls[0][0]).not.toHaveProperty("entry_type");
+  });
   it("retains multiline header Remarks in a draft and submits the resumed value", async () => {
     mocks.apis[0].endpoint = "/sap/example/GateHeader";
     const mounted = mount(); fill("INV-REMARKS");

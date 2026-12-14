@@ -1,3 +1,8 @@
+# Prevent OCR EntryType errors
+- [x] Exclude EntryType from OCR requests and transfer; send IN in DMR/DSR/DER creation and recover stale drafts safely without changing existing receipts.
+- [x] 115 focused regressions passed, including stale drafts and unchanged saved-receipt edits. Signed-in browser checks verified OCR original transfer, IN in one simulated SAP save per type, attachment finalization and All DMR readback, with no runtime errors or live SAP writes; preview build OK.
+- [ ] Quality/Production frontend installation requires the operator; remote server access is unavailable.
+
 # Same fields in DMR, DSR and DER tabs
 - [x] Keep the existing tabs and show identical fields, including Vehicle Number beside Remarks and hidden EntryType with its saved value.
 - [x] Add type-scoped Save Draft and OCR invoice attachments, preserving existing DMR drafts, pending recovery, private storage and one-create retry safeguards.

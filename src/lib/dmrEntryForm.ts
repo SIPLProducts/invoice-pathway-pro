@@ -16,11 +16,12 @@ export const isTransportModeField = (key: string) => normalize(key) === "modeoft
 const weightKeys = new Set(["grossweight", "netweight"]);
 export const isDmrHeaderWeight = (key: string) => weightKeys.has(normalize(key));
 
-/** Initial defaults for every receipt tab; OCR, drafts and subsequent edits retain their values. */
+/** Hidden create-only contract value, shared by every receipt tab and draft recovery. */
 export function dmrHeaderDefaults(row: Row, fields: FieldDef[], _receiptType: string): Row {
   const next = { ...row };
+  for (const key of Object.keys(next)) if (isEntryTypeField(key)) next[key] = "IN";
   for (const field of fields) {
-    if (normalize(field.key) === "entrytype" && !String(next[field.key] ?? "").trim()) next[field.key] = "IN";
+    if (isEntryTypeField(field.key)) next[field.key] = "IN";
   }
   return next;
 }
@@ -63,8 +64,10 @@ export function dmrEntryFields(configured: FieldDef[], amountKeys: readonly stri
 
 /** Invoice PO numbers are identifiers, never converted to numeric values. */
 export function dmrOcrHeader(header: Row, items: Row[], fields: FieldDef[]): Row {
-  const out: Row = { ...header };
+  // Invoice categories such as "Material" are not SAP EntryType codes.
+  const out: Row = Object.fromEntries(Object.entries(header).filter(([key]) => !isEntryTypeField(key)));
   for (const field of fields) {
+    if (isEntryTypeField(field.key)) continue;
     if (Object.prototype.hasOwnProperty.call(header, field.key)) continue;
     const matches = Object.keys(header).filter((key) => normalize(key) === normalize(field.key));
     if (matches.length === 1) out[field.key] = header[matches[0]];
@@ -83,5 +86,5 @@ export function dmrEntryItems(items: Row[]): Row[] {
 /** Capture requests the same header-level fields as manual entry. */
 export function dmrOcrFields(header: FieldDef[], items: FieldDef[]) {
   const grouped = dmrEntryFields(header, []).headerFields;
-  return { headerFields: grouped, itemFields: items.filter((field) => !isDmrHeaderWeight(field.key)) };
+  return { headerFields: grouped.filter((field) => !isEntryTypeField(field.key)), itemFields: items.filter((field) => !isDmrHeaderWeight(field.key) && !isEntryTypeField(field.key)) };
 }

@@ -502,7 +502,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     const hasInvoiceAmounts = amountFields.length > 0 || itemFields.some((field) => ["invoice_value", "amount", "rate"].includes(field.key));
     const body: Record<string, unknown> = gate
       ? buildGateCreatePayload(hasInvoiceAmounts ? { ...header, TotalInvoiceValue: totalInvoiceValue, TotalAmount: totalAmount } : header, items, childKey)
-      : pickConfigured(header, headerFieldsRaw);
+      : pickConfigured(dmrHeaderDefaults(header, headerFieldsRaw, receiptType), headerFieldsRaw);
     if (!gate && itemFields.length) {
       body[childKey] = items.map((row) => pickConfigured(row, itemFields));
     }

@@ -6,11 +6,21 @@ describe("DMR EntryType initialization", () => {
   it.each(["EntryType", "entry_type"])("defaults blank %s to IN without changing the configured key", key => {
     expect(dmrHeaderDefaults({ [key]: "" }, [{ key, label: "Entry Type", type: "string" }], "DMR")).toEqual({ [key]: "IN" });
   });
-  it("preserves explicit defaults, OCR and draft overrides", () => {
+  it("keeps IN instead of configured, OCR or draft categories", () => {
     const fields = [{ key: "EntryType", label: "Entry Type", type: "string" as const }];
-    expect(dmrHeaderDefaults({ EntryType: "CUSTOM" }, fields, "DMR")).toEqual({ EntryType: "CUSTOM" });
+    expect(dmrHeaderDefaults({ EntryType: "Material" }, fields, "DMR")).toEqual({ EntryType: "IN" });
     const initial = dmrHeaderDefaults({ EntryType: "" }, fields, "DMR");
-    expect({ ...initial, ...dmrOcrHeader({ EntryType: "OUT" }, [], fields) }).toEqual({ EntryType: "OUT" });
+    expect({ ...initial, ...dmrOcrHeader({ EntryType: "Material", entry_type: "OUT", ENTRY_TYPE: "Material" }, [], fields) }).toEqual({ EntryType: "IN" });
+  });
+  it.each(["DMR", "DSR", "DER"])("normalizes hidden %s draft keys without changing other values", type => {
+    expect(dmrHeaderDefaults({ entry_type: "Material", Remarks: "Keep note" }, [{ key: "EntryType", label: "Type", type: "string" }], type)).toEqual({ entry_type: "IN", EntryType: "IN", Remarks: "Keep note" });
+  });
+  it("never requests EntryType from OCR in headers or items", () => {
+    const fields = ["EntryType", "entry_type", "ENTRY-TYPE"].map(key => ({ key, label: key, type: "string" as const }));
+    const request = dmrOcrFields(fields, [...fields, { key: "Material", label: "Material", type: "string" }]);
+    expect(request.headerFields.map(field => field.key)).not.toEqual(expect.arrayContaining(["EntryType"]));
+    for (const field of fields) expect(request.headerFields.map(value => value.key)).not.toContain(field.key);
+    expect(request.itemFields.map(field => field.key)).toEqual(["Material"]);
   });
   it("does not add unconfigured fields and initializes every receipt type", () => {
     expect(dmrHeaderDefaults({}, [], "DMR")).toEqual({});

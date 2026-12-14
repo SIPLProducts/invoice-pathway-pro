@@ -3,6 +3,9 @@ import { buildGateCreatePayload } from "./gateCreatePayload";
 import { dmrHeaderModel } from "./dmrHeader";
 
 describe("metadata-verified Create DMR mappings", () => {
+  it.each(["Material", "OUT", "IN", "", "CUSTOM"])("sends IN regardless of stale EntryType %s", value => {
+    expect(buildGateCreatePayload({ EntryType: value, entry_type: "Material", Remarks: "Keep note" }, [{ Material: "M1" }])).toMatchObject({ EntryType: "IN", Remarks: "Keep note", _Item: [{ Material: "M1" }] });
+  });
   it("sends invoice and transport values under the returned SAP keys", () => {
     expect(buildGateCreatePayload({ invoice_no: "INV-2026-0456", invoice_date: "28-11-2026", mode_of_transport: "ROAD", transporter_name: "ABC", lr_no: "LR-12", lr_date: "2026-11-28" }, [])).toMatchObject({ InvoiceNo: "INV-2026-0456", InvoiceDate: "2026-11-28", TransportType: "ROAD", TransporterName: "ABC", Lrno: "LR-12", LrDate: "2026-11-28" });
   });

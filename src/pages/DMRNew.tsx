@@ -638,7 +638,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                       const pair = vehicleDateTimePair(field, row);
                       if (row.some((candidate) => vehicleDateTimePair(candidate, row)?.time.key === field.key)) return null;
                       return (
-                      <div key={field.key} className={isRemarksField(field.key) ? "min-w-0 sm:col-span-2 lg:col-span-4" : "min-w-0"}>
+                      <div key={field.key} className={isRemarksField(field.key) ? `min-w-0 ${row.length > 1 ? "lg:col-span-3" : "sm:col-span-2 lg:col-span-4"}` : "min-w-0"}>
                         {pair ? (
                           <DmrVehicleDateTimeField pair={pair} date={header[pair.date.key]} time={header[pair.time.key]}
                             attempted={attempted} lowConfidence={lowConfidence.includes(pair.date.key) || lowConfidence.includes(pair.time.key)}

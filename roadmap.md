@@ -1,3 +1,8 @@
+# Vehicle Number beside Remarks
+- [x] Combine Vehicle Number and Remarks in one shared header row; retain full-width Remarks when no vehicle field is configured.
+- [x] Verified 78 focused tests and signed-in Create, draft resume, save, Change and Display at 1280×900, 951×495 and 390×844 using intercepted SAP requests; desktop fields share one row, mobile stacks cleanly, values read back and no runtime errors occur.
+- Frontend-only update; Quality/Production installation requires the operator, with no migration or function changes.
+
 # Vehicle Number before Remarks
 - [x] Move configured Vehicle Number into the shared header row before Remarks, retaining actual SAP keys and validation.
 - [x] Verified 78 focused tests and signed-in desktop/mobile Create, draft resume, save, Change and Display with intercepted SAP responses; Vehicle Number appears once before Remarks, values persist and no runtime errors occur.

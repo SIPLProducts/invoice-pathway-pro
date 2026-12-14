@@ -16,7 +16,7 @@ export function DmrHeaderFields({ model, values, onChange }: {
   const editable = new Set(onChange ? model.editableFields.map((field) => field.key) : []);
   const valueOf = (binding: DmrHeaderBinding) => binding.sourceKey && values && Object.prototype.hasOwnProperty.call(values, binding.sourceKey)
     ? values[binding.sourceKey] : binding.value;
-  const renderField = (binding: DmrHeaderBinding) => {
+  const renderField = (binding: DmrHeaderBinding, besideVehicle = false) => {
     const { field, sourceKey } = binding;
     const canEdit = Boolean(sourceKey && editable.has(sourceKey));
     const value = valueOf(binding);
@@ -24,7 +24,7 @@ export function DmrHeaderFields({ model, values, onChange }: {
     const update = (next: string) => { if (canEdit && sourceKey) onChange?.(sourceKey, next); };
     const type = model.editableFields.find((candidate) => candidate.key === sourceKey)?.type ?? field.type;
     const displayed = !canEdit && field.type === "date" ? vehicleDateLabel(value) : !canEdit && field.type === "time" ? vehicleTimeLabel(value) : value;
-    return <div key={field.key} className={isRemarksField(field.key) ? "min-w-0 space-y-1 sm:col-span-2 lg:col-span-4" : "min-w-0 space-y-1"}>
+    return <div key={field.key} className={isRemarksField(field.key) ? `min-w-0 space-y-1 ${besideVehicle ? "lg:col-span-3" : "sm:col-span-2 lg:col-span-4"}` : "min-w-0 space-y-1"}>
       <label className="block text-xs font-medium text-muted-foreground">{field.label}{field.required ? " *" : ""}</label>
       {isRemarksField(field.key) ? <Textarea aria-label={field.label} data-dmr-field={field.key} readOnly={!canEdit}
         value={canEdit ? selected : text(displayed)} onChange={(event) => update(event.target.value)}
@@ -49,7 +49,7 @@ export function DmrHeaderFields({ model, values, onChange }: {
             const fields = row.map((part) => part.field);
             const pair = vehicleDateTimePair(binding.field, fields);
             if (fields.some((field) => vehicleDateTimePair(field, fields)?.time.key === binding.field.key)) return null;
-            if (!pair) return renderField(binding);
+            if (!pair) return renderField(binding, row.length > 1 && isRemarksField(binding.field.key));
             const timeBinding = row.find((part) => part.field.key === pair.time.key);
             if (!timeBinding) return renderField(binding);
             const dateKey = binding.sourceKey;
@@ -71,14 +71,14 @@ export function DmrHeaderFields({ model, values, onChange }: {
             </div>;
           })}
         </div>)}
-        {model.extras.length > 0 && <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">{model.extras.map(renderField)}</div>}
+        {model.extras.length > 0 && <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">{model.extras.map(binding => renderField(binding))}</div>}
       </div>
       <aside className="min-w-0 space-y-3" aria-label="DMR amounts">
         <div className="space-y-1 border-b pb-3">
           <label className="block text-xs font-medium text-muted-foreground">Total Invoice Value</label>
           <Input aria-label="Total Invoice Value" readOnly value={text(model.total)} className="h-9 text-right font-mono" />
         </div>
-        {model.amounts.map(renderField)}
+        {model.amounts.map(binding => renderField(binding))}
       </aside>
     </div>
     {model.additional.length > 0 && <section className="space-y-3 border-t pt-4" aria-label="Additional SAP header fields">

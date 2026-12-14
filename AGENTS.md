@@ -35,7 +35,7 @@
 - Auto-select only a single GRN lookup Gate via shared expanded hydration; why: one match needs no manual pick.
 - Compose multiple OCR pages locally into one ordered document while retaining all original private DMR attachments and per-attachment recovery identifiers; why: OCR must read one invoice without losing originals or repeating SAP creation during attachment retries.
 - Show transferred OCR originals read-only in Create DMR using temporary local preview URLs with lifecycle cleanup; why: viewing must preserve exact files and avoid storage or SAP writes before Save DMR.
-- Keep hidden DMR fields in initialization/drafts; group configured vehicle fields before Remarks in the shared layout and verified write contract to preserve SAP values and settings.
+- Keep hidden DMR fields in initialization/drafts; group Vehicle Number beside Remarks in the shared layout and verified write contract to preserve SAP values and settings.
 
 - Define independent leaf-screen permissions in screenAccess and present them in module cards; migrate only missing grants from legacy route requirements and resolve shared workflow checks through leaf grants without legacy fallback, so direct routes, menus and server operations agree while selected-approver posting remains protected.
 - Derive DMR/GRN permission-card rows from explicit menu-screen lists, preserve record-detail grants separately, and disable unresolved entries without inventing IDs; why: incomplete deployments must show missing screens without saving invalid permissions.

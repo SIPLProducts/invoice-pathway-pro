@@ -1,3 +1,8 @@
+# Complete Change/Display DMR and Create GRN reads
+- [x] Enable the existing configured multi-page All DMR reader on Change DMR, Display DMR and the Create GRN picker without altering SAP writes or PO eligibility.
+- [x] Verified later-page Change/Display lookup, refresh and failed-page recovery; signed-in intercepted three-page checks found Gate 2007260125 on all three screens with GRN quantity 7 and Received Date preserved, desktop/mobile screenshots reviewed, zero runtime errors or SAP writes; preview build OK.
+- [ ] Quality/Production frontend rollout requires the operator’s server access; no backend changes.
+
 # All DMR complete SAP pagination
 - [x] Opt All DMR into the existing configured reader until no nextLink remains, before plant filtering, totals and downloads; other proxy consumers remain unchanged. Dashboard already uses complete reads.
 - [x] 47 focused tests passed. Signed-in intercepted browser verified 201 receipts over three pages, last-page search, Refresh and Excel containing all 201 receipts, without runtime errors or SAP writes; preview build OK. Plant choices retain their independent complete read.

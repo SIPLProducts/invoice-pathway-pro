@@ -148,7 +148,7 @@ export default function GRNCreate() {
   const busy = grnPost.loading || grnCancel.loading || gateLoading;
   useWorkspaceEdits(!!selectedDmr || !!h.poNumber, busy);
   const schema = useMemo(() => (selectedApi ? buildSchemaFromApi(selectedApi) : null), [selectedApi]);
-  const proxy = useSapProxy<Record<string, unknown>>(selectedApi, schema ?? ({ proxyPath: "", columns: [] } as never));
+  const proxy = useSapProxy<Record<string, unknown>>(selectedApi, schema ?? ({ proxyPath: "", columns: [] } as never), true);
   const dmrs = useMemo(() => sortNewestFirst(proxy.rows as Record<string, unknown>[]), [proxy.rows]);
   const [gateId, setGateId] = useState("");
   const gateIds = poLookup.active ? poLookup.ids : uniqueGrnGateIds(dmrs, selectedApi?.rowKey || "gate_id");

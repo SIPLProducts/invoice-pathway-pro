@@ -19,7 +19,7 @@ export default function DMRDetail() {
   const { id } = useParams();
   const { apis, selectedApi } = useGateApis();
   const schema = useMemo(() => selectedApi ? buildSchemaFromApi(selectedApi) : null, [selectedApi]);
-  const proxy = useSapProxy<Row>(selectedApi, schema ?? { proxyPath: "", columns: [] } as never);
+  const proxy = useSapProxy<Row>(selectedApi, schema ?? { proxyPath: "", columns: [] } as never, true);
   const keyPath = selectedApi?.keyField ?? selectedApi?.rowKey ?? schema?.rowKey ?? "gate_id";
   const row = id ? proxy.rows.find((candidate) => norm(getPath(candidate, keyPath)) === norm(id)) : undefined;
   const fields = dmrCreateApi(apis)?.requestHeaderFields ?? selectedApi?.requestHeaderFields ?? [];

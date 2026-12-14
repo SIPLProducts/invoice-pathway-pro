@@ -25,7 +25,7 @@ export default function DMRUpdate() {
   const editable = can("dmr_change", "edit");
   const { apis, selectedApi, updateApi, itemUpdateApi } = useGateApis();
   const schema = useMemo(() => (selectedApi ? buildSchemaFromApi(selectedApi) : null), [selectedApi]);
-  const proxy = useSapProxy<Row>(selectedApi, schema ?? { proxyPath: "", columns: [] } as never);
+  const proxy = useSapProxy<Row>(selectedApi, schema ?? { proxyPath: "", columns: [] } as never, true);
   const [gateId, setGateId] = useState("");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(false);

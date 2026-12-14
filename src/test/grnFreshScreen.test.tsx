@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import GRNCreate from "@/pages/GRNCreate";
 import { useGrnPoSearch } from "@/hooks/useGrnPoSearch";
 
-const mocks = vi.hoisted(() => ({ post: vi.fn(), prepare: vi.fn(), refresh: vi.fn(), success: vi.fn(), confirm: vi.fn(), read: vi.fn(), error: vi.fn(), proxyError: null as null | { message: string } }));
+const mocks = vi.hoisted(() => ({ proxy: vi.fn(), post: vi.fn(), prepare: vi.fn(), refresh: vi.fn(), success: vi.fn(), confirm: vi.fn(), read: vi.fn(), error: vi.fn(), proxyError: null as null | { message: string } }));
 const dmrApi = { name: "Get DMR List", endpoint: "/sap/service/GateHeader", rowKey: "gate_id", status: "Active" };
 const postApi = { method: "POST", name: "Post Mat Doc Against DMR", endpoint: "GateHeader('{gate_id}')/postGoodsReceipt", status: "Active", requestPayloadSource: "configured", requestPayloadJson: '{"PostingDate":"2026-12-01","StorageLocations":"10:ST00"}' };
 const cancelApi = { method: "POST", name: "Cancel Mat Doc Against DMR", endpoint: "GateHeader('{gate_id}')/cancelGoodsReceipt", status: "Active" };
@@ -11,7 +11,7 @@ const poApi = { name: "Get GRN Gate IDs By PO Number", endpoint: "/sap/service/I
 const gate = { received_date: "2026-12-02", gate_id: "2008260015", gate_status: "NEW", po_number: "4700000181", vendor_name: "Supplier", _Item: [{ item_no: "10", quantity: "7", accepted_quantity: "7", material: "MAT1", unit: "EA", storage_location: "ST00" }] };
 vi.mock("@/lib/sapApisStore", () => ({ getSapApis: () => [] }));
 vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ selectedApi: dmrApi, apis: [dmrApi, postApi, cancelApi, poApi] }) }));
-vi.mock("@/hooks/useSapProxy", () => ({ useSapProxy: () => ({ rows: [gate], loading: false, error: mocks.proxyError, refresh: mocks.refresh }) }));
+vi.mock("@/hooks/useSapProxy", () => ({ useSapProxy: (...args: unknown[]) => { mocks.proxy(...args); return { rows: [gate], loading: false, error: mocks.proxyError, refresh: mocks.refresh }; } }));
 vi.mock("@/hooks/useSapGrnPost", () => ({ useSapGrnPost: () => ({ post: mocks.post, prepare: mocks.prepare, loading: false }) }));
 vi.mock("@/lib/sapApiSchemas", () => ({ buildSchemaFromApi: () => ({ childKey: "_Item" }), sortNewestFirst: (rows: unknown[]) => rows }));
 vi.mock("@/lib/sapConfiguredRead", () => ({ readSapScoped: mocks.read }));
@@ -39,6 +39,13 @@ async function populate() {
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Quantity" }), { button: 0, ctrlKey: false });
 }
 describe("fresh GRN after successful posting", () => {
+  it('opts the DMR picker into complete configured reads without posting or changing PO lookup', () => {
+    render(<GRNCreate />);
+    expect(mocks.proxy).toHaveBeenCalledWith(dmrApi, { childKey: '_Item' }, true);
+    expect(mocks.read).not.toHaveBeenCalled();
+    expect(mocks.post).not.toHaveBeenCalled();
+    expect(mocks.prepare).not.toHaveBeenCalled();
+  });
   it('prepares the exact existing GRN request without posting, resetting or printing', async () => {
     render(<GRNCreate />); await populate();
     fireEvent.click(screen.getByRole('button', { name: 'Prepare posting' }));

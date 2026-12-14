@@ -4,7 +4,7 @@ import type { SapApi } from "@/lib/sapApisStore";
 import { setUserScope } from "@/lib/userScope";
 import { useDashboardData } from "./useDashboardData";
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), types: vi.fn(), changed: () => {} }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), types: vi.fn(), approvals: vi.fn(), changed: () => {} }));
 const receiptApi = { name: "Get DMR List", endpoint: "/sap/example/GateHeader", method: "GET", status: "Active", rowKey: "GateId" } as SapApi;
 const documentApi = { name: "Get All Material Documents", endpoint: "/sap/documents/Rows", method: "GET", status: "Active" } as SapApi;
 vi.mock("./useGateApis", () => ({ useGateApis: () => ({ selectedApi: receiptApi }) }));
@@ -12,6 +12,7 @@ vi.mock("@/lib/sapApisStore", () => ({ useSapApis: () => [documentApi] }));
 vi.mock("@/lib/sapConfiguredRead", () => ({ readSapConfigured: mocks.read }));
 vi.mock("@/lib/sapConnection", () => ({ useSapConnection: () => ({ middlewareUrl: "https://middleware.test", updatedAt: "1" }) }));
 vi.mock("@/lib/receiptHistory", () => ({ loadReceiptTypes: mocks.types }));
+vi.mock("@/lib/receiptApprovals", () => ({ loadApprovals: mocks.approvals }));
 vi.mock("@/lib/receiptUpdates", () => ({ useReceiptUpdates: (changed: () => void) => { mocks.changed = changed; } }));
 const scope = (code: string) => ({ userId: "tester", plant: { id: code, code, name: code }, role: { id: "writer", name: "Writer", is_master: false }, ready: true });
 const receipt = { GateId: "2007260107", Plant: "2007", GateStatus: "GR POSTED" };
@@ -19,6 +20,7 @@ const document = { GateId: "2007260107", MaterialDoc: "5000001882", MaterialDocY
 beforeEach(() => {
   vi.clearAllMocks(); setUserScope(scope("2007"));
   mocks.types.mockResolvedValue({ "2007260107": "DMR", "2008260008": "DSR" });
+  mocks.approvals.mockResolvedValue([{ gate_id: "2007260107", status: "Approved", current_level: 1 }, { gate_id: "2008260008", status: "Pending", current_level: 2 }]);
   mocks.read.mockImplementation(async (api: SapApi) => api.name === receiptApi.name ? [receipt, { GateId: "2008260008", Plant: "2008", GateStatus: "SES POSTED" }] : [document, { GateId: "2008260008", ServiceEntrySheet: "176" }]);
 });
 afterEach(() => { cleanup(); setUserScope(null); });
@@ -85,6 +87,22 @@ describe("live dashboard snapshot", () => {
     const { result } = renderHook(useDashboardData);
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.errors).toContain("Receipt types: Metadata unavailable");
+    expect(result.current.rows).toEqual([]);
+  });
+  it("shows each receipt's own approval level separately from its SAP posting state", async () => {
+    const { result } = renderHook(useDashboardData);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.rows[0]).toMatchObject({ approval: "Approved", posting: "GRN posted" });
+    expect(result.current.rows.some(row => row.approval === "Pending · Level 2")).toBe(false);
+    await act(async () => setUserScope({ ...scope("2007"), plants: [scope("2007").plant, scope("2008").plant] }));
+    await waitFor(() => expect(result.current.rows).toHaveLength(2));
+    expect(result.current.rows.map(row => row.approval)).toEqual(["Approved", "Pending · Level 2"]);
+  });
+  it("approval read failure is reported instead of inventing Not submitted statuses", async () => {
+    mocks.approvals.mockRejectedValue(new Error("Approvals unavailable"));
+    const { result } = renderHook(useDashboardData);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.errors).toContain("Approval status: Approvals unavailable");
     expect(result.current.rows).toEqual([]);
   });
   it("receipt-change notifications refresh both sources", async () => {

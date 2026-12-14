@@ -23,18 +23,18 @@ export function DashboardCharts({ summary }: { summary: Summary }) {
   const id = useId().replace(/:/g, "");
   const receiptKeys = (["DMR", "DSR", "DER", "Unknown"] as const).filter(key => key !== "Unknown" || summary.Unknown > 0);
   return <div className="space-y-6">
-    <div className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-6 lg:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-6 md:grid-cols-2">
       <section aria-label="Receipts by plant" className="dashboard-plant-chart min-w-0 border-y px-4 py-4">
         <div className="dashboard-chart-heading mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-base font-semibold">Receipts by plant</h2><span className="text-xs text-muted-foreground">Created · by type</span></div>
         <ChartContainer config={receiptConfig} className="h-80 w-full aspect-auto">
-          <BarChart accessibilityLayer layout="vertical" data={summary.plants} margin={{ left: 0, right: 36, top: 12, bottom: 0 }} barSize={16} barGap={5}>
+          <BarChart accessibilityLayer data={summary.plants} margin={{ left: 0, right: 12, top: 24, bottom: 0 }} barSize={22} barGap={6}>
             {barGradients(`${id}-receipt`, receiptConfig)}
-            <CartesianGrid horizontal={false} stroke="hsl(var(--border))" strokeDasharray="3 4" />
-            <XAxis type="number" allowDecimals={false} domain={[0, "auto"]} tickLine={false} axisLine={false} tickMargin={8} />
-            <YAxis type="category" dataKey="plant" tickLine={false} axisLine={false} width={56} />
+            <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 4" />
+            <XAxis dataKey="plant" tickLine={false} axisLine={false} tickMargin={8} />
+            <YAxis type="number" allowDecimals={false} domain={[0, "auto"]} tickLine={false} axisLine={false} width={36} />
             <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-            {receiptKeys.map(key => <Bar key={key} dataKey={key} fill={`url(#${id}-receipt-${key})`} radius={[8, 8, 8, 8]} background={{ className: "dashboard-bar-track", radius: 8 }} isAnimationActive={false}>
-              <LabelList dataKey={key} position="right" className="dashboard-bar-count" />
+            {receiptKeys.map(key => <Bar key={key} dataKey={key} fill={`url(#${id}-receipt-${key})`} radius={[8, 8, 0, 0]} background={{ className: "dashboard-bar-track", radius: 8 }} isAnimationActive={false}>
+              <LabelList dataKey={key} position="top" className="dashboard-bar-count" />
             </Bar>)}
           </BarChart>
         </ChartContainer><SeriesLegend config={Object.fromEntries(receiptKeys.map(key => [key, receiptConfig[key]]))} />
@@ -42,14 +42,14 @@ export function DashboardCharts({ summary }: { summary: Summary }) {
       <section aria-label="Posting by process" className="dashboard-process-chart min-w-0 border-y px-4 py-4">
         <div className="dashboard-chart-heading mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-base font-semibold">Posting by process</h2><span className="text-xs text-muted-foreground">Receipt counts</span></div>
         <ChartContainer config={postingConfig} className="h-80 w-full aspect-auto">
-          <BarChart accessibilityLayer layout="vertical" data={summary.posting} margin={{ left: 0, right: 36, top: 12, bottom: 0 }} barSize={20} barGap={8}>
+          <BarChart accessibilityLayer data={summary.posting} margin={{ left: 0, right: 12, top: 24, bottom: 0 }} barSize={26} barGap={8}>
             {barGradients(`${id}-posting`, postingConfig)}
-            <CartesianGrid horizontal={false} stroke="hsl(var(--border))" strokeDasharray="3 4" />
-            <XAxis type="number" allowDecimals={false} domain={[0, "auto"]} tickLine={false} axisLine={false} tickMargin={8} />
-            <YAxis type="category" dataKey="process" tickLine={false} axisLine={false} width={56} />
+            <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 4" />
+            <XAxis dataKey="process" tickLine={false} axisLine={false} tickMargin={8} />
+            <YAxis type="number" allowDecimals={false} domain={[0, "auto"]} tickLine={false} axisLine={false} width={36} />
             <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-            {(["posted", "pending", "cancelled"] as const).map(key => <Bar key={key} dataKey={key} fill={`url(#${id}-posting-${key})`} radius={[10, 10, 10, 10]} background={{ className: "dashboard-bar-track", radius: 10 }} isAnimationActive={false}>
-              <LabelList dataKey={key} position="right" className="dashboard-bar-count" />
+            {(["posted", "pending", "cancelled"] as const).map(key => <Bar key={key} dataKey={key} fill={`url(#${id}-posting-${key})`} radius={[10, 10, 0, 0]} background={{ className: "dashboard-bar-track", radius: 10 }} isAnimationActive={false}>
+              <LabelList dataKey={key} position="top" className="dashboard-bar-count" />
             </Bar>)}
           </BarChart>
         </ChartContainer><SeriesLegend config={postingConfig} />

@@ -79,6 +79,21 @@ describe("live dashboard counting rules", () => {
     const { rows } = buildDashboardRows([receipt("D1"), receipt("D1", "GR POSTED")], [doc("D1")], { D1: "DMR" });
     expect(aggregateDashboard(rows)).toMatchObject({ total: 1, grnPosted: 0, grnPending: 0, review: 1 });
   });
+  it("adds reference, vehicle, line-item count, remarks and approval without changing posting rules", () => {
+    const source = { GateId: "D1", Plant: "2007", GateStatus: "OPEN", VehicleNo: "TS09AB1234", Remarks: "Urgent unloading", ReferenceDoc: "", Items: [{ PoNumber: "4100008931", Plant: "2007" }, { PoNumber: "4100008932", Plant: "2007" }] };
+    const { rows } = buildDashboardRows([source], [], { D1: "DMR" }, undefined, [{ gate_id: "D1", status: "Pending", current_level: 2 }]);
+    expect(rows[0]).toMatchObject({ reference: "4100008931, 4100008932", vehicle: "TS09AB1234", itemCount: 2, remarks: "Urgent unloading", approval: "Pending · Level 2", posting: "GRN pending" });
+  });
+  it("keeps header reference and reports unsubmitted, approved and rejected approvals honestly", () => {
+    const source = { GateId: "D1", Plant: "2007", GateStatus: "OPEN", ReferenceDoc: "OBD-9" };
+    expect(buildDashboardRows([source], [], { D1: "DMR" }).rows[0]).toMatchObject({ reference: "OBD-9", approval: "Not submitted", itemCount: 0 });
+    expect(buildDashboardRows([source], [], { D1: "DMR" }, undefined, [{ gate_id: "D1", status: "Approved", current_level: 1 }]).rows[0].approval).toBe("Approved");
+    expect(buildDashboardRows([source], [], { D1: "DMR" }, undefined, [{ gate_id: "D1", status: "Rejected", current_level: 1 }]).rows[0].approval).toBe("Rejected");
+  });
+  it("does not borrow another receipt's approval status", () => {
+    const { rows } = buildDashboardRows([receipt("D1"), receipt("D2")], [], { D1: "DMR", D2: "DMR" }, undefined, [{ gate_id: "D2", status: "Approved", current_level: 1 }]);
+    expect(rows.map(row => row.approval)).toEqual(["Not submitted", "Approved"]);
+  });
   it("resolves configured identifiers and unique normalized header aliases without mutating SAP rows", () => {
     const source = { receipt_id: "D1", plant_code: "2007", gate_status: "GR POSTED", received_date: "2026-12-14", vendor_code: "V1", invoice_number: "INV-1" };
     const api = { rowKey: "receipt_id", responseHeaderFields: [{ key: "gate_status" }, { key: "received_date" }, { key: "vendor_code" }, { key: "invoice_number" }] } as SapApi;
@@ -124,5 +139,16 @@ describe("dashboard filters, grouping and full export", () => {
     expect(filterDashboardUnmatched(docs, { types: [], from: "", to: "", search: "" })).toEqual(docs);
     expect(filterDashboardUnmatched(docs, { types: ["DSR"], from: "", to: "", search: "" })).toEqual([]);
     expect(filterDashboardUnmatched(docs, { types: [], from: "2026-12-14", to: "", search: "" })).toEqual([]);
+  });
+  it("searches numeric line-item counts and exports the new columns", () => {
+    const sources = [
+      { GateId: "AA", Plant: "X", GateStatus: "OPEN", VehicleNo: "VAA", Items: [{ Material: "M1" }, { Material: "M2" }] },
+      { GateId: "AB", Plant: "X", GateStatus: "OPEN", Items: [{ Material: "M1" }] },
+    ];
+    const { rows } = buildDashboardRows(sources, [], { AA: "DMR", AB: "DMR" });
+    expect(filterDashboardRows(rows, { types: [], from: "", to: "", search: "2" }).map(row => row.gateId)).toEqual(["AA"]);
+    const exported = dashboardExportRows(rows);
+    expect(exported[0]).toMatchObject({ "Line Items": 2, "Vehicle Number": "VAA", "Approval Status": "Not submitted" });
+    expect(Object.keys(exported[0])).toContain("Review Note");
   });
 });

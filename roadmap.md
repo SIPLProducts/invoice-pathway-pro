@@ -1,3 +1,10 @@
+# Dashboard vertical bars and richer receipt table
+- [x] Converted Receipts by plant and Posting by process to vertical bars in one 6/6 row from 768px; trend line chart unchanged.
+- [x] Added Posting State / Review Note / Approval Status explanations and Approval Status, PO/Reference, Vehicle Number, Line Items and Remarks columns to the table and Excel export.
+- [x] Added scope-aware approval snapshot read with honest failures, numeric-safe search/sort and focused tests; 973 frontend tests passed and TypeScript/build are clean.
+- [x] Signed-in intercepted checks at 951x495 and 390x844 verified vertical bars side by side and stacked, exact count labels, material document/SES values, new columns, explanations, numeric sorting, vehicle/numeric search and Excel download; no runtime errors or SAP writes.
+- [ ] Quality/Production frontend rollout needs the operator; no migration, middleware or function changes.
+
 # Admin multi-plant navbar and Dashboard spacing
 - [x] Enable Admin / Sharvi Admin checkbox plants and combined scoped data while preserving receipt safeguards.
 - [x] Set Dashboard-only side spacing to 4px.

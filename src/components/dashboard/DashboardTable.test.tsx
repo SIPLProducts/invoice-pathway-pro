@@ -30,4 +30,18 @@ describe("complete dashboard table data", () => {
     expect(screen.getByText("2007260000")).toBeInTheDocument();
     expect(screen.queryByText("2007260024")).not.toBeInTheDocument();
   });
+  it("sorts Line Items numerically and renders the new reference and approval columns", () => {
+    const detailSources = [
+      { GateId: "G1", Plant: "2007", GateStatus: "OPEN", ReferenceDoc: "PO-1", Items: Array.from({ length: 10 }, () => ({ Material: "M" })) },
+      { GateId: "G2", Plant: "2007", GateStatus: "OPEN", Items: [{ Material: "M" }, { Material: "M" }] },
+    ];
+    const detailRows = buildDashboardRows(detailSources, [], { G1: "DMR", G2: "DMR" }, undefined, [{ gate_id: "G1", status: "Approved", current_level: 1 }]).rows;
+    render(<DashboardTable rows={detailRows} unmatched={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sort by Line Items" }));
+    const dataRows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    expect(within(dataRows[0]).getByText("G2")).toBeInTheDocument();
+    expect(within(dataRows[1]).getByText("G1")).toBeInTheDocument();
+    expect(screen.getByText("Approved")).toBeInTheDocument();
+    expect(screen.getByText("PO-1")).toBeInTheDocument();
+  });
 });

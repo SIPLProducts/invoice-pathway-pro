@@ -8,8 +8,17 @@ export type DashboardSourceRow = Record<string, unknown>;
 export type PostingState = "GRN posted" | "GRN pending" | "SES posted" | "SES pending" | "Cancelled" | "Needs review" | "Not applicable";
 export interface DashboardRow {
   gateId: string; plant: string; type: WorklistType; receivedDate: string; vendor: string; vendorName: string;
-  invoice: string; sapStatus: string; posting: PostingState; materialDocuments: string; sesNumbers: string;
+  invoice: string; reference: string; vehicle: string; itemCount: number; remarks: string;
+  sapStatus: string; approval: string; posting: PostingState; materialDocuments: string; sesNumbers: string;
   postingDates: string; review: string;
+}
+/** Presentation-only approval fields; the approval row remains the source of truth. */
+export interface DashboardApproval { gate_id: string; status: string; current_level: number }
+/** Approval workflow state, deliberately separate from the SAP Posting State. */
+export function dashboardApprovalStatus(approval?: DashboardApproval) {
+  if (!approval) return "Not submitted";
+  if (approval.status === "Pending") return `Pending · Level ${approval.current_level}`;
+  return approval.status || "Not submitted";
 }
 export interface DashboardFilters { types: string[]; from: string; to: string; search: string }
 const text = (row: unknown, path: string) => String(getPath(row, path) ?? "").trim();
@@ -58,9 +67,10 @@ export function dashboardDocumentEvidence(rows: DashboardSourceRow[]) {
 }
 
 /** Join by exact Gate ID and retain one receipt row regardless of item count. */
-export function buildDashboardRows(receipts: DashboardSourceRow[], documents: DashboardSourceRow[], types: Record<string, string>, api?: SapApi) {
+export function buildDashboardRows(receipts: DashboardSourceRow[], documents: DashboardSourceRow[], types: Record<string, string>, api?: SapApi, approvals: DashboardApproval[] = []) {
   const docsByGate = new Map<string, DashboardSourceRow[]>();
   for (const doc of documents) { const id = text(doc, "GateId"); if (id) docsByGate.set(id, [...(docsByGate.get(id) ?? []), doc]); }
+  const approvalByGate = new Map(approvals.map(approval => [String(approval.gate_id).trim(), approval]));
   const distinct = new Map<string, DashboardSourceRow>();
   const conflicting = new Set<string>();
   for (const receipt of receipts) {
@@ -93,10 +103,14 @@ export function buildDashboardRows(receipts: DashboardSourceRow[], documents: Da
     if ((type === "DMR" && evidence.sheets.length) || (type === "DSR" && evidence.active.length)) review.push("Posting evidence belongs to another receipt process");
     if (conflicting.has(gateId)) { posting = "Needs review"; review.push("Conflicting receipt rows"); }
     const directPlant = scopePlantValue(row, plantProperty(api));
-    const itemPlants = [...new Set(Object.values(row).filter(Array.isArray).flat().filter(value => value && typeof value === "object").map(value => scopePlantValue(value, plantProperty(api))).filter(Boolean))];
+    const items = Object.values(row).filter(Array.isArray).flat().filter((value): value is DashboardSourceRow => !!value && typeof value === "object");
+    const itemPlants = [...new Set(items.map(value => scopePlantValue(value, plantProperty(api))).filter(Boolean))];
+    const reference = field(row, api, "ReferenceDoc", ["Reference", "PurchaseOrder", "PoNumber"]) || unique(items.map(item => text(item, "PoNumber") || text(item, "PurchaseOrder") || text(item, "po_number")));
     return { gateId, plant: directPlant || (itemPlants.length === 1 ? itemPlants[0] : ""), type,
       receivedDate: field(row, api, "ReceivedDate"), vendor: field(row, api, "Vendor", ["VendorCode"]), vendorName: field(row, api, "VendorName"),
-      invoice: field(row, api, "InvoiceNo", ["InvoiceNumber"]), sapStatus, posting, materialDocuments: evidence.materialDocuments,
+      invoice: field(row, api, "InvoiceNo", ["InvoiceNumber"]), reference, vehicle: field(row, api, "VehicleNo", ["VehicleNumber", "Vehicle"]),
+      itemCount: items.length, remarks: field(row, api, "Remarks", ["Remark"]), approval: dashboardApprovalStatus(approvalByGate.get(gateId)),
+      sapStatus, posting, materialDocuments: evidence.materialDocuments,
       sesNumbers: evidence.sesNumbers, postingDates: evidence.postingDates, review: unique(review) };
   });
   return { rows, unmatched: documents.filter(doc => !distinct.has(text(doc, "GateId"))) };
@@ -108,7 +122,7 @@ export function filterDashboardRows(rows: DashboardRow[], filters: DashboardFilt
     const date = dashboardCalendarDay(row.receivedDate);
     return (!filters.types.length || filters.types.includes(row.type)) &&
       (!filters.from || (!!date && date >= filters.from)) && (!filters.to || (!!date && date <= filters.to)) &&
-      (!search || Object.values(row).some(value => value.toLowerCase().includes(search)));
+      (!search || Object.values(row).some(value => String(value ?? "").toLowerCase().includes(search)));
   });
 }
 
@@ -142,7 +156,9 @@ export function aggregateDashboard(rows: DashboardRow[]) {
 export const DASHBOARD_COLUMNS: Array<{ key: keyof DashboardRow; label: string }> = [
   { key: "gateId", label: "Receipt / Gate ID" }, { key: "plant", label: "Plant" }, { key: "type", label: "Type" },
   { key: "receivedDate", label: "Received Date" }, { key: "vendor", label: "Vendor Code" }, { key: "vendorName", label: "Vendor Name" },
-  { key: "invoice", label: "Invoice Number" }, { key: "sapStatus", label: "SAP Status" }, { key: "posting", label: "Posting State" },
+  { key: "invoice", label: "Invoice Number" }, { key: "reference", label: "PO / Reference" }, { key: "vehicle", label: "Vehicle Number" },
+  { key: "itemCount", label: "Line Items" }, { key: "sapStatus", label: "SAP Status" }, { key: "approval", label: "Approval Status" },
+  { key: "posting", label: "Posting State" },
   { key: "materialDocuments", label: "Material Document / Year" }, { key: "sesNumbers", label: "SES Number" },
-  { key: "postingDates", label: "Posting Date" }, { key: "review", label: "Review" },
+  { key: "postingDates", label: "Posting Date" }, { key: "remarks", label: "Remarks" }, { key: "review", label: "Review Note" },
 ];

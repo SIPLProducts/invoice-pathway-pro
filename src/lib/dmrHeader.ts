@@ -10,6 +10,7 @@ const aliases: Record<string, string[]> = {
   vendor: ["VendorCode"],
   gst: ["GstNumber", "Gstin", "VendorGst"],
   invoiceno: ["InvoiceNumber"],
+  vehicleno: ["VehicleNumber"],
   modeoftransport: ["TransportType"],
   lrno: ["LrNumber"],
   ewaybillno: ["EWayBillNumber"],

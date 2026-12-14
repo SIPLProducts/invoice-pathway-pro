@@ -34,17 +34,23 @@ const rows: Array<Array<[string, string, FieldDef["type"]?]>> = [
   [["lr_no", "LR Number"], ["lr_date", "LR Date", "date"], ["vehicle_report_date", "Vehicle Report Date", "date"], ["vehicle_report_time", "Vehicle Report Time", "time"], ["vehicle_release_date", "Vehicle Release Date", "date"], ["vehicle_release_time", "Vehicle Release Time", "time"]],
   [["eway_bill_no", "E-Way Bill Number"], ["eway_bill_date", "E-Way Bill Date", "date"], ["weighment_ticket_no", "Weight Ticket Number"], ["gross_weight", "Gross Weight", "number"]],
   [["net_weight", "Net Weight", "number"], ["received_date", "Received Date", "date"], ["received_by", "Received By"], ["unloading_location", "Unloading Location"]],
+  [["vehicle_no", "Vehicle Number"]],
   [["remarks", "Remarks"]],
 ];
 const aliases: Record<string, string[]> = {
   gateid: ["GateNo", "GateEntryNo"], vendor: ["VendorCode"], gst: ["GstNumber", "Gstin", "VendorGst"],
   invoiceno: ["InvoiceNumber"], lrno: ["LrNumber"], ewaybillno: ["EWayBillNumber"], weighmentticketno: ["WeighmentTicketNumber"],
+  vehicleno: ["VehicleNumber"],
 };
 
 export function dmrEntryFields(configured: FieldDef[], amountKeys: readonly string[], hideEntryType = false) {
   const available = configured.filter((field) => field.key && (field.showInForm !== false || (hideEntryType && isEntryTypeField(field.key))));
   const used = new Set<string>();
-  const grouped = rows.filter((row) => row[0][0] !== "remarks" || hideEntryType || available.some((field) => isRemarksField(field.key))).map((row) => row.map(([key, label, type = "string"]) => {
+  const grouped = rows.filter((row) => {
+    const key = row[0][0];
+    if (key === "vehicle_no") return available.some(field => ["vehicleno", "vehiclenumber"].includes(normalize(field.key)));
+    return key !== "remarks" || hideEntryType || available.some((field) => isRemarksField(field.key));
+  }).map((row) => row.map(([key, label, type = "string"]) => {
     // The lookup uses its own independent PO/OBD values.
     if (key === "po_number") return { key, label, type, sendToSap: false };
     const exact = available.find((field) => field.key === key);

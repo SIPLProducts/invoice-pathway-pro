@@ -1,3 +1,8 @@
+# Vehicle Number before Remarks
+- [x] Move configured Vehicle Number into the shared header row before Remarks, retaining actual SAP keys and validation.
+- [x] Verified 78 focused tests and signed-in desktop/mobile Create, draft resume, save, Change and Display with intercepted SAP responses; Vehicle Number appears once before Remarks, values persist and no runtime errors occur.
+- Frontend-only update; Production deployment requires the operator, with no migration or function changes.
+
 # DMR header Remarks and hidden EntryType
 - [x] Hide EntryType without changing saved contract values; add multiline header Remarks and preserve SAP settings.
 - [x] Verify draft/create/update/readback, All DMR reported export columns, and desktop/mobile without live SAP writes: 132 tests passed; signed-in 951×495 and 390×844 checks confirmed draft resume, one create plus one Remarks-only update, saved-value display, retained IN and zero runtime errors.

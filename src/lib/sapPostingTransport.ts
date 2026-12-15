@@ -1,3 +1,4 @@
+import { dmrPlantCommand } from './dmrPlantCommands';
 import { getSapApis, type SapApi } from './sapApisStore';
 import { fillSapPath, getSapTargetHeaders, parseEndpoint } from './sapTarget';
 import { resolveProxyUrl, resolveProxySecret } from '@/hooks/useSapProxy';
@@ -41,7 +42,9 @@ export async function prepareSapPosting(api: SapApi, gateId: string, body: Recor
   if (!kind) throw new Error('Select a configured GRN or SES posting action');
   const dateIssue = kind === 'GRN' ? grnPostingDateIssue(api, body) : null;
   if (dateIssue) throw new Error(dateIssue);
-  return postingCommand(gateId, kind, 'prepare', { api, body });
+  const choices = await dmrPlantCommand({ action: 'postingPlant', gateId, kind });
+  if (!choices.manual_enabled) throw new Error('Automatic posting only: submit this receipt for approval.');
+  return postingCommand(gateId, kind, 'prepare', { api, body, automatic: false });
 }
 export async function executeSapPosting(api: SapApi | null | undefined, gateId: string, body: Record<string, unknown>, prepared?: Posting, automatic = false): Promise<GrnPostResult> {
   if (!api) return { ok: false, error: 'Posting API is not configured in SAP API Settings.' };
@@ -54,7 +57,8 @@ export async function executeSapPosting(api: SapApi | null | undefined, gateId: 
     const dateIssue = kind === 'GRN' ? grnPostingDateIssue(api, body) : null;
     if (dateIssue) return { ok: false, error: dateIssue };
     const job = prepared ?? await prepareSapPosting(api, gateId, body);
-    if (!prepared && job.mode === 'Automatic') return { ok: true, prepared: true };
+    if (!automatic && job.mode !== 'Manual') return { ok: false, error: 'Posting route changed. Prepare this request again before manual posting.' };
+    if (automatic && job.mode !== 'Automatic') return { ok: false, error: 'Prepare an Automatic request after final approval before posting.' };
     const service = parseEndpoint(api.endpoint)?.servicePath;
     const reader = getSapApis().find(a => a.status === 'Active' && a.method === 'GET' && /get[ _-]?dmr[ _-]?list/i.test(a.name) && parseEndpoint(a.endpoint)?.servicePath === service);
     if (!reader || !service) return { ok: false, error: 'Configure an active DMR list read on the posting service to verify duplicate status.' };

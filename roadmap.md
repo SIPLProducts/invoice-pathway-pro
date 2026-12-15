@@ -1,3 +1,9 @@
+# Independent posting routes
+- [ ] Persist editable Manual/Automatic flags with backward-compatible defaults and enforce at least one choice.
+- [ ] Enforce explicit routes in posting preparation/claims with server-verified plants and preserve approval/duplicate/cancellation safeguards.
+- [ ] Verify focused frontend/server tests, signed-in desktop/mobile save/readback and posting route checks; package canonical upgrade.
+- [ ] Production installation and live SAP acceptance require operator server access.
+
 # Posting checkboxes
 - [x] Replace posting dropdowns, Add row and row deletion with target-specific Manual/Automatic checkboxes; preserve existing manual access and automatic approval rules.
 - [x] 14 focused tests passed; signed-in desktop/mobile checks verified DMR/DSR Automatic and Manual saves/readback with simulated settings, reviewed screenshots, no runtime errors and preview build OK; no real settings or SAP writes.

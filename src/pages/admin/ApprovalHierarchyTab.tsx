@@ -11,7 +11,7 @@ import { useDmrPlants } from '@/hooks/useDmrPlants';
 import { dmrPlantOptions } from '@/lib/dmrPlants';
 import { DmrPlantSourceStatus } from '@/components/DmrPlantSourceStatus';
 import { MessageInfo } from '@/components/MessageInfo';
-import { loadApprovalPostingConfigs, saveApprovalPostingConfigs } from '@/lib/approvalPostingConfig';
+import { loadApprovalPostingConfigs, saveApprovalPostingConfigs, postingRouteChoices, setPostingRoute } from '@/lib/approvalPostingConfig';
 import type { ApprovalPostingConfig } from '@/lib/approvalSapPosting';
 import { receiptPostingTargetOptions } from '@/lib/receiptPostingTarget';
 import { confirmAction } from '@/lib/alerts';
@@ -38,12 +38,13 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
  const [loading,setLoading]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState('');
  useEffect(()=>{let cancelled=false;setSteps([]);setError('');if(!plant)return;setLoading(true);
  setPostingRows([]);
- Promise.all([supabase.from('approval_hierarchies').select('role_ids,approver_user_ids').eq('plant_id',plant).eq('receipt_type',type).maybeSingle(),loadApprovalPostingConfigs(plant,type)]).then(([{data,error},rows])=>{if(cancelled)return;if(error)setError(error.message);else {setSteps(assignmentsFromSnapshot(data?.role_ids??[],data?.approver_user_ids??null));setPostingRows(rows);}setLoading(false);}).catch(e=>{if(!cancelled){setError(e.message??'Could not load posting settings');setLoading(false);}});
+ Promise.all([supabase.from('approval_hierarchies').select('role_ids,approver_user_ids').eq('plant_id',plant).eq('receipt_type',type).maybeSingle(),loadApprovalPostingConfigs(plant,type)]).then(([{data,error},rows])=>{if(cancelled)return;if(error)setError(error.message);else {setSteps(assignmentsFromSnapshot(data?.role_ids??[],data?.approver_user_ids??null));setPostingRows(receiptPostingTargetOptions(type).map(kind=>{const row=rows.find(row=>row.posting_kind===kind)??{posting_kind:kind,posting_mode:'Manual'};return {...row,...postingRouteChoices(row)};}));}setLoading(false);}).catch(e=>{if(!cancelled){setError(e.message??'Could not load posting settings');setLoading(false);}});
  return()=>{cancelled=true;};},[plant,type]);
  async function save(){if(!can('approval_hierarchies','edit')||peopleLoading||peopleError||!canSaveApprovalAssignments(steps,choices))return;setBusy(true);try{const {error}=await supabase.rpc('save_approval_hierarchy',{_plant:plant,_type:type,_roles:steps.map(x=>x.roleId),_users:steps.map(x=>x.userId)});if(error)throw error;toast.success('Approval hierarchy saved');}catch(e){toast.error((e as {message?:string}).message??'Could not save hierarchy');}finally{setBusy(false);}}
  async function savePosting(){if(!can('approval_hierarchies','edit'))return;setBusy(true);try{await saveApprovalPostingConfigs(plant,type,postingRows);toast.success('Posting settings saved');}catch(e){toast.error((e as {message?:string}).message??'Could not save posting settings');}finally{setBusy(false);}}
  function move(i:number,offset:number){setSteps(old=>{const next=[...old];const a=next[i];const b=next[i+offset];if(a===undefined||b===undefined)return old;next[i]=b;next[i+offset]=a;return next;});}
  async function removeLevel(i:number){setBusy(true);try{if(await confirmAction('Are you sure you want to delete this level?',`Level ${i+1} will be removed from this form. Save hierarchy to apply the change.`,'Yes, delete','danger'))setSteps(old=>old.filter((_,j)=>j!==i));}finally{setBusy(false);}}
+ const postingSelectionError=postingRows.some(row=>{const choices=postingRouteChoices(row);return !choices.manual_enabled&&!choices.automatic_enabled;});
  const choices=approvalUserChoices(roles,people);
  const locked=loading||busy||source.loading||!!source.sourceError||!options.some(p=>p.id===plant&&!p.disabled)||!can('approval_hierarchies','edit');
  return <div className="max-w-3xl space-y-4"><DmrPlantSourceStatus loading={source.loading} error={source.sourceError} refresh={source.refresh} allowSync/><div className="flex flex-wrap gap-3"><Select value={plant} onValueChange={setPlant} disabled={busy||source.loading||!!source.sourceError}><SelectTrigger aria-label="Hierarchy plant" className="w-64 max-w-full"><SelectValue placeholder="Select plant"/></SelectTrigger><SelectContent>{options.map(p=><SelectItem key={p.value} value={p.value} disabled={p.disabled&&!p.historical}>{p.label}</SelectItem>)}</SelectContent></Select><Select value={type} onValueChange={setType} disabled={busy}><SelectTrigger aria-label="Hierarchy receipt type" className="w-32"><SelectValue/></SelectTrigger><SelectContent>{['DMR','DSR','DER'].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
@@ -65,15 +66,16 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
  })}</ol>}
  <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={locked||!plant||steps.length>=20||!!error} onClick={()=>setSteps(old=>[...old,{roleId:'',userId:''}])}><Plus/>Add level</Button><Button variant="success" disabled={locked||!plant||peopleLoading||!!peopleError||!canSaveApprovalAssignments(steps,choices)||!!error} onClick={()=>void save()}>Save hierarchy</Button></div>
  <section className="space-y-3 border-t pt-4"><h3 className="font-semibold">SAP posting</h3>
- <MessageInfo summary="Manual posting is always available; Automatic requires final approval." destructive={false}>
- <p>Users with posting permission can post DMR through Create GRN and DSR through Service Entry without submitting for approval. Manual is already available and cannot be disabled here.</p>
- <p>Select Automatic to also post submitted receipts after final approval. Clear Automatic to keep manual posting only.</p>
+ <MessageInfo summary="Select Manual, Automatic, or both." destructive={false}>
+ <p>Manual allows users with posting permission to post through Create GRN or Service Entry without submitting for approval. If a receipt has already entered approval, complete that round first.</p>
+ <p>Automatic posts submitted receipts after final approval. Select only Automatic to block manual posting, or select both to allow either route. Select at least one option for each target.</p>
  <p>SAP status, permissions and duplicate-posting checks still apply. Saving these settings does not itself post a receipt.</p>
  </MessageInfo><div className="space-y-4">
  {receiptPostingTargetOptions(type).map(kind=><fieldset key={kind} className="space-y-3" aria-label={`${kind} posting options`}>
- <div className="flex max-w-sm items-center justify-between gap-4"><label htmlFor={`posting-${kind}-manual`} className="text-sm font-medium">{kind} Manual <span className="font-normal text-muted-foreground">(always available)</span></label><Checkbox id={`posting-${kind}-manual`} aria-label={`${kind} Manual`} checked disabled /></div>
- <div className="flex max-w-sm items-center justify-between gap-4"><label htmlFor={`posting-${kind}-automatic`} className="cursor-pointer text-sm font-medium">{kind} Automatic</label><Checkbox id={`posting-${kind}-automatic`} aria-label={`${kind} Automatic`} checked={postingRows.some(row=>row.posting_kind===kind&&row.posting_mode==='Automatic')} disabled={locked||!plant||!!error} onCheckedChange={checked=>setPostingRows(old=>[...old.filter(row=>row.posting_kind!==kind),{posting_kind:kind,posting_mode:checked===true?'Automatic':'Manual'}])}/></div>
+ <div className="flex max-w-sm items-center justify-between gap-4"><label htmlFor={`posting-${kind}-manual`} className="cursor-pointer text-sm font-medium">{kind} Manual</label><Checkbox id={`posting-${kind}-manual`} aria-label={`${kind} Manual`} checked={postingRouteChoices(postingRows.find(row=>row.posting_kind===kind)).manual_enabled} disabled={locked||!plant||!!error} onCheckedChange={checked=>setPostingRows(old=>old.map(row=>row.posting_kind===kind?setPostingRoute(row,'manual_enabled',checked===true):row))} /></div>
+ <div className="flex max-w-sm items-center justify-between gap-4"><label htmlFor={`posting-${kind}-automatic`} className="cursor-pointer text-sm font-medium">{kind} Automatic</label><Checkbox id={`posting-${kind}-automatic`} aria-label={`${kind} Automatic`} checked={postingRouteChoices(postingRows.find(row=>row.posting_kind===kind)).automatic_enabled} disabled={locked||!plant||!!error} onCheckedChange={checked=>setPostingRows(old=>old.map(row=>row.posting_kind===kind?setPostingRoute(row,'automatic_enabled',checked===true):row))}/></div>
+ {postingRows.some(row=>row.posting_kind===kind&&!postingRouteChoices(row).manual_enabled&&!postingRouteChoices(row).automatic_enabled)&&<p role="alert" className="text-sm text-destructive">Select Manual or Automatic for {kind}.</p>}
  </fieldset>)}
 
- <Button variant="success" disabled={locked||!plant||!!error} onClick={()=>void savePosting()}>Save posting settings</Button></div></section></div>;
+ <Button variant="success" disabled={locked||!plant||!!error||postingSelectionError} onClick={()=>void savePosting()}>Save posting settings</Button></div></section></div>;
 }

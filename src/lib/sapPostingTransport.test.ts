@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), fetch: vi.fn(), read: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), fetch: vi.fn(), read: vi.fn(), plant: vi.fn() }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: mocks.rpc } }));
+vi.mock('@/lib/dmrPlantCommands', () => ({ dmrPlantCommand: mocks.plant }));
 vi.mock('@/lib/sapConnection', () => ({ ensureSapConnectionLoaded: vi.fn().mockResolvedValue(true) }));
 vi.mock('@/hooks/useSapProxy', () => ({ resolveProxyUrl: () => '/test-proxy', resolveProxySecret: () => '' }));
 vi.mock('@/lib/sapCallLog', () => ({ logTag: () => ({}) }));
@@ -16,12 +17,27 @@ const job: Posting = { id: 'J1', gate_id: 'G1', mode: 'Manual', kind: 'GRN', req
 beforeEach(() => {
   vi.clearAllMocks(); vi.stubGlobal('fetch', mocks.fetch);
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 4, 12));
+  mocks.plant.mockResolvedValue({manual_enabled:true,automatic_enabled:true});
   mocks.read.mockResolvedValue([{ gate_id: 'G1', gate_status: 'OPEN', ReceivedDate: '2026-12-04' }]);
   mocks.rpc.mockImplementation((_name, args) => Promise.resolve({ error: null, data: { ...job, state: args._action === 'claim' ? 'InFlight' : 'Prepared' } }));
   mocks.fetch.mockResolvedValue(new Response(JSON.stringify({ value: [{ MaterialDoc: '500001', MaterialDocYear: '2026' }] }), { status: 200 }));
 });
 afterEach(() => vi.useRealTimers());
 describe('M6 existing SAP transport with reservations', () => {
+  it.each(['GRN','SES'])('Automatic-only %s rejects manual posting before reservation or SAP write', async kind => {
+    mocks.plant.mockResolvedValue({manual_enabled:false,automatic_enabled:true});
+    const action=kind==='SES'?{...api,endpoint:api.endpoint.replace('postGoodsReceipt','postServiceEntrySheet')}:api;
+    const request=kind==='SES'?{PostingDate:'2026-12-04',PerformanceDate:'2026-12-03'}:body;
+    const result=await executeSapPosting(action,'G1',request);
+    expect(result.error).toContain('Automatic posting only');
+    expect(mocks.rpc).not.toHaveBeenCalled();expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+  it('failed server plant verification sends no reservation or SAP write',async()=>{
+    mocks.plant.mockRejectedValue(new Error('SAP plant unavailable'));
+    expect((await executeSapPosting(api,'G1',body)).error).toContain('SAP plant unavailable');
+    expect(mocks.rpc).not.toHaveBeenCalled();expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
   it('returns the verified DMR print source with SAP documents without extra reads or writes', async () => {
     const dmr = { gate_id: 'G1', gate_status: 'OPEN', ReceivedDate: '2026-12-04', _Item: [{ ItemNo: '10', Material: 'M10' }] };
     mocks.read.mockResolvedValue([dmr]);
@@ -83,9 +99,9 @@ describe('M6 existing SAP transport with reservations', () => {
     expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith('/test-proxy/api/odata', expect.objectContaining({ method: 'POST', body: JSON.stringify(body), headers: expect.objectContaining({ 'x-sap-path': "/sap/service/0001/GateHeader('G1')/postGoodsReceipt" }) }));
     expect(mocks.rpc.mock.calls.map(call => call[1]._action)).toEqual(['prepare', 'claim', 'finish']);
   });
-  it('automatic mode prepares instead of prematurely posting', async () => {
+  it('a changed Automatic reservation is not reported as a manual posting success', async () => {
     mocks.rpc.mockResolvedValue({ data: { ...job, mode: 'Automatic' }, error: null });
-    expect(await executeSapPosting(api, 'G1', body)).toEqual({ ok: true, prepared: true });
+    expect((await executeSapPosting(api, 'G1', body)).ok).toBe(false);
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
   it('claims final-approved automatic requests through the same transport', async () => {

@@ -10,6 +10,10 @@ const action = { name: 'Post Service Entry Sheet Against DMR', method: 'POST', s
 const reader = { name: 'Get DMR List', method: 'GET', status: 'Active', endpoint: '/sap/service/0001/GateHeader' } as SapApi;
 
 describe('Configured automatic SAP posting', () => {
+  it('explicit Automatic choice overrides the legacy summary',()=>{
+    expect(automaticApprovalTarget(approved,{...config,automatic_enabled:false})).toBeNull();
+    expect(automaticApprovalTarget(approved,{...config,posting_mode:'Manual',manual_enabled:false,automatic_enabled:true})).toBe('GRN');
+  });
   it('restricts DMR automatic posting to GRN even with legacy SES settings', () => {
     expect(automaticApprovalTargets(approved, [config, { posting_kind: 'SES', posting_mode: 'Automatic' }])).toEqual(['GRN']);
   });

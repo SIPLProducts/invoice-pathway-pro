@@ -260,6 +260,13 @@
       "when": 1797322243371,
       "tag": "0036_posting_fail_and_release",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797328169797,
+      "tag": "0037_independent_posting_routes",
+      "breakpoints": true
     }
   ]
 }

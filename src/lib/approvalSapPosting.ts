@@ -7,7 +7,7 @@ import { parseEndpoint } from './sapTarget';
 import { getPath } from './getPath';
 import { receiptPostingTargetAllowed } from './receiptPostingTarget';
 
-export type ApprovalPostingConfig = { posting_kind: string; posting_mode: string };
+export type ApprovalPostingConfig = { posting_kind: string; posting_mode: string; manual_enabled?: boolean; automatic_enabled?: boolean };
 
 export function automaticApprovalTargets(approval: Approval | null, configs: ApprovalPostingConfig[]): PostingKind[] {
   return (['GRN', 'SES'] as const).filter(kind => configs.some(config => automaticApprovalTarget(approval, config) === kind));
@@ -15,7 +15,7 @@ export function automaticApprovalTargets(approval: Approval | null, configs: App
 
 /** Receipt type limits targets; the plant still controls manual/automatic mode. */
 export function automaticApprovalTarget(approval: Approval | null, config: ApprovalPostingConfig | null): PostingKind | null {
-  if (approval?.status !== 'Approved' || config?.posting_mode !== 'Automatic') return null;
+  if (approval?.status !== 'Approved' || !config || !(config.automatic_enabled ?? (config.posting_mode === 'Automatic'))) return null;
   if (!receiptPostingTargetAllowed(approval.receipt_type, config.posting_kind)) return null;
   return config.posting_kind === 'GRN' || config.posting_kind === 'SES' ? config.posting_kind : null;
 }

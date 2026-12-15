@@ -103,19 +103,25 @@ export type Database = {
       }
       approval_posting_configs: {
         Row: {
+          automatic_enabled: boolean
           hierarchy_id: string
           kind: string
+          manual_enabled: boolean
           mode: string
         }
         ComputedFields: never
         Insert: {
+          automatic_enabled?: boolean
           hierarchy_id: string
           kind: string
+          manual_enabled?: boolean
           mode: string
         }
         Update: {
+          automatic_enabled?: boolean
           hierarchy_id?: string
           kind?: string
+          manual_enabled?: boolean
           mode?: string
         }
         Relationships: [
@@ -944,8 +950,16 @@ export type Database = {
         Args: { _plant: string; _role: string; _user: string }
         Returns: boolean
       }
+      assert_receipt_posting_route: {
+        Args: { _automatic: boolean; _gate: string; _kind: string }
+        Returns: string
+      }
       bind_dmr_approval_plant: {
         Args: { _actor: string; _code: string; _gate: string }
+        Returns: string
+      }
+      bind_receipt_posting_plant: {
+        Args: { _actor: string; _code: string; _gate: string; _kind: string }
         Returns: string
       }
       claim_grn_cancellation: {

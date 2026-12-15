@@ -19,7 +19,11 @@
 - Respect reduced-motion preferences and announce progress accessibly.
 
 ## 3. Make recovery understandable and safe
-- After refreshing an already-approved receipt whose settings changed to Automatic, allow the existing **Continue automatic posting** action when eligible; do not require approval again.
+- Display the actual SAP posting status even when approval completed with Manual posting configured. Use the configured read-only SAP reader alongside saved posting state; do not label a receipt Not posted merely because no app posting request exists.
+- If SAP or the saved successful posting confirms Posted, show Posted and available document references, and disable further posting. Check again immediately before any write to prevent duplicates.
+- After refreshing an already-approved receipt whose settings changed to Automatic, show **Auto post** enabled when the receipt is not posted, the outcome is known, required data is complete and the user is eligible; do not require approval again. Clicking explicitly prepares and posts through the existing guarded workflow.
+- While settings remain Manual, display the status but do not silently switch modes. The Auto post action follows the user's described Manual-to-Automatic settings change.
+- While checking status, or if the read fails or an earlier attempt is unconfirmed, keep Auto post disabled and show the reason. Missing app history alone is not proof that SAP has not posted.
 - Show the continuation action to the receipt's eligible final approver and administrators with existing posting permission. Check eligibility before presenting an enabled action so clicking cannot silently do nothing; explain a permission block without granting new rights.
 - In the All DMR submitter popup, show read-only SAP posting status for an already-approved receipt, rather than only completed approval levels. Do not give the submitter posting rights merely because they created or submitted it.
 - Fix a reproducible continuation or verification-state defect if diagnosis confirms one.
@@ -34,6 +38,7 @@
 
 ## Verification
 - Test Manual-at-approval → Automatic settings → explicit continuation with exactly one posting attempt.
+- Test a receipt already posted manually or outside the app: show Posted from SAP and send zero posting requests. Test confirmed eligible non-posting enables Auto post, while failed reads and uncertain outcomes disable it.
 - Verify the same receipt through the administrator, assigned final approver and submitter views: authorized continuation, honest blocked status, and no extra approval or submitter write permissions.
 - Test verified Not posted → successful posting and verified Not posted → a new failure, with honest readback and no duplicate attempt.
 - Test duplicate clicks, slow approval/preparation/posting, failures and progress cleanup.

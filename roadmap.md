@@ -1,3 +1,8 @@
+# Approvals missing-plant crash
+- [x] Reject missing plant identities in shared membership checks and exclude unregistered plant options in scoped Approvals.
+- [x] 46 focused regressions passed, including scoped receipts with unregistered SAP plants and rejected reads; signed-in 951×495 preview opened Approvals and completed receipt search with zero page errors and no SAP writes. The searched LAN receipt is absent from preview results.
+- [ ] Quality/Production frontend rollout requires the operator's server access; TLS, session and WebSocket errors are separate and unchanged.
+
 # Receipt type correction and explicit save warnings
 - [x] Show pre-save Save/Discard confirmation before staging/SAP and exact SweetAlert registration errors; preserve registration-only recovery after SAP success, never misleading SAP discard.
 - [x] Add DMR/DSR/DER correction in Change DMR through server-verified plant/Change permission, atomic expected-type checks and audit; block approval/posting/cancellation/linked invoice dependencies and serialize invoice finalization on the same receipt lock.

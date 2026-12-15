@@ -38,8 +38,10 @@ export function allowsMultiplePlants(role: ScopeRole | null): boolean {
 export function selectedScopePlants(scope: UserScope | null): ScopePlant[] {
   return scope?.plants ?? (scope?.plant ? [scope.plant] : []);
 }
-export function scopeHasPlant(scope: UserScope | null, value: string, kind: 'id' | 'code' = 'code'): boolean {
-  return !!scope?.ready && !!scope.role && selectedScopePlants(scope).some(plant => plant[kind] === value.trim());
+export function scopeHasPlant(scope: UserScope | null, value: string | null | undefined, kind: 'id' | 'code' = 'code'): boolean {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  const normalized = value.trim();
+  return !!scope?.ready && !!scope.role && selectedScopePlants(scope).some(plant => plant[kind] === normalized);
 }
 export function scopeReady(scope: UserScope | null): boolean {
   return !!scope?.ready && !!scope.role && selectedScopePlants(scope).length > 0;

@@ -1,9 +1,23 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { getUserScope, plantProperty, rolesForPlant, rowInScope, scopeRows, setUserScope, workspacePlantLabel, type UserScope } from './userScope';
+import { getUserScope, plantProperty, rolesForPlant, rowInScope, scopeHasPlant, scopeRows, setUserScope, workspacePlantLabel, type UserScope } from './userScope';
 import type { SapApi } from './sapApisStore';
 const scope: UserScope = { userId: 'u', ready: true, plant: { id: 'p1', code: '2007', name: 'Plant 2007' }, role: { id: 'r1', name: 'Approver', is_master: false } };
 afterEach(() => setUserScope(null));
 describe('Workspace plant and role rules', () => {
+  it.each([undefined, null, '', '   '])('rejects missing plant identity %s without crashing', value => {
+    expect(scopeHasPlant(scope, value, 'id')).toBe(false);
+  });
+  it('keeps exact assigned-plant checks for valid identities', () => {
+    expect(scopeHasPlant(scope, ' p1 ', 'id')).toBe(true);
+    expect(scopeHasPlant(scope, 'p2', 'id')).toBe(false);
+    expect(scopeHasPlant(scope, '2007')).toBe(true);
+    expect(scopeHasPlant(scope, '2008')).toBe(false);
+  });
+  it('denies membership when the session scope is absent or not ready', () => {
+    expect(scopeHasPlant(null, 'p1', 'id')).toBe(false);
+    expect(scopeHasPlant({ ...scope, ready: false }, 'p1', 'id')).toBe(false);
+    expect(scopeHasPlant({ ...scope, role: null }, 'p1', 'id')).toBe(false);
+  });
   it('deduplicates matching plant code and name including surrounding spaces', () => {
     expect(workspacePlantLabel({ code: '2007', name: '2007' })).toBe('2007');
     expect(workspacePlantLabel({ code: ' 2007 ', name: ' 2007 ' })).toBe('2007');

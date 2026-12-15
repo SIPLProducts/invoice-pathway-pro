@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/auth';
@@ -43,7 +44,6 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
  async function savePosting(){if(!can('approval_hierarchies','edit'))return;setBusy(true);try{await saveApprovalPostingConfigs(plant,type,postingRows);toast.success('Posting settings saved');}catch(e){toast.error((e as {message?:string}).message??'Could not save posting settings');}finally{setBusy(false);}}
  function move(i:number,offset:number){setSteps(old=>{const next=[...old];const a=next[i];const b=next[i+offset];if(a===undefined||b===undefined)return old;next[i]=b;next[i+offset]=a;return next;});}
  async function removeLevel(i:number){setBusy(true);try{if(await confirmAction('Are you sure you want to delete this level?',`Level ${i+1} will be removed from this form. Save hierarchy to apply the change.`,'Yes, delete','danger'))setSteps(old=>old.filter((_,j)=>j!==i));}finally{setBusy(false);}}
- async function removePostingRow(i:number){setBusy(true);try{if(await confirmAction('Are you sure you want to delete this posting row?',`${postingRows[i]?.posting_kind ?? 'This row'} will be removed from this form. Save posting settings to apply the change.`,'Yes, delete','danger'))setPostingRows(old=>old.filter((_,j)=>j!==i));}finally{setBusy(false);}}
  const choices=approvalUserChoices(roles,people);
  const locked=loading||busy||source.loading||!!source.sourceError||!options.some(p=>p.id===plant&&!p.disabled)||!can('approval_hierarchies','edit');
  return <div className="max-w-3xl space-y-4"><DmrPlantSourceStatus loading={source.loading} error={source.sourceError} refresh={source.refresh} allowSync/><div className="flex flex-wrap gap-3"><Select value={plant} onValueChange={setPlant} disabled={busy||source.loading||!!source.sourceError}><SelectTrigger aria-label="Hierarchy plant" className="w-64 max-w-full"><SelectValue placeholder="Select plant"/></SelectTrigger><SelectContent>{options.map(p=><SelectItem key={p.value} value={p.value} disabled={p.disabled&&!p.historical}>{p.label}</SelectItem>)}</SelectContent></Select><Select value={type} onValueChange={setType} disabled={busy}><SelectTrigger aria-label="Hierarchy receipt type" className="w-32"><SelectValue/></SelectTrigger><SelectContent>{['DMR','DSR','DER'].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
@@ -65,15 +65,15 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
  })}</ol>}
  <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={locked||!plant||steps.length>=20||!!error} onClick={()=>setSteps(old=>[...old,{roleId:'',userId:''}])}><Plus/>Add level</Button><Button variant="success" disabled={locked||!plant||peopleLoading||!!peopleError||!canSaveApprovalAssignments(steps,choices)||!!error} onClick={()=>void save()}>Save hierarchy</Button></div>
  <section className="space-y-3 border-t pt-4"><h3 className="font-semibold">SAP posting</h3>
- <MessageInfo summary="Manual posting remains available with Automatic after approval." destructive={false}>
- <p>Without submitting for approval, users with posting permission can post DMR through Create GRN and DSR through Service Entry.</p>
- <p>Choose Automatic after approval to post submitted receipts after their final approval. Choose Manual to leave approved receipts for manual posting.</p>
- <p>Automatic after approval supports both routes; no separate manual target is needed. SAP status, permissions and duplicate-posting checks still apply.</p>
- </MessageInfo><div className="flex flex-wrap gap-3">
- {postingRows.map((row,i)=><div key={i} className="flex w-full flex-wrap items-end gap-3">
- <div className="space-y-1"><label htmlFor={`posting-target-${i}`} className="text-xs text-muted-foreground">Posting target</label><Select value={row.posting_kind} onValueChange={kind=>setPostingRows(old=>old.map((x,j)=>j===i?{...x,posting_kind:kind}:x))} disabled={locked||!plant}><SelectTrigger id={`posting-target-${i}`} aria-label={`Posting target row ${i+1}`} className="w-56 max-w-full"><SelectValue/></SelectTrigger><SelectContent>{receiptPostingTargetOptions(type).map(kind=><SelectItem key={kind} value={kind} disabled={postingRows.some((x,j)=>j!==i&&x.posting_kind===kind)}>{kind}</SelectItem>)}</SelectContent></Select></div>
- <div className="space-y-1"><label htmlFor={`posting-mode-${i}`} className="text-xs text-muted-foreground">Posting mode</label><Select value={row.posting_mode} onValueChange={mode=>setPostingRows(old=>old.map((x,j)=>j===i?{...x,posting_mode:mode}:x))} disabled={locked||!plant}><SelectTrigger id={`posting-mode-${i}`} aria-label={`${row.posting_kind} posting mode`} className="w-56 max-w-full"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Manual">Manual</SelectItem><SelectItem value="Automatic">Automatic after approval</SelectItem></SelectContent></Select></div>
- <Button size="icon" variant="destructiveOutline" title={`Remove ${row.posting_kind}`} aria-label={`Remove ${row.posting_kind}`} disabled={locked||!plant} onClick={()=>void removePostingRow(i)}><Trash2/></Button></div>)}
- <Button variant="outline" disabled={locked||!plant||postingRows.length>=receiptPostingTargetOptions(type).length} onClick={()=>{const kind=receiptPostingTargetOptions(type).find(kind=>!postingRows.some(x=>x.posting_kind===kind));if(kind)setPostingRows(old=>[...old,{posting_kind:kind,posting_mode:'Manual'}]);}}><Plus/>Add row</Button>
+ <MessageInfo summary="Manual posting is always available; Automatic requires final approval." destructive={false}>
+ <p>Users with posting permission can post DMR through Create GRN and DSR through Service Entry without submitting for approval. Manual is already available and cannot be disabled here.</p>
+ <p>Select Automatic to also post submitted receipts after final approval. Clear Automatic to keep manual posting only.</p>
+ <p>SAP status, permissions and duplicate-posting checks still apply. Saving these settings does not itself post a receipt.</p>
+ </MessageInfo><div className="space-y-4">
+ {receiptPostingTargetOptions(type).map(kind=><fieldset key={kind} className="space-y-3" aria-label={`${kind} posting options`}>
+ <div className="flex max-w-sm items-center justify-between gap-4"><label htmlFor={`posting-${kind}-manual`} className="text-sm font-medium">{kind} Manual <span className="font-normal text-muted-foreground">(always available)</span></label><Checkbox id={`posting-${kind}-manual`} aria-label={`${kind} Manual`} checked disabled /></div>
+ <div className="flex max-w-sm items-center justify-between gap-4"><label htmlFor={`posting-${kind}-automatic`} className="cursor-pointer text-sm font-medium">{kind} Automatic</label><Checkbox id={`posting-${kind}-automatic`} aria-label={`${kind} Automatic`} checked={postingRows.some(row=>row.posting_kind===kind&&row.posting_mode==='Automatic')} disabled={locked||!plant||!!error} onCheckedChange={checked=>setPostingRows(old=>[...old.filter(row=>row.posting_kind!==kind),{posting_kind:kind,posting_mode:checked===true?'Automatic':'Manual'}])}/></div>
+ </fieldset>)}
+
  <Button variant="success" disabled={locked||!plant||!!error} onClick={()=>void savePosting()}>Save posting settings</Button></div></section></div>;
 }

@@ -11,7 +11,7 @@ vi.mock('@/hooks/useDmrPlants', () => ({ useDmrPlants: () => ({ loading: false, 
 vi.mock('@/components/DmrPlantSourceStatus', () => ({ DmrPlantSourceStatus: () => null }));
 vi.mock('@/lib/approvalPeople', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/approvalPeople')>(), loadPlantApprovalPeople: async () => [{ role_id: 'approver', people: [{ user_id: 'user56', name: 'Sunil Kumar', sap_user_id: '0056' }] }] }));
 vi.mock('@/components/ui/select', () => ({
-  Select: ({ children, value, onValueChange, disabled }: any) => <div><select aria-label="Test selection" value={value} onChange={e => onValueChange(e.target.value)} disabled={disabled}><option value="" /><option value="approver:user56">0056 Sunil Kumar</option><option value="2007">2007</option><option value="DMR">DMR</option><option value="Manual">Manual</option><option value="Automatic">Automatic</option><option value="GRN">GRN</option><option value="SES">SES</option></select>{children}</div>,
+  Select: ({ children, value, onValueChange, disabled }: any) => <div><select aria-label="Test selection" value={value} onChange={e => onValueChange(e.target.value)} disabled={disabled}><option value="" /><option value="approver:user56">0056 Sunil Kumar</option><option value="2007">2007</option><option value="DMR">DMR</option><option value="DSR">DSR</option><option value="Manual">Manual</option><option value="Automatic">Automatic</option><option value="GRN">GRN</option><option value="SES">SES</option></select>{children}</div>,
   SelectTrigger: ({ children }: any) => <span>{children}</span>, SelectContent: () => null, SelectItem: () => null, SelectValue: () => null,
 }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
@@ -21,9 +21,10 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
 
 beforeEach(() => { confirm.mockResolvedValue(false); save.mockResolvedValue(undefined); rpc.mockResolvedValue({ error: null }); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
-async function openHierarchy() {
+async function openHierarchy(type = 'DMR') {
   render(<ApprovalHierarchyTab plants={[{ id: '2007', code: '2007', name: '2007', status: 'active', deleted_at: null } as PlantRow]} roles={[{ id: 'approver', name: 'Approver', status: 'active' } as RoleRow]} />);
   fireEvent.change(screen.getAllByLabelText('Test selection')[0], { target: { value: '2007' } });
+  if (type !== 'DMR') fireEvent.change(screen.getAllByLabelText('Test selection')[1], { target: { value: type } });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save hierarchy' })).toBeEnabled());
 }
 it('cancelled level deletion preserves the saved role; confirmed deletion applies only on save', async () => {
@@ -39,18 +40,22 @@ it('cancelled level deletion preserves the saved role; confirmed deletion applie
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save hierarchy' })).toBeDisabled());
   expect(rpc).toHaveBeenCalledTimes(1);
 });
-it('cancelled posting-row deletion preserves both modes; confirmed deletion saves only remaining target', async () => {
-  await openHierarchy();
-  fireEvent.click(screen.getByRole('button', { name: 'Remove GRN' }));
-  await waitFor(() => expect(confirm).toHaveBeenCalled());
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Save posting settings' })).toBeEnabled());
+it.each([['DMR', 'GRN'], ['DSR', 'SES']])('%s saves Automatic with Manual still available', async (type, kind) => {
+  await openHierarchy(type);
+  const manual = screen.getByRole('checkbox', { name: `${kind} Manual` });
+  expect(manual).toBeChecked();
+  expect(manual).toBeDisabled();
+  const automatic = screen.getByRole('checkbox', { name: `${kind} Automatic` });
+  if (automatic.getAttribute('aria-checked') !== 'true') fireEvent.click(automatic);
   fireEvent.click(screen.getByRole('button', { name: 'Save posting settings' }));
-  await waitFor(() => expect(save).toHaveBeenCalledWith('2007', 'DMR', [{ posting_kind: 'GRN', posting_mode: 'Automatic' }, { posting_kind: 'SES', posting_mode: 'Manual' }]));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Remove GRN' })).toBeEnabled());
-  confirm.mockResolvedValue(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Remove GRN' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Save posting settings' })).toBeEnabled());
-  expect(save).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(save).toHaveBeenCalledWith('2007', type, expect.arrayContaining([{ posting_kind: kind, posting_mode: 'Automatic' }])));
+});
+it.each([['DMR', 'GRN'], ['DSR', 'SES']])('%s saves manual-only after Automatic is cleared', async (type, kind) => {
+  await openHierarchy(type);
+  const automatic = screen.getByRole('checkbox', { name: `${kind} Automatic` });
+  if (automatic.getAttribute('aria-checked') !== 'true') fireEvent.click(automatic);
+  fireEvent.click(automatic);
   fireEvent.click(screen.getByRole('button', { name: 'Save posting settings' }));
-  await waitFor(() => expect(save).toHaveBeenLastCalledWith('2007', 'DMR', [{ posting_kind: 'SES', posting_mode: 'Manual' }]));
+  await waitFor(() => expect(save).toHaveBeenCalledWith('2007', type, expect.arrayContaining([{ posting_kind: kind, posting_mode: 'Manual' }])));
+  expect(screen.getByRole('checkbox', { name: `${kind} Manual` })).toBeChecked();
 });

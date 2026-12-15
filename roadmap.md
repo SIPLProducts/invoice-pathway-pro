@@ -1,3 +1,8 @@
+# Posting checkboxes
+- [x] Replace posting dropdowns, Add row and row deletion with target-specific Manual/Automatic checkboxes; preserve existing manual access and automatic approval rules.
+- [x] 14 focused tests passed; signed-in desktop/mobile checks verified DMR/DSR Automatic and Manual saves/readback with simulated settings, reviewed screenshots, no runtime errors and preview build OK; no real settings or SAP writes.
+- [ ] Production frontend rollout requires operator server access.
+
 # Approval posting dropdown clarity
 - [x] Remove the misleading manual-screen target; retain Manual and Automatic after approval modes for valid targets and explain both processing routes through the shared information message.
 - [x] 11 focused tests passed; signed-in plant 2007 desktop/phone checks verified DMR GRN and DSR SES targets, both modes, and no runtime errors without changing records or posting to SAP.

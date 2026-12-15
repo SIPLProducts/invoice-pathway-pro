@@ -3,7 +3,7 @@ import { fillSapPath, getSapTargetHeaders, parseEndpoint } from './sapTarget';
 import { resolveProxyUrl, resolveProxySecret } from '@/hooks/useSapProxy';
 import { ensureSapConnectionLoaded } from './sapConnection';
 import { logTag } from './sapCallLog';
-import { grnResultDocuments, sapResponseText } from './grnPostResult';
+import { grnResultDocuments, sapResponseText, sapResponseDetails } from './grnPostResult';
 import { postingCommand, postingKind, postingReferences, postingPreflight, type Posting } from './receiptPosting';
 import { readSapConfigured } from './sapConfiguredRead';
 import { findGrnGate, grnGateReadPath } from './grnGateData';
@@ -76,7 +76,9 @@ export async function executeSapPosting(api: SapApi | null | undefined, gateId: 
     if (result.ok && kind === 'GRN') result.receiptSource = { dmr: row, childKey };
     const references = result.ok ? postingReferences(result.documents ?? []) : [];
     try {
-      await postingCommand(gateId, kind, 'finish', { token: claimed.claim_token, documents: references, note: result.ok ? (references.length ? '' : 'SAP response contained no document reference; verify in SAP.') : 'SAP outcome requires verification; automatic retry blocked.' });
+      const failureDetails = sapResponseDetails(result).map(detail => `${detail.label}: ${detail.value}`).join('\n');
+      const failureNote = `SAP outcome requires verification; automatic retry blocked.\n${failureDetails}`.slice(0, 2000);
+      await postingCommand(gateId, kind, 'finish', { token: claimed.claim_token, documents: references, note: result.ok ? (references.length ? '' : 'SAP response contained no document reference; verify in SAP.') : failureNote });
     } catch {
       result.bookkeepingWarning = 'SAP outcome could not be recorded. Another attempt is blocked; review posting status.';
     }

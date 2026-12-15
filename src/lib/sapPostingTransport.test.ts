@@ -40,6 +40,8 @@ describe('M6 existing SAP transport with reservations', () => {
     expect(JSON.parse(result.responseText ?? '')).toEqual(response);
     expect(result.error).toContain('No material document returned');
     expect(mocks.rpc).toHaveBeenLastCalledWith('receipt_posting_command', expect.objectContaining({ _action: 'finish', _documents: [] }));
+    expect(mocks.rpc.mock.calls.at(-1)?.[1]._note).toContain('SABP_BEHV/100');
+    expect(mocks.rpc.mock.calls.at(-1)?.[1]._note).toContain('HTTP status: 400');
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });
   it('prepares without sending any SAP request', async () => {

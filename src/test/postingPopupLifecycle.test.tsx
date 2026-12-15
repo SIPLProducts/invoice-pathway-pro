@@ -6,12 +6,14 @@ import { ReceiptPostingPanel } from '@/components/ReceiptPostingPanel';
 import type { Approval } from '@/lib/receiptApprovals';
 import { localSapDate } from '@/lib/sesPostRequest';
 
-const mocks = vi.hoisted(() => ({ load: vi.fn(), execute: vi.fn(), approvalRead: vi.fn(), mode: 'Automatic',
+const mocks = vi.hoisted(() => ({ load: vi.fn(), execute: vi.fn(), approvalRead: vi.fn(), action: vi.fn(), mode: 'Automatic',
   api: { name: 'Post Mat Doc Against DMR', endpoint: '/sap/service/Gate/postGoodsReceipt', status: 'Active', method: 'POST' },
 }));
 const gateId = '2008260008';
 const approval = { gate_id: gateId, plant_id: 'plant', receipt_type: 'DMR', status: 'Approved', round: 1, current_level: 1, role_ids: ['role'], approver_user_ids: ['person'] };
+vi.mock('@/hooks/useApprovalPostingStatus', () => ({ useApprovalPostingStatus: () => ({ row: { gate_id: '2008260008', gate_status: 'OPEN' }, loading: false, error: '', actorAllowed: true }) }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ can: () => true, user: { id: 'person' } }) }));
+vi.mock('@/lib/receiptApprovals', async original => ({ ...await original<typeof import('@/lib/receiptApprovals')>(), receiptActorAllowed: async () => true, approvalAction: mocks.action }));
 vi.mock('@/lib/sapApisStore', () => ({ useSapApis: () => [mocks.api] }));
 vi.mock('@/lib/rbac', () => ({ fetchPlants: async () => [{ id: 'plant', code: '2008' }], fetchRoles: async () => [{ id: 'role', name: 'Approver' }] }));
 vi.mock('@/hooks/useDmrPlants', () => ({ useDmrPlants: () => ({ loading: false, sourceError: '', refresh: vi.fn(), data: { rows: [{ GateId: '2008260008', Plant: '2008' }], rowKey: 'GateId', path: 'Plant', plants: [{ id: 'plant', code: '2008', status: 'active' }] } }) }));
@@ -40,6 +42,24 @@ function Host() {
 beforeEach(() => { vi.clearAllMocks(); mocks.mode = 'Automatic'; mocks.api.name = 'Post Mat Doc Against DMR'; mocks.api.endpoint = '/sap/service/Gate/postGoodsReceipt'; mocks.approvalRead.mockResolvedValue({ data: approval, error: null }); });
 afterEach(cleanup);
 
+it('keeps a slow approval busy, blocks repeated decisions and reads back approval separately from Manual posting', async () => {
+  mocks.mode = 'Manual'; mocks.load.mockResolvedValue([]);
+  mocks.approvalRead.mockResolvedValue({ data: { ...approval, status: 'Pending' }, error: null });
+  let finish: (() => void) | undefined;
+  mocks.action.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+  render(<Host />);
+  const button = await screen.findByRole('button', { name: 'Approve' });
+  fireEvent.click(button); fireEvent.click(button);
+  expect(button).toBeDisabled(); expect(button).toHaveAttribute('aria-busy', 'true');
+  expect(screen.getByRole('button', { name: 'Close approval' })).toBeDisabled();
+  expect(mocks.action).toHaveBeenCalledTimes(1);
+  expect(mocks.action.mock.calls[0].slice(0, 2)).toEqual([gateId, 'approve']);
+  mocks.approvalRead.mockResolvedValue({ data: approval, error: null });
+  await act(async () => { finish?.(); });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Close approval' })).toBeEnabled());
+  expect(mocks.execute).not.toHaveBeenCalled();
+});
+
 it.each(['Automatic', 'Manual'])('%s GRN keeps its print form and parent through refresh, printing without dispatching a legacy SES job until explicit closure', async mode => {
   mocks.mode = mode;
   const jobs = ['GRN', 'SES'].map(kind => ({ id: kind, gate_id: gateId, kind, mode, state: kind === 'SES' && mode === 'Manual' ? 'Posted' : 'Prepared', updated_at: '1', approval_round: 1, api_name: mocks.api.name, endpoint: mocks.api.endpoint, documents: [], request_body: { PostingDate: localSapDate(), PerformanceDate: '2026-12-11', StorageLocations: '1:ST00', Quantities: '1:12' } }));
@@ -53,6 +73,7 @@ it.each(['Automatic', 'Manual'])('%s GRN keeps its print form and parent through
   });
   const print = vi.spyOn(window, 'print').mockImplementation(() => {});
   render(<Host />);
+  if (mode === 'Automatic') fireEvent.click(await screen.findByRole('button', { name: 'Auto post' }));
   if (mode === 'Manual') {
     fireEvent.click(await screen.findByRole('button', { name: 'Post prepared GRN' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, post' }));
@@ -103,7 +124,7 @@ it.each(['Automatic', 'Manual'])('DSR %s posts only SES and cancellation never d
     return { ok: true, documents: [{ ServiceEntrySheet: '176' }] };
   });
   const dsr = { ...approval, receipt_type: 'DSR' } as Approval;
-  render(<ReceiptPostingPanel gateId={gateId} approval={dsr} />);
+  render(<ReceiptPostingPanel gateId={gateId} approval={dsr} autoStart />);
   if (mode === 'Manual') {
     fireEvent.click(await screen.findByRole('button', { name: 'Post prepared SES' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, post' }));

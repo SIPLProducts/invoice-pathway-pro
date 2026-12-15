@@ -32,3 +32,4 @@
 - Resolve receipt creation and OCR through one ambiguity-safe active POST selector; never fall back to Gate readers or updates or invent missing line schemas, because missing settings must not dispatch the wrong SAP operation.
 - Filter retired API names from caches/imports and reject them at database writes, because old clients must not restore unwanted settings.
 - Opt All DMR tables, Change/Display DMR and the Create GRN DMR picker into the configured paginated reader; preserve plant scope, independent GRN PO eligibility and existing write contracts so later-page receipts remain accessible without widening authorization.
+- Read approval posting status through a cancellable scoped SAP check; start automatic posting only after a newly final decision or explicit continuation, and keep submitter status read-only, because changing settings or viewing an approved receipt must not silently dispatch writes.

@@ -27,13 +27,15 @@ import { approvalGrnReceipt } from '@/lib/approvalGrnReceipt';
 import type { GrnReceipt } from '@/lib/grnReceipt';
 import { InfoIcon } from './InfoIcon';
 import { PostedGrnCancelButton } from './PostedGrnCancelButton';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Loader2 } from 'lucide-react';
+import { useApprovalPostingStatus } from '@/hooks/useApprovalPostingStatus';
+import { sapReceiptPosted, sapReceiptReferences } from '@/lib/approvalPostingStatus';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { SapPostingHistory } from './SapPostingHistory';
 import { loadApprovalPostingConfigs } from '@/lib/approvalPostingConfig';
 import { receiptPostingTargetAllowed } from '@/lib/receiptPostingTarget';
 
-export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteractionStateChange }: { gateId: string; approval: Approval | null; receiptType?: string; onInteractionStateChange?: (state: { busy: boolean; printOpen: boolean }) => void }) {
+export function ReceiptPostingPanel({ gateId, approval, receiptType, readOnly = false, autoStart = false, onInteractionStateChange }: { gateId: string; approval: Approval | null; receiptType?: string; readOnly?: boolean; autoStart?: boolean; onInteractionStateChange?: (state: { busy: boolean; printOpen: boolean }) => void }) {
   const { can } = useAuth();
   const apis = useSapApis();
   const [allJobs, setJobs] = useState<Posting[]>([]);
@@ -44,6 +46,12 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteracti
   const [tab, setTab] = useState('posting');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
+  const [statusVersion, setStatusVersion] = useState(0);
+  const live = useApprovalPostingStatus(gateId, approval, apis, statusVersion);
+  const continueLock = useRef(false);
+  const posted = (kind: string) => (kind === 'GRN' || kind === 'SES') && (jobs.some(job => job.kind === kind && job.state === 'Posted') || !!live.row && sapReceiptPosted(live.row, kind));
+  const permitted = (kind: PostingKind) => !readOnly && (can(postingScreen(kind), 'create') || live.actorAllowed);
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<GrnReceipt | null>(null);
   const [printError, setPrintError] = useState('');
@@ -82,13 +90,13 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteracti
     }
     catch (e) { if (currentGate.current === gateId) { setLoadedGate(null); setError((e as { message?: string }).message ?? 'Posting status could not be loaded'); } }
   }, [gateId, approval?.plant_id, approval?.receipt_type, type]);
-  useEffect(() => { void load(true); }, [load, approval?.updated_at]);
+  useEffect(() => { void load(autoStart && !readOnly); }, [load, approval?.updated_at, autoStart, readOnly]);
   useReceiptUpdates(() => void load());
   const targets = automaticApprovalTargets(approval, configs);
   const selectedPerformanceDate = performanceDate || savedSesPerformanceDate(jobs);
   const blocked = configs.map(config => { const reason = automaticPostingBlock(approval, config, jobs); return reason ? `${config.posting_kind}: ${reason}` : ''; }).filter(Boolean).join('\n');
   const run = useCallback(async (job: Posting, automatic: boolean) => {
-    if (!receiptPostingTargetAllowed(type, job.kind)) return;
+    if (readOnly || posted(job.kind) || !receiptPostingTargetAllowed(type, job.kind)) return;
     if (getUserScope() && (!approval || !rowInScope(approval, getUserScope()))) return;
     if (job.gate_id !== gateId || currentGate.current !== gateId || (!automatic && !can(postingScreen(job.kind), 'create'))) return;
     const api = apis.find(a => a.name === job.api_name && a.endpoint === job.endpoint && a.status === 'Active' && a.method === 'POST');
@@ -96,6 +104,7 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteracti
     setConfirmation(null);
     setError('');
     setBusy(true);
+    setProgress(`Posting ${job.kind}…`);
     const controller = new AbortController();
     controllers.current.add(controller);
     try {
@@ -116,15 +125,16 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteracti
       }
       if (result.bookkeepingWarning) toast.warning(result.bookkeepingWarning);
       await load();
+      setStatusVersion(v => v + 1);
     } catch (e) { if (!controller.signal.aborted && currentGate.current === gateId) { setTargetErrors(old => ({ ...old, [job.kind]: (e as { message?: string }).message ?? 'SAP posting failed.' })); await load(); } }
-    finally { controllers.current.delete(controller); if (!controller.signal.aborted && currentGate.current === gateId && coordinating.current !== gateId) setBusy(false); }
-  }, [apis, gateId, load, can, approval, type]);
+    finally { controllers.current.delete(controller); if (!controller.signal.aborted && currentGate.current === gateId && coordinating.current !== gateId) { setBusy(false); setProgress(''); } }
+  }, [apis, gateId, load, can, approval, type, readOnly, live.row]);
   useEffect(() => {
-    if (busy || coordinating.current === gateId || !apis.length || workflow?.gate !== gateId || approval?.gate_id !== gateId) return;
+    if (readOnly || live.loading || live.error || !live.row || busy || coordinating.current === gateId || !apis.length || workflow?.gate !== gateId || approval?.gate_id !== gateId) return;
     const activeTargets = automaticApprovalTargets(approval, workflow.configs).filter(kind => {
       const setting = workflow.configs.find(row => row.posting_kind === kind);
       const date = performanceDate || savedSesPerformanceDate(workflow.jobs);
-      if (!setting || automaticPostingBlock(approval, setting, workflow.jobs) || (kind === 'SES' && !date)) return false;
+      if (!permitted(kind) || posted(kind) || !setting || automaticPostingBlock(approval, setting, workflow.jobs) || (kind === 'SES' && !date)) return false;
       if (needsApprovalSapPreparation(approval, setting, workflow.jobs)) return !preparation.current.has(`${gateId}:${approval.round}:${kind}:${date}`);
       const job = workflow.jobs.find(row => row.kind === kind);
       return !!job && automaticPostingReady(job, approval) && !attempted.current.has(`${job.id}:${job.updated_at}`);
@@ -136,6 +146,7 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteracti
     controllers.current.add(controller);
     async function coordinate() {
       setBusy(true);
+      setProgress('Preparing SAP posting…');
       try {
         for (const kind of activeTargets) {
           if (controller.signal.aborted || currentGate.current !== gateId) return;
@@ -149,6 +160,7 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteracti
               if (!approval || !await receiptActorAllowed(gateId, approval.role_ids.length)) continue;
             }
             if (needsApprovalSapPreparation(approval, setting, snapshot.jobs)) {
+              setProgress(`Preparing ${kind}…`);
               const key = `${gateId}:${approval?.round}:${kind}:${date}`;
               if (preparation.current.has(key)) continue;
               preparation.current.add(key);
@@ -180,14 +192,15 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteracti
       } finally {
         controllers.current.delete(controller);
         if (coordinating.current === gateId) coordinating.current = null;
-        if (!controller.signal.aborted && currentGate.current === gateId) setBusy(false);
+        if (!controller.signal.aborted && currentGate.current === gateId) { setBusy(false); setProgress(''); }
       }
     }
     void coordinate();
-  }, [workflow, approval, apis, can, gateId, performanceDate, run, load, busy]);
+  }, [workflow, approval, apis, can, gateId, performanceDate, run, load, busy, readOnly, live]);
   async function refreshStatus() {
     setRefreshing(true);
     setError('');
+    setStatusVersion(v => v + 1);
     try {
       const loaded = await load();
       if (currentGate.current !== gateId) return;
@@ -200,24 +213,37 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteracti
     } finally { if (currentGate.current === gateId) setRefreshing(false); }
   }
   async function reconcile(job: Posting) {
+    if (readOnly || busy) return;
     setBusy(true);
+    setProgress('Recording verification…');
     try {
       await postingCommand(gateId, job.kind as PostingKind, 'reconcile', {
         documents: outcome === 'Posted' ? [{ [job.kind === 'SES' ? 'service_entry_sheet' : 'material_doc']: document.trim() }] : [], note,
       });
-      setReview(null); setDocument(''); setNote(''); notifyReceiptUpdate(); await load(true); toast.success('SAP verification recorded');
+      setReview(null); setDocument(''); setNote(''); preparation.current.clear(); attempted.current.clear(); setTargetErrors({}); setStatusVersion(v => v + 1); notifyReceiptUpdate(); await load(true); toast.success('SAP verification recorded');
     } catch (e) { toast.error((e as { message?: string }).message ?? 'Verification could not be saved'); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setProgress(''); }
   }
-  const adminCanVerify = can('role_management', 'edit');
+  const adminCanVerify = !readOnly && can('role_management', 'edit');
   const outcomeUnconfirmed = jobs.some(job => ['Uncertain', 'InFlight'].includes(job.state));
-  const canContinue = configs.some(config => { const kind = config.posting_kind; return targets.includes(kind as PostingKind) && !automaticPostingBlock(approval, config, jobs) && (needsApprovalSapPreparation(approval, config, jobs) || jobs.some(job => job.kind === kind && automaticPostingReady(job, approval))); });
+  const pendingTargets = targets.filter(kind => !posted(kind));
+  const preparationIssue = pendingTargets.map(kind => {
+    const config = configs.find(row => row.posting_kind === kind);
+    if (!config || !live.row || !needsApprovalSapPreparation(approval, config, jobs)) return '';
+    try { const { api } = approvalSapApis(apis, kind); approvalSapBody(kind, api, live.row, live.childKey, selectedPerformanceDate); return ''; }
+    catch (e) { return (e as { message?: string }).message ?? 'Required posting details are missing.'; }
+  }).filter(Boolean).join('\n');
+  const canContinue = !readOnly && loadedGate === gateId && !live.loading && !live.error && !!live.row && !preparationIssue && pendingTargets.some(kind => {
+    const config = configs.find(row => row.posting_kind === kind);
+    return permitted(kind) && !!config && !automaticPostingBlock(approval, config, jobs) && (needsApprovalSapPreparation(approval, config, jobs) || jobs.some(job => job.kind === kind && automaticPostingReady(job, approval)));
+  });
   async function continuePosting() {
-    if (busy || coordinating.current === gateId || refreshing || !canContinue) return;
-    preparation.current.clear();
-    attempted.current.clear();
-    setError('');
-    await load(true);
+    if (continueLock.current || busy || coordinating.current === gateId || refreshing || !canContinue) return;
+    continueLock.current = true;
+    setBusy(true); setProgress('Preparing SAP posting…');
+    preparation.current.clear(); attempted.current.clear(); setError(''); setTargetErrors({});
+    try { await load(true); }
+    finally { continueLock.current = false; setBusy(false); setProgress(''); }
   }
   function statusLabel(job: Posting) {
     if (['Uncertain', 'InFlight'].includes(job.state)) return 'Outcome unconfirmed';
@@ -228,16 +254,20 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteracti
   return <section className="space-y-3 border-t pt-3" aria-label="SAP posting">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">SAP posting</h3>
-      <div className="flex items-center gap-1"><Button variant="outline" size="sm" disabled={busy || refreshing} aria-busy={refreshing} onClick={() => void refreshStatus()}><RefreshCw className={`h-4 w-4 ${refreshing ? 'motion-safe:animate-spin' : ''}`} />{refreshing ? 'Refreshing…' : 'Refresh'}</Button><InfoIcon label="Refresh"><p>Reloads saved posting status, settings and history only. It does not post, cancel, check cancellation in SAP, or record a verified outcome.</p><p>An unconfirmed outcome remains blocked until it has been checked and recorded.</p></InfoIcon></div>
+      <div className="flex items-center gap-1"><Button variant="outline" size="sm" disabled={busy || refreshing} aria-busy={refreshing} onClick={() => void refreshStatus()}><RefreshCw className={`h-4 w-4 ${refreshing ? 'motion-safe:animate-spin' : ''}`} />{refreshing ? 'Refreshing…' : 'Refresh'}</Button><InfoIcon label="Refresh"><p>Reloads SAP posting status, saved requests, settings and history through read-only checks. It does not post, cancel, or record a verified outcome.</p><p>An unconfirmed outcome remains blocked until it has been checked and recorded.</p></InfoIcon></div>
     </div>
     <div className="space-y-2" aria-label="Current SAP status">
       <p className="text-xs font-semibold uppercase text-muted-foreground">Current status</p>
-      {loadedGate === gateId && configs.filter(config => !jobs.some(job => job.kind === config.posting_kind)).map(config => <p key={config.posting_kind} className="text-sm">{config.posting_kind} · {config.posting_mode === 'Manual' ? 'Manual posting' : approval?.status !== 'Approved' ? 'Waiting for final approval' : config.posting_kind === 'SES' && !selectedPerformanceDate ? 'Performance Date required' : 'Not posted'}</p>)}
-      {loadedGate !== gateId ? <p role="status" className="text-sm text-muted-foreground">SAP status unavailable.</p> : !jobs.length ? <p className="text-sm">{approval?.status === 'Approved' ? 'Not posted — no prepared request.' : 'Pending — waiting for final approval.'}</p> : jobs.map(job => <div key={job.id} className="space-y-1">
+      {!busy && loadedGate === gateId && configs.filter(config => !jobs.some(job => job.kind === config.posting_kind) && !posted(config.posting_kind as PostingKind)).map(config => <p key={config.posting_kind} className="text-sm">{config.posting_kind} · {config.posting_mode === 'Manual' ? 'Manual posting' : approval?.status !== 'Approved' ? 'Waiting for final approval' : config.posting_kind === 'SES' && !selectedPerformanceDate ? 'Performance Date required' : live.loading || live.error ? 'Status not yet confirmed' : 'Not posted'}</p>)}
+      {live.loading && <p role="status" className="flex items-center gap-2 text-sm"><Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />Checking SAP posting status…</p>}
+      {live.error && <MessageInfo summary="SAP posting status could not be checked."><p>{live.error}</p></MessageInfo>}
+      {(['GRN', 'SES'] as const).filter(kind => receiptPostingTargetAllowed(type, kind) && posted(kind) && !jobs.some(job => job.kind === kind && job.state === 'Posted')).map(kind => <div key={kind} className="space-y-1"><p className="text-sm font-medium">{kind} · Posted</p>{live.row && <dl className="text-sm">{postingStatusDetails({ documents: [sapReceiptReferences(live.row)], verified_cancellation: null }, gateId).map((detail, i) => <div key={i} className="flex flex-wrap gap-x-2"><dt className="text-muted-foreground">{detail.label}</dt><dd>{detail.value}</dd></div>)}</dl>}</div>)}
+      {loadedGate !== gateId ? <p role="status" className="text-sm text-muted-foreground">SAP status unavailable.</p> : !jobs.length && !(['GRN', 'SES'] as const).some(kind => receiptPostingTargetAllowed(type, kind) && posted(kind)) ? !busy && <p className="text-sm">{approval?.status === 'Approved' ? live.loading || live.error ? 'Posting status not yet confirmed.' : 'Not posted — no prepared request.' : 'Pending — waiting for final approval.'}</p> : jobs.map(job => <div key={job.id} className="space-y-1">
         <p className={`text-sm font-medium ${['Uncertain', 'InFlight'].includes(job.state) ? 'text-destructive' : ''}`}>{job.kind} · {statusLabel(job)}</p>
         <dl className="space-y-1 text-sm">{postingStatusDetails(job, gateId).map((detail, i) => <div key={i} className="flex flex-wrap gap-x-2"><dt className="text-muted-foreground">{detail.label}</dt><dd className="break-all">{detail.value}</dd></div>)}</dl>
       </div>)}
     </div>
+    {busy && <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm"><Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />{progress || 'Processing…'}</p>}
     {error && <MessageInfo summary="SAP posting could not proceed."><p className="whitespace-pre-wrap">{error}</p></MessageInfo>}
     {(['GRN','SES'] as const).map(kind => targetErrors[kind] && <MessageInfo key={kind} summary={`${kind} posting could not proceed.`}><p className="whitespace-pre-wrap">{targetErrors[kind]}</p></MessageInfo>)}
     {printError && <MessageInfo summary="GRN print form unavailable."><p>{printError}</p><p>No additional SAP posting will be sent. After confirming the Material Document, open All DMR and choose Reprint GRN.</p></MessageInfo>}
@@ -258,13 +288,14 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteracti
         {configs.some(config => config.posting_kind === 'SES' && config.posting_mode === 'Automatic') && !jobs.some(job => job.kind === 'SES' && ['Posted','Uncertain','InFlight'].includes(job.state)) && <div className="space-y-2">
           {!selectedPerformanceDate && <MessageInfo summary="Performance Date required for SES."><p>Select the shared Performance Date to prepare the approved receipt for automatic SES posting. No SAP request is sent without this date.</p></MessageInfo>}
           <label className="block text-sm font-medium" htmlFor="approval-ses-performance-date">Shared Performance Date</label>
-          <Input id="approval-ses-performance-date" type="date" value={selectedPerformanceDate} disabled={busy} onChange={e => setPerformanceDate(e.target.value)} />
+          <Input id="approval-ses-performance-date" type="date" value={selectedPerformanceDate} disabled={busy || readOnly} onChange={e => setPerformanceDate(e.target.value)} />
         </div>}
-        {canContinue && <div className="flex items-center gap-1"><Button variant="success" disabled={busy || refreshing} onClick={() => void continuePosting()}>Continue automatic posting</Button><InfoIcon label="Continue automatic posting"><p>Resumes preparation and the configured SAP posting for an already finally approved receipt. This can send a real SAP posting request and open the GRN print form after success. Existing duplicate and verification checks still apply.</p></InfoIcon></div>}
+        {!readOnly && pendingTargets.length > 0 && <div className="flex items-center gap-1"><Button variant="success" aria-busy={busy} disabled={busy || refreshing || !canContinue} onClick={() => void continuePosting()}>{busy && <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />}Auto post</Button><InfoIcon label="Continue automatic posting"><p>Resumes preparation and the configured SAP posting for an already finally approved receipt. This can send a real SAP posting request and open the GRN print form after success. Existing duplicate and verification checks still apply.</p></InfoIcon></div>}
+        {!readOnly && pendingTargets.length > 0 && !canContinue && !busy && <MessageInfo summary={live.loading ? 'Checking posting eligibility…' : outcomeUnconfirmed ? 'Verify the SAP outcome before posting.' : 'Auto post is unavailable.'}><p>{live.error || preparationIssue || blocked || (!pendingTargets.some(permitted) ? 'Only the eligible final approver or a user with posting permission can post.' : 'Refresh settings and verify required posting details before continuing.')}</p></MessageInfo>}
         {jobs.map(job => <div key={job.id} className="space-y-2">
           {job.review_note && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{job.review_note}</p>}
-          {job.state === 'Prepared' && (!approval || approval.status === 'Approved') && can(postingScreen(job.kind), 'create') && <Button variant="success" disabled={busy} onClick={() => setConfirmation(job.id)}>Post prepared {job.kind}</Button>}
-          {confirmation === job.id && <div role="group" aria-label="Confirm SAP posting" className="space-y-2"><p className="text-sm">Post {job.kind} for DMR {gateId}?</p><div className="flex gap-2"><Button variant="success" disabled={busy} onClick={() => void run(job, false)}>Yes, post</Button><Button variant="outline" disabled={busy} onClick={() => setConfirmation(null)}>No</Button></div></div>}
+          {!readOnly && !live.loading && !live.error && !posted(job.kind) && job.state === 'Prepared' && (!approval || approval.status === 'Approved') && can(postingScreen(job.kind), 'create') && <Button variant="success" disabled={busy} onClick={() => setConfirmation(job.id)}>Post prepared {job.kind}</Button>}
+          {!readOnly && confirmation === job.id && <div role="group" aria-label="Confirm SAP posting" className="space-y-2"><p className="text-sm">Post {job.kind} for DMR {gateId}?</p><div className="flex gap-2"><Button variant="success" disabled={busy} onClick={() => void run(job, false)}>Yes, post</Button><Button variant="outline" disabled={busy} onClick={() => setConfirmation(null)}>No</Button></div></div>}
           {['InFlight', 'Uncertain', 'Posted'].includes(job.state) && adminCanVerify && <div className="space-y-2 border-t pt-3">
             <h4 className="text-sm font-semibold">SAP outcome verification</h4>
             <div className="flex items-center gap-1"><Button variant="outline" disabled={busy} onClick={() => setReview(review === job.id ? null : job.id)}>Record SAP outcome</Button><InfoIcon label="Record SAP outcome"><p>Record an outcome you have already checked in SAP. This does not query SAP, cancel a GRN, or send a posting request.</p><p>Being an administrator does not clear uncertainty automatically. Recording Not posted in SAP can allow eligible automatic posting to resume, so choose it only after checking SAP.</p></InfoIcon></div>
@@ -278,7 +309,7 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, onInteracti
         </div>)}
       </TabsContent>
       <TabsContent value="cancellation" forceMount className="space-y-3 data-[state=inactive]:hidden">
-        {type === 'DSR' ? <p className="text-sm text-muted-foreground">SES cancellation is not available yet.</p> : <>
+        {readOnly ? <p className="text-sm text-muted-foreground">Posting status is read-only.</p> : type === 'DSR' ? <p className="text-sm text-muted-foreground">SES cancellation is not available yet.</p> : <>
         {jobs.filter(job => job.kind === 'GRN').map(job => <div key={job.id} className="space-y-3">
           <PostedGrnCancelButton job={job} approvalRound={approval?.round ?? null} refreshVersion={historyVersion} disabled={busy || refreshing} onBusyChange={setBusy} onChanged={() => void load()} />
           {job.state === 'Cancelled' && job.verified_cancellation && <MessageInfo summary="Cancellation verified."><p>Reposting requires a new manual request or a fresh approval round. Nothing is reposted by viewing this tab or clicking Refresh.</p></MessageInfo>}

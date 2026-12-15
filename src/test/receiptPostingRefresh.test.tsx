@@ -7,6 +7,7 @@ import { localSapDate } from '@/lib/sesPostRequest';
 const mocks = vi.hoisted(() => ({ configs: [{ posting_kind: 'GRN', posting_mode: 'Automatic' }], load: vi.fn(), command: vi.fn(), execute: vi.fn(), read: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), can: vi.fn(() => true),
   api: { name: 'Post Mat Doc Against DMR', endpoint: '/sap/service/Gate/postGoodsReceipt', status: 'Active', method: 'POST' },
 }));
+vi.mock('@/hooks/useApprovalPostingStatus', () => ({ useApprovalPostingStatus: () => ({ row: { gate_id: '2007260058', gate_status: 'OPEN' }, loading: false, error: '', actorAllowed: true }) }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ can: mocks.can }) }));
 vi.mock('@/lib/sapApisStore', () => ({ useSapApis: () => [mocks.api] }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { posting_kind: 'GRN', posting_mode: 'Automatic' }, error: null }) }) }) }) }) } }));
@@ -32,7 +33,7 @@ afterEach(cleanup);
 
 it.each(['Uncertain', 'InFlight'])('refreshes %s without sending another SAP write or clearing the safety lock', async state => {
   mocks.load.mockResolvedValue([{ ...job, state }]);
-  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} autoStart />);
   await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(1));
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await waitFor(() => expect(mocks.warning).toHaveBeenCalledTimes(1));
@@ -42,7 +43,7 @@ it.each(['Uncertain', 'InFlight'])('refreshes %s without sending another SAP wri
 });
 
 it('does not report success when refreshing the saved status fails', async () => {
-  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} autoStart />);
   await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(1));
   mocks.load.mockRejectedValueOnce(new Error('Read unavailable'));
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
@@ -56,13 +57,13 @@ it('continues explicitly after verified NotPosted and never posts again on refre
   mocks.load.mockImplementation(async () => [{ ...current }]);
   mocks.command.mockImplementation(async () => { current = { ...current, state: 'Prepared', api_name: mocks.api.name, endpoint: mocks.api.endpoint, updated_at: '2' } as typeof current; return current; });
   mocks.execute.mockImplementation(async () => { current = { ...current, state: 'Posted', updated_at: '3' }; return { ok: true, documents: [{ material_doc: 'SAP-RETURNED-123' }] }; });
-  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} autoStart />);
   await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(1));
   current = { ...current, state: 'NeedsPreparation', updated_at: 'verified' };
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Continue automatic posting' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Auto post' })).toBeEnabled());
   expect(mocks.execute).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Continue automatic posting' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Auto post' }));
   await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
   expect(mocks.command).toHaveBeenCalledTimes(1);
@@ -83,21 +84,21 @@ it('explicit continuation retries failed preparation but refresh cannot replay i
     current = { ...current, state: 'Posted', updated_at: '3' };
     return { ok: true, documents: [{ material_doc: 'SAP-RETURNED-123' }] };
   });
-  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} autoStart />);
   await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(1));
   expect(mocks.execute).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(2));
   expect(mocks.read).toHaveBeenCalledTimes(1);
   expect(mocks.execute).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Continue automatic posting' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Auto post' }));
   await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
   expect(mocks.read).toHaveBeenCalledTimes(2);
   expect(mocks.command).toHaveBeenCalledTimes(1);
 });
 
 it.each(['Prepared', 'NeedsPreparation'])('refresh reads a newly available %s request without preparing or posting', async state => {
-  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} autoStart />);
   await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(1));
   mocks.load.mockResolvedValue([{ ...job, state, api_name: mocks.api.name, endpoint: mocks.api.endpoint }]);
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
@@ -112,7 +113,7 @@ it.each(['Prepared', 'NeedsPreparation'])('refresh reads a newly available %s re
 
 it('only an authorized administrator can record a checked SAP outcome', async () => {
   mocks.can.mockReturnValue(false);
-  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} autoStart />);
   await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole('button', { name: 'Record SAP outcome' })).toBeNull();
   expect(mocks.command).not.toHaveBeenCalled();
@@ -132,7 +133,7 @@ it('records an administrator checked NotPosted outcome before resuming exactly o
     return current;
   });
   mocks.execute.mockImplementation(async () => { current = { ...current, state: 'Posted', updated_at: 'posted' }; return { ok: true, documents: [{ material_doc: '5000001833', material_doc_year: '2026' }] }; });
-  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} autoStart />);
   fireEvent.click(await screen.findByRole('button', { name: 'Record SAP outcome' }));
   fireEvent.click(screen.getByRole('combobox', { name: 'Verified SAP outcome' }));
   fireEvent.click(screen.getByRole('option', { name: 'Not posted in SAP' }));
@@ -143,6 +144,30 @@ it('records an administrator checked NotPosted outcome before resuming exactly o
   await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   fireEvent.click(screen.getByRole('tab', { name: 'History' }));
+  expect(mocks.execute).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a newly failed attempt uncertain after a saved NotPosted verification, without replaying', async () => {
+  let current = { ...job };
+  mocks.load.mockImplementation(async () => [{ ...current }]);
+  mocks.command.mockImplementation(async (_gate, _kind, action) => {
+    current = action === 'reconcile' ? { ...current, state: 'NeedsPreparation', updated_at: 'verified' } : { ...current, state: 'Prepared', updated_at: 'new-attempt', api_name: mocks.api.name, endpoint: mocks.api.endpoint } as typeof current;
+    return current;
+  });
+  mocks.execute.mockImplementation(async () => { current = { ...current, state: 'Uncertain', updated_at: 'failed-again' }; return { ok: false, error: 'SAP connection lost' }; });
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} autoStart />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Record SAP outcome' }));
+  fireEvent.click(screen.getByRole('combobox', { name: 'Verified SAP outcome' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Not posted in SAP' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'SAP verification reason' }), { target: { value: 'Checked SAP: no document' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm verified outcome' }));
+  await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
+  expect(mocks.command.mock.calls.map(call => call[2])).toEqual(['reconcile', 'prepare']);
+  expect(current.state).toBe('Uncertain');
+  expect(screen.getByRole('button', { name: 'Auto post' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
   expect(mocks.execute).toHaveBeenCalledTimes(1);
 });
 
@@ -161,7 +186,7 @@ it('posts only GRN for DMR despite legacy SES settings and never replays on Refr
     concurrent -= 1;
     return { ok: true, documents: submitted.kind === 'GRN' ? [{ material_doc: '5000009999', material_doc_year: '2026' }] : [{ service_entry_sheet: '1000009999' }] };
   });
-  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} autoStart />);
   await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
   expect(mocks.execute.mock.calls.map(call => call[3].kind)).toEqual(['GRN']);
@@ -175,7 +200,7 @@ it('an uncertain DMR GRN never dispatches a legacy prepared SES target', async (
   const ses = { ...job, id: 'ses', kind: 'SES', state: 'Prepared', api_name: mocks.api.name, endpoint: mocks.api.endpoint, request_body: { PostingDate: localSapDate(), PerformanceDate: '2026-12-08' } };
   mocks.load.mockResolvedValue([{ ...job }, ses]);
   mocks.execute.mockResolvedValue({ ok: true, documents: [{ service_entry_sheet: '1000009999' }] });
-  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} autoStart />);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
   expect(screen.getByText('Outcome unconfirmed', { exact: false })).toBeVisible();
   expect(mocks.execute).not.toHaveBeenCalled();
@@ -187,7 +212,7 @@ it('missing SES date blocks SES only while GRN posts', async () => {
   const grn = { ...job, state: 'Prepared', api_name: mocks.api.name, endpoint: mocks.api.endpoint };
   mocks.load.mockResolvedValue([grn]);
   mocks.execute.mockResolvedValue({ ok: true, documents: [{ material_doc: '5000009999', material_doc_year: '2026' }] });
-  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} autoStart />);
   await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
   expect(mocks.execute.mock.calls[0][3].kind).toBe('GRN');
   expect(mocks.command).not.toHaveBeenCalled();

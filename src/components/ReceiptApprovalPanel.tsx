@@ -1,6 +1,6 @@
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { scopeHasPlant, rowInScope, useUserScope } from '@/lib/userScope';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -18,6 +18,7 @@ import { resolveDmrApprovalPlant } from '@/lib/dmrPlants';
 import { DmrPlantSourceStatus } from './DmrPlantSourceStatus';
 import { MessageInfo } from './MessageInfo';
 import { InfoIcon } from './InfoIcon';
+import { Loader2 } from 'lucide-react';
 import { loadReceiptApprovers, approverIdentityLabel, approvalLevelStatus, type ReceiptApprovers } from '@/lib/receiptApprovers';
 export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full' }: { gateId: string; onClose: () => void; onChanged?: () => void; mode?: ApprovalPanelMode }) {
  const { user, can } = useAuth();
@@ -37,6 +38,9 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  const [loading,setLoading] = useState(true);
  const [error,setError] = useState('');
  const [busy,setBusy] = useState(false);
+ const [activeAction,setActiveAction] = useState<ApprovalAction|null>(null);
+ const [approvedHere,setApprovedHere] = useState(false);
+ const actionLock = useRef(false);
  useWorkspaceEdits(!!comment, busy);
  const [version,setVersion] = useState(0);
  const [grnState,setGrnState] = useState('');
@@ -44,7 +48,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  const [postingInteraction,setPostingInteraction] = useState({busy:false,printOpen:false});
  const onPostingInteractionChange = useCallback((state:{busy:boolean;printOpen:boolean})=>setPostingInteraction(state),[]);
  const closeBlocked = busy || postingInteraction.busy || postingInteraction.printOpen;
- useEffect(()=>{setPostingGate(null);setPostingInteraction({busy:false,printOpen:false});},[gateId]);
+ useEffect(()=>{setPostingGate(null);setPostingInteraction({busy:false,printOpen:false});setApprovedHere(false);},[gateId]);
  useReceiptUpdates(()=>setVersion(v=>v+1));
  useEffect(() => {
   let cancelled=false;
@@ -84,29 +88,32 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
   return()=>{cancelled=true;};
  },[resolvedId,receiptType,version]);
  async function act(action: ApprovalAction) {
-  if (busy || loading || error || (workspace && !scopeHasPlant(workspace,resolvedId??'','id'))) return;
+  if (actionLock.current || busy || loading || error || (workspace && !scopeHasPlant(workspace,resolvedId??'','id'))) return;
   if ((action === 'submit' && !controls.submit) || (action === 'resubmit' && !controls.resubmit) || ((action === 'approve' || action === 'reject') && !controls.decide)) return;
   if((action==='submit'||action==='resubmit')&&(source.loading||plantError||!resolvedPlant||!hierarchyReady||hierarchyLoading)) return;
+  actionLock.current = true;
   setBusy(true);
-  try {await approvalAction(gateId,action,resolvedId,comment,approval??undefined);setComment('');setVersion(v=>v+1);notifyReceiptUpdate();onChanged?.();toast.success(action==='approve'?'Approval recorded':action==='reject'?'Receipt rejected': 'Receipt submitted for approval');if(mode === 'submission') onClose();}
+  setActiveAction(action);
+  try {await approvalAction(gateId,action,resolvedId,comment,approval??undefined);if(action==='approve'&&approval?.current_level===approval?.role_ids.length)setApprovedHere(true);setComment('');setVersion(v=>v+1);notifyReceiptUpdate();onChanged?.();toast.success(action==='approve'?'Approval recorded':action==='reject'?'Receipt rejected': 'Receipt submitted for approval');if(mode === 'submission') onClose();}
   catch(e){toast.error((e as {message?:string}).message??'Action failed');setVersion(v=>v+1);}
-  finally{setBusy(false);}
+  finally{actionLock.current=false;setBusy(false);setActiveAction(null);}
  }
  const roleName=(id:string)=>roles.find(r=>r.id===id)?.name??'Unavailable role';
  const controls=approvalControls(approval,user?.id,can('dmr'),can('approvals'),allowed,mode,grnState==='Cancelled');
  return <Dialog open onOpenChange={open=>!open&&!closeBlocked&&onClose()}><DialogContent onInteractOutside={event=>event.preventDefault()} onEscapeKeyDown={event=>event.preventDefault()} className="max-h-[85dvh] max-w-2xl overflow-auto"><DialogHeader><DialogTitle className="break-words pr-6">{mode === 'submission' ? 'Submit for approval' : 'Receipt approval'} — {gateId}</DialogTitle><div className="flex items-center gap-1"><DialogDescription>{approval ? `${approval.receipt_type} · ${plants.find(p=>p.id===approval.plant_id)?.code??'Plant'} · ${approval.status} · Round ${approval.round}` : 'Not submitted'}</DialogDescription><InfoIcon label="Approval status"><p>{approval?.status === 'Approved' ? 'Approved means all configured approval levels are complete. It does not by itself mean SAP posting succeeded; check SAP posting below for the actual outcome and Material Document.' : approval?.status === 'Pending' ? 'Pending means the request is waiting for the current approval level’s decision.' : approval?.status === 'Rejected' ? 'Rejected means an approver rejected the request. Review the reason before submitting again.' : 'Not submitted means this receipt has not been sent through the approval levels.'}</p><p>Round is the submission or resubmission cycle. Level is the configured approval step.</p></InfoIcon></div></DialogHeader>
- {loading?<p role="status">Loading approval…</p>:error?<div className="flex flex-wrap items-center gap-2"><MessageInfo summary="Approval could not be loaded"><p>{error}</p><p>Resolve the issue above, then retry. No approval decision or SAP posting was sent.</p></MessageInfo><Button variant="outline" onClick={()=>setVersion(v=>v+1)}>Retry</Button></div>:<>
+ {busy&&<p role="status" aria-live="polite" className="flex items-center gap-2 text-sm"><Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin"/>{activeAction==='approve'?'Approving…':activeAction==='reject'?'Rejecting…':'Submitting for approval…'}</p>}
+ {loading?<p role="status" className="flex items-center gap-2"><Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin"/>Loading approval…</p>:error?<div className="flex flex-wrap items-center gap-2"><MessageInfo summary="Approval could not be loaded"><p>{error}</p><p>Resolve the issue above, then retry. No approval decision or SAP posting was sent.</p></MessageInfo><Button variant="outline" onClick={()=>setVersion(v=>v+1)}>Retry</Button></div>:<>
  {approval ? <section aria-label="DMR approver list" className="space-y-3"><h3 className="font-semibold">Approvers</h3>{!approval.approver_user_ids&&<p className="text-sm text-muted-foreground">Role-based approval round</p>}<ol className="space-y-3">{approval.role_ids.map((id,i)=>{const current=approval.status==='Pending'&&i+1===approval.current_level;return <li key={`${id}:${i}`} aria-current={current?'step':undefined} className={`border-l-2 pl-3 text-sm ${current?'border-primary':'border-border'}`}><p className={current?'font-semibold text-primary':'font-medium'}>Level {i+1} · {roleName(id)} · {approvalLevelStatus(approval,i+1)}</p><p className="whitespace-pre-wrap break-words">{approverError||approverIdentityLabel(approvers,approval,i+1)}</p></li>;})}</ol>{approverError&&<Button variant="outline" onClick={()=>setVersion(v=>v+1)}>Retry approver names</Button>}</section>:can('dmr')&&<Select value={resolvedId??''} disabled><SelectTrigger aria-label="Approval plant"><SelectValue placeholder="DMR plant unavailable"/></SelectTrigger><SelectContent>{resolvedPlant&&<SelectItem value={resolvedPlant.id}>{resolvedPlant.code}{resolvedPlant.name!==resolvedPlant.code?` — ${resolvedPlant.name}`:''}</SelectItem>}</SelectContent></Select>}
  {(controls.submit||controls.resubmit)&&<><DmrPlantSourceStatus loading={source.loading||hierarchyLoading} error={plantError} refresh={()=>{source.refresh();setVersion(v=>v+1);}}/>{hierarchyError&&<MessageInfo summary="Approval hierarchy unavailable"><p>{hierarchyError}</p><p>Ask an administrator to configure the approval levels for plant {resolvedPlant?.code} and receipt type {receiptType}, then reopen this request.</p></MessageInfo>}{!receiptType&&<MessageInfo summary="Receipt type needs updating."><p><strong>Why submission is blocked:</strong> Receipt {gateId} exists in SAP, but its receipt type has not been registered in this app.</p><p><strong>What to do:</strong> Ask an administrator to open All DMR, click “Update Unknown to DMR”, review the receipt list, and click “Confirm DMR update”. Then reopen this request and submit it for approval.</p><p><strong>Do not create the DMR again.</strong> Changing the plant or retrying plants will not fix this issue.</p></MessageInfo>}{!source.loading&&!source.sourceError&&!plantError&&!resolvedPlant&&<p role="alert" className="text-sm text-destructive">DMR plant unavailable.</p>}</>}
  {(controls.submit || controls.decide || controls.resubmit)&&<Textarea aria-label="Approval comment" placeholder="Comment / rejection reason" maxLength={2000} value={comment} onChange={e=>setComment(e.target.value)} disabled={busy}/>}
  <div className="flex flex-wrap gap-2">
  {controls.submit&&<Button variant="success" disabled={busy||source.loading||!!plantError||!resolvedId||!hierarchyReady||hierarchyLoading} onClick={()=>void act('submit')}>Submit for approval</Button>}
- {controls.decide&&<><Button variant="success" disabled={busy} onClick={()=>void act('approve')}>Approve</Button><Button variant="destructiveOutline" disabled={busy||!comment.trim()} onClick={()=>void act('reject')}>Reject</Button></>}
+ {controls.decide&&<><Button variant="success" aria-busy={activeAction==='approve'} disabled={busy} onClick={()=>void act('approve')}>{activeAction==='approve'&&<Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin"/>}{activeAction==='approve'?'Approving…':'Approve'}</Button><Button variant="destructiveOutline" disabled={busy||!comment.trim()} onClick={()=>void act('reject')}>Reject</Button></>}
  {controls.resubmit&&<Button variant="success" disabled={busy||source.loading||!!plantError||!resolvedId||!hierarchyReady||hierarchyLoading} onClick={()=>void act('resubmit')}>{grnState==='Cancelled' ? 'Submit again for approval' : 'Resubmit'}</Button>}
  {mode === 'submission' && grnState === 'Posted' && <GrnCancellationButton gateId={gateId} disabled={busy} onVerified={()=>setVersion(v=>v+1)}/>}
  </div>
  </>}
- {mode === 'full' && postingGate === gateId && (!workspace || (approval ? rowInScope(approval,workspace) : scopeHasPlant(workspace,resolvedId??'','id'))) && <ReceiptPostingPanel key={gateId} gateId={gateId} approval={approval} receiptType={receiptType} onInteractionStateChange={onPostingInteractionChange}/>}
+ {(mode === 'full' || approval?.status === 'Approved') && postingGate === gateId && (!workspace || (approval ? rowInScope(approval,workspace) : scopeHasPlant(workspace,resolvedId??'','id'))) && <ReceiptPostingPanel key={gateId} gateId={gateId} approval={approval} receiptType={receiptType} readOnly={mode === 'submission'} autoStart={approvedHere} onInteractionStateChange={onPostingInteractionChange}/>}
  <div className="flex justify-end"><Button variant="outline" disabled={closeBlocked} onClick={onClose}>Close approval</Button></div>
  </DialogContent></Dialog>;
 }

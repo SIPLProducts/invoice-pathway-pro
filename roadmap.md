@@ -1,3 +1,10 @@
+# Approval progress and status-first Auto post
+- [x] Reproduced Manual-at-approval → Automatic settings → explicit posting with one attempt; tested verified Not posted → new failed attempt retaining uncertainty. The exact LAN failure is not inferred.
+- [x] Show complete scoped live SAP status, prevent reposting, enable authorized Auto post only for safely eligible receipts, and show read-only status to submitters. Already-approved opening, Refresh and tabs never start posting; a newly final decision retains automatic posting.
+- [x] Add approval, preparation, posting and verification spinners, synchronous duplicate-click guards and saved useful failure notes; preserve uncertainty and authorization safeguards.
+- [x] 112 tests passed. Signed-in intercepted desktop 951×495 and phone 390×844 checks verified Manual→Automatic, enabled Auto post, visible busy progress, exactly prepare/claim/finish and one simulated SAP write, returned document readback, print closure and zero-write Refresh with no runtime errors; screenshots reviewed and preview build OK. Submitter read-only behavior and slow approval covered by tests; no real SAP writes or receipt changes.
+- [ ] Production receipt 2007260151 diagnosis and Quality/Production rollout require LAN error evidence and operator server access.
+
 # Approval receipt view popup
 - [x] Add View beside approval comments and a complete read-only header/items popup using the configured scoped reader; request configured line expansion locally without changing saved settings.
 - [x] 38 focused tests passed. Signed-in real receipt 2007260081 displayed its header and both SAP lines on desktop and phone; Refresh and Close preserved search, all fields stayed read-only, popup fit both screens, screenshots reviewed, zero runtime errors or SAP writes. Preview build OK.

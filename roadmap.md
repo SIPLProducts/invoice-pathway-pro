@@ -1,7 +1,7 @@
 # Independent posting routes
-- [ ] Persist editable Manual/Automatic flags with backward-compatible defaults and enforce at least one choice.
-- [ ] Enforce explicit routes in posting preparation/claims with server-verified plants and preserve approval/duplicate/cancellation safeguards.
-- [ ] Verify focused frontend/server tests, signed-in desktop/mobile save/readback and posting route checks; package canonical upgrade.
+- [x] Persist editable Manual/Automatic flags with backward-compatible defaults and enforce at least one choice; migration 0037 applied to the connected backend.
+- [x] Enforce explicit routes in posting preparation/claims with server-verified plants and preserve approval/duplicate/cancellation safeguards; updated dmr-plants function deployed.
+- [x] 206 focused frontend tests, 36 isolated SQL tests, four mocked handler behavior tests and 12 deployment checks passed. Signed-in desktop/mobile controlled checks verified DMR/DSR Manual-only, Automatic-only and Both save/readback, reload persistence, empty-selection rejection, zero-write Automatic-only manual blocking, and a single simulated manual post with document/print readback. Screenshots reviewed, no runtime errors and preview build OK; no live SAP or real setting/receipt writes. Backend flags, RLS and service-only binding grants verified; canonical package parity checked. Rollout instructions are in deployment/Backend/POSTING-ROUTES.md.
 - [ ] Production installation and live SAP acceptance require operator server access.
 
 # Posting checkboxes

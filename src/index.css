@@ -2,6 +2,69 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Branded loading is scoped independently of action and SAP-status colors. */
+:root {
+  --loader-brand: 172 48% 37%;
+  --loader-glint: 162 65% 82%;
+  --loader-backdrop: var(--background);
+  --loader-label: var(--foreground);
+  --loader-glow: 0 0 10px hsl(var(--loader-brand) / .3);
+}
+.dark {
+  --loader-label: 170 18% 90%;
+  --loader-glint: 162 65% 88%;
+}
+.rithwik-loader {
+  --loader-diameter: 240px;
+  display: grid;
+  place-items: center;
+  color: hsl(var(--loader-label));
+  padding: 24px;
+}
+.rithwik-loader--fullscreen {
+  --loader-diameter: 286px;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: auto;
+  background: hsl(var(--loader-backdrop) / .94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.rithwik-loader__content { display: flex; flex-direction: column; align-items: center; max-width: 100%; text-align: center; }
+.rithwik-loader__dial { position: relative; width: min(var(--loader-diameter), 75vw); aspect-ratio: 1; flex: none; }
+.rithwik-loader__orbit, .rithwik-loader__accent { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rithwik-loader__orbit { animation: rithwik-orbit 24s linear infinite; }
+.rithwik-loader__track { stroke: hsl(var(--loader-brand) / .1); stroke-width: .6; }
+.rithwik-loader__ticks { stroke: hsl(var(--loader-brand) / .75); stroke-width: 7; stroke-dasharray: 1.5 9; }
+.rithwik-loader__accent { animation: rithwik-orbit 4s linear infinite reverse; filter: drop-shadow(var(--loader-glow)); }
+.rithwik-loader__accent circle { stroke: hsl(var(--loader-brand)); stroke-width: 1.6; stroke-dasharray: 19 31 4 46; stroke-linecap: round; }
+.rithwik-loader__mark { position: absolute; inset: 0 14%; display: flex; align-items: center; }
+.rithwik-loader__mark img { display: block; width: 100%; height: auto; }
+.rithwik-loader__shimmer { position: absolute; width: 100%; aspect-ratio: 1200 / 165; mask-size: contain; mask-position: center; mask-repeat: no-repeat; -webkit-mask-size: contain; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; background: linear-gradient(105deg, transparent 35%, hsl(var(--loader-glint) / .85) 48%, transparent 61%); background-size: 300% 100%; animation: rithwik-shimmer 4.5s ease-in-out infinite; }
+.rithwik-loader__tagline { max-width: 440px; margin-top: 23px; font-size: 9px; font-weight: 600; line-height: 1.9; letter-spacing: 0; color: hsl(var(--loader-brand)); animation: rithwik-breathe 3.5s ease-in-out infinite; }
+.rithwik-loader__tagline span { padding: 0 5px; opacity: .45; }
+.rithwik-loader__status { display: flex; justify-content: center; align-items: center; gap: 12px; max-width: 100%; margin-top: 24px; font-size: 13px; line-height: 1.6; }
+.rithwik-loader__status > span:first-child { overflow-wrap: anywhere; min-width: 0; }
+.rithwik-loader__dots { display: flex; gap: 4px; flex: none; }
+.rithwik-loader__dots i { width: 4px; height: 4px; border-radius: 50%; background: hsl(var(--loader-brand)); animation: rithwik-dot 1.4s ease-in-out infinite; }
+.rithwik-loader__dots i:nth-child(2) { animation-delay: .16s; }
+.rithwik-loader__dots i:nth-child(3) { animation-delay: .32s; }
+.rithwik-loader--lg { --loader-diameter: 286px; }
+.rithwik-loader--sm { --loader-diameter: 64px; padding: 4px; }
+.rithwik-loader--sm .rithwik-loader__content { flex-direction: row; gap: 12px; }
+.rithwik-loader--sm .rithwik-loader__tagline { display: none; }
+.rithwik-loader--sm .rithwik-loader__status { margin-top: 0; font-size: 12px; }
+@keyframes rithwik-orbit { to { transform: rotate(360deg); } }
+@keyframes rithwik-shimmer { 0%, 15% { background-position: 100% 0; } 80%, 100% { background-position: 0 0; } }
+@keyframes rithwik-breathe { 0%, 100% { opacity: .7; } 50% { opacity: 1; } }
+@keyframes rithwik-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .35; } 30% { transform: translateY(-3px); opacity: 1; } }
+@media (max-width: 480px) { .rithwik-loader__tagline { max-width: 290px; } }
+@media (max-height: 460px) { .rithwik-loader--fullscreen { --loader-diameter: 190px; } }
+@media (prefers-reduced-motion: reduce) {
+  .rithwik-loader *, .rithwik-loader *::before, .rithwik-loader *::after { animation: none !important; }
+}
+
 /* PWA / installed-app polish: avoid pull-to-refresh hijacking the app */
 html,
 body {

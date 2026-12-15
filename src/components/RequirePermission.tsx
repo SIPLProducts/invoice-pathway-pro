@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { firstAccessibleScreen } from '@/lib/screenAccess';
-import { Loader2, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
+import { RithwikBrandLoader } from "@/components/RithwikBrandLoader";
 import { useAuth, type PermAction } from "@/lib/auth";
 
 export function NoAccess({ screen }: { screen?: string }) {
@@ -32,11 +33,7 @@ export function RequirePermission({
   const { can, loading } = useAuth();
 
   if (loading) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-      </div>
-    );
+    return <RithwikBrandLoader size="fullscreen" message="Opening your workspace…" />;
   }
   if (!can(screen, action)) {
     const destination = firstAccessibleScreen(can);

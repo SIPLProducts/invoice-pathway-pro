@@ -1,3 +1,7 @@
+# RITHWIK branded loader
+- [x] Add reusable small/medium/large/fullscreen loader with transparent logo, orbital rings, shimmer, tagline, status dots and reduced-motion support; use fullscreen during workspace authentication/permission loading.
+- [x] 16 existing permission tests passed; browser verified all size options, full-screen desktop/mobile light/dark presentation, real logo loading, no horizontal overflow, reduced motion and normal signed-out workspace → sign-in completion with zero runtime errors. Screenshots reviewed; preview build OK. No authorization, SAP, or backend changes; Production still requires frontend rollout.
+
 # Approval progress and status-first Auto post
 - [x] Reproduced Manual-at-approval → Automatic settings → explicit posting with one attempt; tested verified Not posted → new failed attempt retaining uncertainty. The exact LAN failure is not inferred.
 - [x] Show complete scoped live SAP status, prevent reposting, enable authorized Auto post only for safely eligible receipts, and show read-only status to submitters. Already-approved opening, Refresh and tabs never start posting; a newly final decision retains automatic posting.

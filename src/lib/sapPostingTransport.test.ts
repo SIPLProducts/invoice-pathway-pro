@@ -33,7 +33,7 @@ describe('M6 existing SAP transport with reservations', () => {
     expect(mocks.fetch).toHaveBeenCalledWith('/test-proxy/api/odata', expect.objectContaining({ body: JSON.stringify(body) }));
   });
   it('returns the complete wrapped SAP rejection with its HTTP status and preserves duplicate protection', async () => {
-    const response = { error: { message: 'No material document returned', sapBody: { error: { code: 'SABP_BEHV/100', target: '$Parameter/_it', innererror: { timestamp: '20261207080359' } } } } };
+    const response = { error: { message: 'No material document returned', code: 'proxy_error', sapBody: { error: { code: 'SABP_BEHV/100', target: '$Parameter/_it', innererror: { timestamp: '20261207080359' } } } } };
     mocks.fetch.mockResolvedValue(new Response(JSON.stringify(response), { status: 400 }));
     const result = await executeSapPosting(api, 'G1', body);
     expect(result.httpStatus).toBe(400);
@@ -43,6 +43,34 @@ describe('M6 existing SAP transport with reservations', () => {
     expect(mocks.rpc.mock.calls.at(-1)?.[1]._note).toContain('SABP_BEHV/100');
     expect(mocks.rpc.mock.calls.at(-1)?.[1]._note).toContain('HTTP status: 400');
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+  it('records a clear SAP rejection as not posted so the receipt stays postable', async () => {
+    const response = { error: { code: 'sap_error', message: 'Posting period 012 2026 is not open', sapBody: { error: { code: 'M7/053', message: { value: 'Posting period 012 2026 is not open' } } } } };
+    mocks.fetch.mockResolvedValue(new Response(JSON.stringify(response), { status: 400 }));
+    const result = await executeSapPosting(api, 'G1', body);
+    expect(result.ok).toBe(false); expect(result.rejected).toBe(true);
+    expect(mocks.rpc.mock.calls.map(call => call[1]._action)).toEqual(['prepare', 'claim', 'fail']);
+    expect(mocks.rpc.mock.calls.at(-1)?.[1]._note).toMatch(/^SAP rejected the request; nothing was posted\.\n[\s\S]*M7\/053/);
+    expect(result.error).toContain('Correct the cause and post again');
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+  it.each([[500, { error: { code: 'sap_error', message: 'dump', sapBody: { error: { code: 'X' } } } }], [408, { error: { code: 'sap_error', message: 'timeout', sapBody: { error: { code: 'X' } } } }], [401, { error: 'Bad proxy secret' }]])('keeps HTTP %s unconfirmed', async (status, response) => {
+    mocks.fetch.mockResolvedValue(new Response(JSON.stringify(response), { status }));
+    const result = await executeSapPosting(api, 'G1', body);
+    expect(result.rejected).toBe(false);
+    expect(mocks.rpc.mock.calls.map(call => call[1]._action)).toEqual(['prepare', 'claim', 'finish']);
+    expect(result.error).toContain('Verify the outcome in SAP before retrying');
+  });
+  it('keeps a lost connection unconfirmed and falls back to the lock when the rejection cannot be saved', async () => {
+    mocks.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    expect((await executeSapPosting(api, 'G1', body)).rejected).toBe(false);
+    expect(mocks.rpc.mock.calls.at(-1)?.[1]._action).toBe('finish');
+    mocks.rpc.mockClear();
+    mocks.fetch.mockResolvedValue(new Response(JSON.stringify({ error: { code: 'sap_error', message: 'x', sapBody: { error: { code: 'X' } } } }), { status: 400 }));
+    mocks.rpc.mockImplementation((_name, args) => Promise.resolve(args._action === 'fail' ? { error: { message: 'Invalid posting action' }, data: null } : { error: null, data: { ...job, state: args._action === 'claim' ? 'InFlight' : 'Prepared' } }));
+    const result = await executeSapPosting(api, 'G1', body);
+    expect(result.rejected).toBe(false);
+    expect(mocks.rpc.mock.calls.map(call => call[1]._action)).toEqual(['prepare', 'claim', 'fail', 'finish']);
   });
   it('prepares without sending any SAP request', async () => {
     await prepareSapPosting(api, 'G1', body);

@@ -253,6 +253,13 @@
       "when": 1797274075932,
       "tag": "0035_serialize_invoice_type_correction",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797322243371,
+      "tag": "0036_posting_fail_and_release",
+      "breakpoints": true
     }
   ]
 }

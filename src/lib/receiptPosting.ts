@@ -32,11 +32,22 @@ export function postingPreflight(kind: PostingKind, row: Record<string, unknown>
   if (kind === 'SES' && body.PostingDate !== localSapDate()) return 'SES Posting Date is no longer today. Prepare the request again before posting.';
   return null;
 }
+/** Saved note prefix marking an attempt SAP itself refused; the receipt stays postable. */
+export const SAP_REJECTED_NOTE = 'SAP rejected the request; nothing was posted.';
+/** Only an answer from SAP that refuses the request proves nothing was created; every other failure stays unconfirmed. */
+export function sapDefinitelyRejected(status: number | undefined, data: unknown): boolean {
+  if (!status || status < 400 || status >= 500 || status === 408 || status === 429) return false;
+  const error = data && typeof data === 'object' && !Array.isArray(data) ? (data as { error?: unknown }).error : null;
+  if (!error || typeof error !== 'object') return false;
+  const { code, sapBody } = error as { code?: unknown; sapBody?: unknown };
+  const sapError = sapBody && typeof sapBody === 'object' && !Array.isArray(sapBody) ? (sapBody as { error?: unknown }).error : null;
+  return code === 'sap_error' && !!sapError && typeof sapError === 'object';
+}
 export function automaticPostingReady(job: Posting, approval: { status: string; round: number } | null): boolean {
   if (job.verified_cancellation && (job.cancelled_approval_round == null || !approval || approval.round <= job.cancelled_approval_round)) return false;
   return job.mode === 'Automatic' && job.state === 'Prepared' && approval?.status === 'Approved' && approval.round === job.approval_round;
 }
-export async function postingCommand(gate: string, kind: PostingKind, action: 'prepare' | 'claim' | 'finish' | 'reconcile', args: {
+export async function postingCommand(gate: string, kind: PostingKind, action: 'prepare' | 'claim' | 'finish' | 'fail' | 'release' | 'reconcile', args: {
   api?: SapApi; body?: Record<string, unknown>; token?: string; documents?: Json; note?: string; automatic?: boolean;
 } = {}): Promise<Posting> {
   const { data, error } = await supabase.rpc('receipt_posting_command', {

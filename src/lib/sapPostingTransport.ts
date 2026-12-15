@@ -4,14 +4,14 @@ import { resolveProxyUrl, resolveProxySecret } from '@/hooks/useSapProxy';
 import { ensureSapConnectionLoaded } from './sapConnection';
 import { logTag } from './sapCallLog';
 import { grnResultDocuments, sapResponseText, sapResponseDetails } from './grnPostResult';
-import { postingCommand, postingKind, postingReferences, postingPreflight, type Posting } from './receiptPosting';
+import { postingCommand, postingKind, postingReferences, postingPreflight, sapDefinitelyRejected, SAP_REJECTED_NOTE, type Posting } from './receiptPosting';
 import { readSapConfigured } from './sapConfiguredRead';
 import { findGrnGate, grnGateReadPath } from './grnGateData';
 import { grnPostingDateIssue } from './grnRequest';
 import { notifyReceiptUpdate } from './receiptUpdates';
 import { buildSchemaFromApi } from './sapApiSchemas';
 
-export interface GrnPostResult { ok: boolean; data?: Record<string, unknown>; documents?: Record<string, unknown>[]; error?: string; prepared?: boolean; bookkeepingWarning?: string; httpStatus?: number; responseText?: string; receiptSource?: { dmr: Record<string, unknown>; childKey?: string } }
+export interface GrnPostResult { ok: boolean; data?: Record<string, unknown>; documents?: Record<string, unknown>[]; error?: string; prepared?: boolean; bookkeepingWarning?: string; httpStatus?: number; responseText?: string; rejected?: boolean; receiptSource?: { dmr: Record<string, unknown>; childKey?: string } }
 const message = (e: unknown) => (e as { message?: string })?.message ?? String(e);
 
 /** Existing generic OData transport: unchanged path, headers, body and middleware auth. */
@@ -30,7 +30,7 @@ async function send(api: SapApi, gateId: string, body: Record<string, unknown>):
     const response = { httpStatus: res.status, responseText: sapResponseText(data ?? text) };
     if (!res.ok) {
       const e = (data as { error?: { message?: string; details?: { message?: string }[] } } | null)?.error;
-      return { ok: false, error: e?.details?.[0]?.message || e?.message || `SAP returned ${res.status}`, ...response };
+      return { ok: false, error: e?.details?.[0]?.message || e?.message || `SAP returned ${res.status}`, rejected: sapDefinitelyRejected(res.status, data), ...response };
     }
     const documents = grnResultDocuments(data);
     return { ok: true, data: documents[0] ?? {}, documents, ...response };
@@ -75,15 +75,22 @@ export async function executeSapPosting(api: SapApi | null | undefined, gateId: 
     // Reuse the verified pre-write DMR; this local print source never enters the SAP payload.
     if (result.ok && kind === 'GRN') result.receiptSource = { dmr: row, childKey };
     const references = result.ok ? postingReferences(result.documents ?? []) : [];
-    try {
-      const failureDetails = sapResponseDetails(result).map(detail => `${detail.label}: ${detail.value}`).join('\n');
+    const failureDetails = sapResponseDetails(result).map(detail => `${detail.label}: ${detail.value}`).join('\n');
+    let rejected = false;
+    if (!result.ok && result.rejected) {
+      // SAP refused the request, so nothing was created: keep the receipt postable. An older database falls back to the lock below.
+      try { await postingCommand(gateId, kind, 'fail', { token: claimed.claim_token, note: `${SAP_REJECTED_NOTE}\n${failureDetails}`.slice(0, 2000) }); rejected = true; }
+      catch { /* fall back to the unconfirmed lock */ }
+    }
+    result.rejected = rejected;
+    if (!rejected) try {
       const failureNote = `SAP outcome requires verification; automatic retry blocked.\n${failureDetails}`.slice(0, 2000);
       await postingCommand(gateId, kind, 'finish', { token: claimed.claim_token, documents: references, note: result.ok ? (references.length ? '' : 'SAP response contained no document reference; verify in SAP.') : failureNote });
     } catch {
       result.bookkeepingWarning = 'SAP outcome could not be recorded. Another attempt is blocked; review posting status.';
     }
     notifyReceiptUpdate();
-    if (!result.ok) result.error = `${result.error ?? 'Posting failed'}\nVerify the outcome in SAP before retrying; duplicate protection is active.`;
+    if (!result.ok) result.error = `${result.error ?? 'Posting failed'}\n${rejected ? 'SAP rejected the request, so nothing was posted. Correct the cause and post again.' : 'Verify the outcome in SAP before retrying; duplicate protection is active.'}`;
     return result;
   } catch (e) { return { ok: false, error: message(e) }; }
 }

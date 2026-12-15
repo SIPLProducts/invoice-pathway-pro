@@ -746,3 +746,10 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 - [x] Enforce target mapping in database preparation/claim and settings; preserve historical records.
 - [x] Keep DSR cancellation informational only until its SAP action is supplied.
 - [x] Run frontend/database and signed-in desktop/mobile checks; package deployment instructions.
+
+# Auto post when SAP shows not posted
+- [x] Save a clear SAP rejection as "Failed — not posted" (retryable); keep lost connections, timeouts, server errors and missing document numbers unconfirmed.
+- [x] Let the final approver or a permitted poster release an unconfirmed attempt after the live SAP check shows no posting, with one confirmation, a two-minute wait and the unchanged pre-write SAP check; administrator Record SAP outcome unchanged.
+- [x] Show the live result and "Open Approvals to post this receipt." in the view-only popup.
+- 115 focused tests passed; the database update is applied in Lovable Cloud and confirmed present. Not exercised against a real SAP posting or in a signed-in browser. Production (192.168.1.40) needs the updated screens and database update 0036; until then a rejection keeps the previous lock.
+- Open: receipts posted from Create GRN / Service Entry without an approval record have no popup to release an unconfirmed attempt.

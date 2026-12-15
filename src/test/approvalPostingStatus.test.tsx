@@ -90,3 +90,50 @@ it('keeps a slow posting busy and prevents a second dispatch', async () => {
   await act(async () => { finish?.({ ok: false, error: 'Connection lost' }); });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
 });
+const stale = { ...prepared, state: 'Uncertain', updated_at: '2020-01-01T00:00:00Z', review_note: 'SAP outcome requires verification; automatic retry blocked.' };
+it('an unconfirmed attempt that SAP shows as not posted posts once after one confirmation, without admin verification or re-approval', async () => {
+  mocks.configs = [{ posting_kind: 'GRN', posting_mode: 'Automatic' }]; mocks.jobs = [stale];
+  mocks.command.mockImplementation(async (_gate: string, _kind: string, action: string) => { mocks.jobs = [action === 'release' ? { ...stale, state: 'NeedsPreparation', review_note: 'Released' } : prepared]; return mocks.jobs[0]; });
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  const button = await screen.findByRole('button', { name: 'Auto post' });
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(screen.getByText('SAP shows not posted — you can post.')).toBeInTheDocument();
+  fireEvent.click(button);
+  expect(mocks.command).not.toHaveBeenCalled(); expect(mocks.execute).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'Yes, post now' }));
+  await waitFor(() => expect(mocks.execute).toHaveBeenCalledTimes(1));
+  expect(mocks.command.mock.calls.map(call => call[2])).toEqual(['release', 'prepare']);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
+  expect(mocks.execute).toHaveBeenCalledTimes(1);
+});
+it('declining the confirmation sends nothing', async () => {
+  mocks.configs = [{ posting_kind: 'GRN', posting_mode: 'Automatic' }]; mocks.jobs = [stale];
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  const button = await screen.findByRole('button', { name: 'Auto post' });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button); fireEvent.click(await screen.findByRole('button', { name: 'No' }));
+  expect(screen.queryByRole('button', { name: 'Yes, post now' })).toBeNull();
+  expect(mocks.command).not.toHaveBeenCalled(); expect(mocks.execute).not.toHaveBeenCalled();
+});
+it.each(['recent', 'posted', 'unreadable', 'permission', 'readOnly'])('keeps an unconfirmed attempt locked when %s', async reason => {
+  mocks.configs = [{ posting_kind: 'GRN', posting_mode: 'Automatic' }]; mocks.jobs = [reason === 'recent' ? { ...stale, updated_at: new Date().toISOString() } : stale];
+  if (reason === 'posted') mocks.live.row = { GateId: approval.gate_id, GateStatus: 'GR POSTED', MaterialDoc: '5000000151' };
+  if (reason === 'unreadable') mocks.live = { ...mocks.live, row: null, error: 'SAP unavailable' };
+  if (reason === 'permission') { mocks.can.mockReturnValue(false); mocks.live.actorAllowed = false; }
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} readOnly={reason === 'readOnly'} />);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled());
+  const button = screen.queryByRole('button', { name: 'Auto post' });
+  if (button) expect(button).toBeDisabled();
+  expect(screen.queryByText('SAP shows not posted — you can post.')).toBeNull();
+  if (reason === 'readOnly') expect(screen.getByText('Open Approvals to post this receipt.')).toBeInTheDocument();
+  expect(mocks.command).not.toHaveBeenCalled(); expect(mocks.execute).not.toHaveBeenCalled();
+});
+it('a clear SAP rejection shows Failed — not posted and leaves Auto post available', async () => {
+  mocks.configs = [{ posting_kind: 'GRN', posting_mode: 'Automatic' }];
+  mocks.jobs = [{ ...prepared, state: 'NeedsPreparation', review_note: 'SAP rejected the request; nothing was posted.\nMessage: Posting period is not open' }];
+  render(<ReceiptPostingPanel gateId={approval.gate_id} approval={approval} />);
+  expect(await screen.findByText('GRN · Failed — not posted')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Auto post' })).toBeEnabled());
+  expect(screen.getByText(/Posting period is not open/)).toBeInTheDocument();
+  expect(mocks.execute).not.toHaveBeenCalled();
+});

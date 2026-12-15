@@ -1,3 +1,8 @@
+# Manual User Management plant entry
+- [x] Add manual plant entry in Create/Edit User, select existing active plants or register new codes through existing permissions; preserve exact codes and role pairs and allow registered choices during SAP read errors.
+- [x] 41 focused tests passed. Signed-in desktop 950×495 and phone 390×844 checks verified manual 0056 registration, per-plant role assignment, exact saved IDs and edit readback using intercepted records, without real user or SAP changes or runtime errors; screenshots reviewed and preview build OK.
+- [ ] Quality/Production frontend rollout requires operator server access; no migration or function changes.
+
 # RITHWIK loading across screens and actions
 - [x] Connect one priority-aware full-screen overlay to SAP list/detail reads, dashboard, approvals, admin initial loading, DMR/DSR/DER preparation/create, header/items updates, GRN/SES post/cancel, invoice/OCR/registration and PO/OBD lookup states; preserve SAP and permission safeguards. Static screens render immediately rather than inventing a loading delay.
 - [x] 208 distinct focused tests passed, including success/failure/network/timeout completion, independent overlapping tasks, unmount cleanup and alert pauses. Signed-in intercepted desktop 951×495 and phone 390×844 flows verified one simulated SAP write, visible progress, closure before success print or rejected-post details, read-error dismissal and Retry; screenshots reviewed and no runtime errors. Preview build OK; no live SAP or database writes.

@@ -35,6 +35,7 @@ import { useDmrPlants } from '@/hooks/useDmrPlants';
 import { dmrPlantOptions } from '@/lib/dmrPlants';
 import { collectPlantRoles, retainPlantRoles, retainSelectedRoles, selectedPlantRolePairs, userPlantLabel, type RolesByPlant } from "@/lib/userPlantRoles";
 import { DmrPlantSourceStatus } from '@/components/DmrPlantSourceStatus';
+import { ManualUserPlantEntry } from '@/components/ManualUserPlantEntry';
 
 interface Props {
   users: UserRow[];
@@ -91,8 +92,12 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
   const [showPw, setShowPw] = useState(false);
   const [showPw2, setShowPw2] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
-  const plantOptions = dmrPlantOptions(source.sourceError ? [] : source.data?.codes ?? [], source.data?.plants ?? plants, form.plant_ids);
-  const plantFilterOptions = dmrPlantOptions(source.sourceError ? [] : source.data?.codes ?? [], source.data?.plants ?? plants, users.flatMap(u => u.plants.map(p => p.plant_id)));
+  const [manualPlants, setManualPlants] = useState<PlantRow[]>([]);
+  const [plantBusy, setPlantBusy] = useState(false);
+  const registeredPlants = [...new Map([...manualPlants, ...plants, ...(source.data?.plants ?? [])].map(p => [p.id, p])).values()];
+  const availableCodes = [...new Set([...(source.sourceError ? [] : source.data?.codes ?? []), ...registeredPlants.filter(p => p.status === 'active' && !p.deleted_at).map(p => p.code)])];
+  const plantOptions = dmrPlantOptions(availableCodes, registeredPlants, form.plant_ids);
+  const plantFilterOptions = dmrPlantOptions(availableCodes, registeredPlants, users.flatMap(u => u.plants.map(p => p.plant_id)));
 
   const changeField = (key: keyof FormState, value: string) => {
     setForm((previous) => ({ ...previous, [key]: value }));
@@ -104,7 +109,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
   });
 
   const plantName = (id: string) => {
-    const p = plants.find((x) => x.id === id);
+    const p = registeredPlants.find((x) => x.id === id);
     return p ? userPlantLabel(p) : "—";
   };
   const roleName = (id: string) => roles.find((r) => r.id === id)?.name ?? "—";
@@ -193,6 +198,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
   };
 
   const save = async () => {
+    if (saving || plantBusy) return;
     if (!validate()) return;
 
     const rolePairs = selectedPlantRolePairs(form.plant_ids, form.role_ids, form.roleByPlant);
@@ -380,7 +386,7 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
         </table>
       </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={next => { if (!plantBusy) setOpen(next); }}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{form.id ? "Edit user" : "Create user"}</DialogTitle>
@@ -490,7 +496,13 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
               Plants <span className="text-destructive">*</span>
             </Label>
 
-            <CheckboxMultiSelect label="User plants" placeholder="Select one or more plants" disabled={source.loading || !!source.sourceError} value={form.plant_ids} onChange={selectPlants} options={plantOptions.map(p => ({ value: p.value, label: p.label, disabled: !p.id || p.disabled, removable: !!p.id }))} />
+            <CheckboxMultiSelect label="User plants" placeholder="Select one or more plants" disabled={saving || plantBusy} value={form.plant_ids} onChange={selectPlants} options={plantOptions.map(p => ({ value: p.value, label: p.label, disabled: !p.id || p.disabled, removable: !!p.id }))} />
+            <ManualUserPlantEntry plants={registeredPlants} canCreate={can('user_management', 'create')} disabled={saving} onBusyChange={setPlantBusy} onSelected={plant => {
+              setManualPlants(previous => [...previous.filter(p => p.id !== plant.id), plant]);
+              setForm(previous => ({ ...previous, plant_ids: [...new Set([...previous.plant_ids, plant.id])] }));
+              window.dispatchEvent(new Event('dmr-plants-changed'));
+              source.refresh(); reload();
+            }} />
             <DmrPlantSourceStatus loading={source.loading} error={source.sourceError} refresh={source.refresh} allowSync onSynced={reload}/>
             {form.plant_ids.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -546,8 +558,8 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
 
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button variant="success" onClick={save} disabled={saving}>
+            <Button variant="outline" onClick={() => setOpen(false)} disabled={plantBusy}>Cancel</Button>
+            <Button variant="success" onClick={save} disabled={saving || plantBusy}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save
             </Button>
           </DialogFooter>

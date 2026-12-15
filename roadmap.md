@@ -1,3 +1,8 @@
+# Self-hosted loader logo
+- [x] Bundle the approved transparent logo locally and use its imported URL for the image and shimmer mask; preserve loading behavior.
+- [x] Verified local logo decoding and light/dark desktop/mobile screenshots, all sizes, reduced motion and workspace-entry completion without runtime errors; 12 loader cleanup tests passed and preview build OK.
+- [ ] Production frontend rollout requires operator server access.
+
 # Manual User Management plant entry
 - [x] Add manual plant entry in Create/Edit User, select existing active plants or register new codes through existing permissions; preserve exact codes and role pairs and allow registered choices during SAP read errors.
 - [x] 41 focused tests passed. Signed-in desktop 950×495 and phone 390×844 checks verified manual 0056 registration, per-plant role assignment, exact saved IDs and edit readback using intercepted records, without real user or SAP changes or runtime errors; screenshots reviewed and preview build OK.

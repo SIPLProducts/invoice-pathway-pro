@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import logo from "@/assets/rithwik-loader-mark.asset.json";
+import logo from "@/assets/rithwik-loader-mark.png";
 import { cn } from "@/lib/utils";
 
 export interface RithwikBrandLoaderProps {
@@ -21,8 +21,8 @@ export function RithwikBrandLoader({ message = "Loading…", size = "fullscreen"
             <circle cx="150" cy="150" r="132" pathLength="100" />
           </svg>
           <div className="rithwik-loader__mark">
-            <img src={logo.url} alt="" width="1200" height="165" />
-            <span className="rithwik-loader__shimmer" style={{ maskImage: `url(${logo.url})`, WebkitMaskImage: `url(${logo.url})` }} />
+            <img src={logo} alt="" width="1200" height="165" />
+            <span className="rithwik-loader__shimmer" style={{ maskImage: `url(${logo})`, WebkitMaskImage: `url(${logo})` }} />
           </div>
         </div>
         <span className="sr-only">RITHWIK. </span>

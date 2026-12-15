@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { scopeKey, useUserScope } from '@/lib/userScope';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useGateApis } from "./useGateApis";
@@ -14,6 +15,7 @@ export function useSesGateSelection(poNumber: string, editing: boolean) {
   const request = useRef<AbortController | null>(null);
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(false);
+  useBrandLoading(loading, "Loading Service Entry receipts…");
   const [reloadVersion, setReloadVersion] = useState(0);
   const [error, setError] = useState("");
   const [searchedPo, setSearchedPo] = useState("");

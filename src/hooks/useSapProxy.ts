@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { scopeRows, scopeKey, useUserScope } from '@/lib/userScope';
 import { useReceiptUpdates } from "@/lib/receiptUpdates";
 import { logTag } from "@/lib/sapCallLog";
@@ -126,6 +127,7 @@ export function useSapProxy<T = Record<string, unknown>>(
 
   const [rows, setRows] = useState<T[]>([]);
   const [loading, setLoading] = useState(false);
+  useBrandLoading(loading && proxyConfigured, "Loading SAP records…");
   const [error, setError] = useState<SapProxyError | null>(null);
   const [lastFetched, setLastFetched] = useState<Date | null>(null);
   const [tick, setTick] = useState(0);

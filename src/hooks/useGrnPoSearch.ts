@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { scopeKey, useUserScope } from '@/lib/userScope';
 import { useEffect, useRef, useState } from "react";
 import type { SapApi } from "@/lib/sapApisStore";
@@ -7,6 +8,7 @@ import { readSapScoped } from "@/lib/sapConfiguredRead";
 export function useGrnPoSearch(api: SapApi | undefined) {
   const workspaceKey = scopeKey(useUserScope());
   const [state, setState] = useState({ active: false, loading: false, ids: [] as string[], error: "" });
+  useBrandLoading(state.loading, "Searching purchase order…");
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => { request.current?.abort(); setState({ active: false, loading: false, ids: [], error: "" }); }, [workspaceKey]);

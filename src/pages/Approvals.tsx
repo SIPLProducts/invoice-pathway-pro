@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { scopeHasPlant, rowInScope, useUserScope } from '@/lib/userScope';
 import { useCallback, useEffect, useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
@@ -33,6 +34,7 @@ export default function Approvals() {
  const [commentsGate,setCommentsGate]=useState<string|null>(null);
  const [viewReceipt,setViewReceipt]=useState<Approval|null>(null);
  const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [gate,setGate]=useState<string|null>(selectedGate);
+ useBrandLoading(loading || source.loading, "Loading approvals…");
  const [status,setStatus]=useState(selectedGate?'All':'Pending');const [type,setType]=useState('All');const [plant,setPlant]=useState('All');const [scope,setScope]=useState('All');const [search,setSearch]=useState(selectedGate??'');
  const load=useCallback(async()=>{setLoading(true);setError('');try{
   const [a,p,r]=await Promise.all([loadApprovals(),fetchPlants(),fetchRoles()]);

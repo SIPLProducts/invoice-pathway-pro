@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { scopeHasPlant, rowInScope, useUserScope } from '@/lib/userScope';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -39,6 +40,7 @@ export function ReceiptApprovalPanel({ gateId, onClose, onChanged, mode = 'full'
  const [error,setError] = useState('');
  const [busy,setBusy] = useState(false);
  const [activeAction,setActiveAction] = useState<ApprovalAction|null>(null);
+ useBrandLoading(busy || loading, busy ? activeAction === "approve" ? "Approving receipt…" : activeAction === "reject" ? "Rejecting receipt…" : "Submitting receipt for approval…" : "Loading approval…", busy ? 10 : 0);
  const [approvedHere,setApprovedHere] = useState(false);
  const actionLock = useRef(false);
  useWorkspaceEdits(!!comment, busy);

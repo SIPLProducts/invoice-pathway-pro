@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { useEffect, useRef, useState } from 'react';
 import { Ban } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,7 @@ export function PostedGrnCancelButton({ job, approvalRound = null, refreshVersio
   const [access, setAccess] = useState({ allowed: false, reason: 'Checking cancellation access…' });
   const apis = useSapApis();
   const [busy, setBusy] = useState(false);
+  useBrandLoading(busy, "Cancelling GRN in SAP…", 20);
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<{ summary: string; details: string; success: boolean } | null>(null);
   const [verificationRequired, setVerificationRequired] = useState(false);

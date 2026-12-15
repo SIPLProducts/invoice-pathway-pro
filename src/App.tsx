@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppShell } from "@/components/AppShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { RequirePermission } from "@/components/RequirePermission";
+import { BrandLoadingOverlay } from "@/components/BrandLoadingOverlay";
 import { AuthProvider } from "@/lib/auth";
 import Dashboard from "./pages/Dashboard";
 import DMRDetail from "./pages/DMRDetail";
@@ -40,6 +41,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <BrandLoadingOverlay />
       <BrowserRouter>
         <AuthProvider>
           <Routes>

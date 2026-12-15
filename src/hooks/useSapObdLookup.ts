@@ -1,4 +1,5 @@
 import { logTag } from "@/lib/sapCallLog";
+import { useBrandLoading } from './useBrandLoading';
 import { useCallback, useMemo, useRef, useState } from "react";
 import { getPath } from "@/lib/getPath";
 import { resolveProxyUrl, resolveProxySecret, describeFetchError } from "@/hooks/useSapProxy";
@@ -36,6 +37,7 @@ export function useSapObdLookup(): UseSapObdLookupResult {
   const api = useObdDetailsApi();
   const [lines, setLines] = useState<ObdLine[]>([]);
   const [loading, setLoading] = useState(false);
+  useBrandLoading(loading, 'Loading delivery details…');
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const reqId = useRef(0);

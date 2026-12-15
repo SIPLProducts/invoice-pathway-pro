@@ -1,4 +1,5 @@
 import Swal from "sweetalert2";
+import { withBrandLoadingPaused } from './brandLoading';
 
 export interface AlertDetail { label: string; value: string; newGroup?: boolean }
 export type AlertContent = string | AlertDetail[];
@@ -29,10 +30,10 @@ const contentOptions = (content?: AlertContent) => {
 };
 
 export const alertSuccess = (title: string, content?: AlertContent) =>
-  Swal.fire({ ...base, icon: "success", titleText: title, ...contentOptions(content) });
+  withBrandLoadingPaused(() => Swal.fire({ ...base, icon: "success", titleText: title, ...contentOptions(content) }));
 
 export const alertError = (title: string, content?: AlertContent) =>
-  Swal.fire({ ...base, icon: "error", titleText: title, ...contentOptions(content) });
+  withBrandLoadingPaused(() => Swal.fire({ ...base, icon: "error", titleText: title, ...contentOptions(content) }));
 
 export const confirmAction = async (title: string, content?: AlertContent, confirmText = "Yes, post", tone: "success" | "warning" | "danger" = "success", cancelText = "Cancel", dismissible = true) =>
-  (await Swal.fire({ ...base, customClass: { ...base.customClass, confirmButton: `portal-button button-${tone} button-filled portal-alert-button` }, icon: "question", titleText: title, ...contentOptions(content), showCancelButton: true, confirmButtonText: confirmText, cancelButtonText: cancelText, allowOutsideClick: dismissible, allowEscapeKey: dismissible })).isConfirmed;
+  (await withBrandLoadingPaused(() => Swal.fire({ ...base, customClass: { ...base.customClass, confirmButton: `portal-button button-${tone} button-filled portal-alert-button` }, icon: "question", titleText: title, ...contentOptions(content), showCancelButton: true, confirmButtonText: confirmText, cancelButtonText: cancelText, allowOutsideClick: dismissible, allowEscapeKey: dismissible }))).isConfirmed;

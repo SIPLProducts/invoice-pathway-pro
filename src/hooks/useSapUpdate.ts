@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { getUserScope, plantProperty, rowInScope } from '@/lib/userScope';
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { logTag } from "@/lib/sapCallLog";
@@ -148,6 +149,7 @@ export function resolveUrlTemplate(
  */
 export function useSapUpdate(api: SapApi | null | undefined) {
   const [loading, setLoading] = useState(false);
+  useBrandLoading(loading, "Updating header in SAP…", 10);
   useWorkspaceEdits(false, loading);
   const proxyUrl = resolveProxyUrl(api);
   const method = api?.updateMethod ?? "PATCH";

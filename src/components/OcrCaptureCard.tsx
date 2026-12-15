@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { invoiceFileError, INVOICE_ACCEPT } from "@/lib/dmrInvoiceFileRules";
 import { useEffect, useRef, useState } from "react";
 import { Camera, Upload, Sparkles, X, FileText, Loader2, Plus, ArrowLeft, ArrowRight } from "lucide-react";
@@ -70,6 +71,7 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted, onBusyCh
   const [selected, setSelected] = useState<File | null>(null);
   const [previews, setPreviews] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  useBrandLoading(loading, "Reading invoice…", 10);
   const [summary, setSummary] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { useEffect, useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ export function ReceiptTypeCorrection({ gateId, editable }: { gateId: string; ed
   const [selected, setSelected] = useState<ReceiptType>('DMR');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  useBrandLoading(busy, "Updating receipt type…", 10);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   useReceiptUpdates(() => setRevision(value => value + 1));

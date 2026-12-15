@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { useRef, useState } from 'react';
 import { recordReceiptEvent } from '@/lib/receiptHistory';
 import { readPendingReceiptRegistration, receiptRegistrationKey, type PendingReceiptRegistration } from '@/lib/receiptRegistration';
@@ -8,6 +9,7 @@ import { alertError } from '@/lib/alerts';
 export function useReceiptRegistration(userId: string, receiptType: ReceiptType) {
   const [pending, setPending] = useState(() => readPendingReceiptRegistration(localStorage, userId, receiptType));
   const [busy, setBusy] = useState(false);
+  useBrandLoading(busy, "Recording saved receipt…", 10);
   const [storageError, setStorageError] = useState('');
   const lock = useRef(false);
   const markSaved = (gateId: string) => {

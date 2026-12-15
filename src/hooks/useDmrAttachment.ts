@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import {
@@ -16,6 +17,7 @@ export function useDmrAttachment(receiptTypeOrEnabled: ReceiptType | boolean, to
   const [files, setFiles] = useState<File[]>(() => enabled ? transferredInvoices(userId, token) : []);
   const [pending, setPending] = useState<PendingInvoice | null>(() => enabled && userId ? pendingInvoiceAttachment(localStorage, userId, receiptType) : null);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  useBrandLoading(busy, "Processing invoice attachments…", 10);
   const staged = useRef(new Map<File, InvoiceAttachment>()); const lock = useRef(false);
   useEffect(() => {
     setFiles(enabled ? transferredInvoices(userId, token) : []);

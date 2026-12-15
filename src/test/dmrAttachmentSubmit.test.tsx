@@ -52,7 +52,7 @@ describe('DMR submit with optional invoice', () => {
     expect(mocks.submit).toHaveBeenCalledTimes(1);
     expect(mocks.stage).toHaveBeenCalledWith(expect.any(File), 'attachment-user', type);
     expect(mocks.finish).toHaveBeenCalledWith('invoice-1', '0056001', type);
-    expect(mocks.history).toHaveBeenCalledWith('0056001', 'created', { type }, type);
+    expect(mocks.history).toHaveBeenCalledWith('0056001', 'created', { type }, type, expect.any(Function));
   });
   it('does not send anything to SAP when invoice upload fails', async () => {
     mocks.stage.mockRejectedValueOnce(new Error('Upload unavailable'));

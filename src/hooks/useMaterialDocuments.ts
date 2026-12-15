@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { scopeKey, useUserScope } from '@/lib/userScope';
 import { useReceiptUpdates } from "@/lib/receiptUpdates";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -17,6 +18,7 @@ export function useMaterialDocuments() {
   const gateApi = useMemo(() => apis.find((a) => a.name === GATE_MAT_DOC_API), [apis]);
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(false);
+  useBrandLoading(loading, "Loading material documents…");
   const [error, setError] = useState<string | null>(null);
   const [gateId, setGateId] = useState("");
   const [mode, setMode] = useState<MaterialDocumentMode>("all");

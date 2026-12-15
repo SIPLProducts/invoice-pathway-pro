@@ -1,4 +1,5 @@
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
+import { useBrandLoading } from '@/hooks/useBrandLoading';
 import { dmrCreateApi } from '@/lib/dmrCreateApi';
 import { newUuid } from '@/lib/uuid';
 import { scopeHasPlant, selectedScopePlants, getUserScope, plantProperty, rowInScope, scopePlantValue, useUserScope, workspacePlantLabel } from '@/lib/userScope';
@@ -328,6 +329,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const draftStore = useDmrDraft(true, receiptType);
   const [activeDraftId, setActiveDraftId] = useState<string>();
   const [preparing, setPreparing] = useState(false);
+  useBrandLoading(preparing, `Processing ${receiptType}…`, 5);
   const submitLock = useRef(false);
   const formVersion = useRef("");
   formVersion.current = JSON.stringify([header, items]);

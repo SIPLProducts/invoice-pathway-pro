@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { logTag } from "@/lib/sapCallLog";
 import { pickRowValue } from "@/hooks/useSapUpdate";
@@ -154,6 +155,7 @@ function resolveItemUrl(
  */
 export function useSapItemUpdate(api: SapApi | null | undefined) {
   const [loading, setLoading] = useState(false);
+  useBrandLoading(loading, "Updating line item in SAP…", 10);
   useWorkspaceEdits(false, loading);
   const proxyUrl = resolveProxyUrl(api);
   const method = api?.updateMethod ?? "PATCH";

@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { useRef, useState } from "react";
 import type { SapApi } from "@/lib/sapApisStore";
 import { executeSapPosting, prepareSapPosting, type GrnPostResult } from '@/lib/sapPostingTransport';
@@ -6,6 +7,7 @@ export type { GrnPostResult } from '@/lib/sapPostingTransport';
 /** POSTs postGoodsReceipt for one Gate ID through the middleware OData route. */
 export function useSapGrnPost(api: SapApi | null | undefined) {
   const [loading, setLoading] = useState(false);
+  useBrandLoading(loading, /cancel/i.test(api?.endpoint ?? "") ? "Cancelling document in SAP…" : "Posting receipt in SAP…", 10);
   const lock = useRef(false);
   const post = async (gateId: string, body: Record<string, unknown>): Promise<GrnPostResult> => {
     if (lock.current) return { ok: false, error: 'Posting is already in progress.' };

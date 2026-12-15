@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { scopeRows, scopeKey, useUserScope } from '@/lib/userScope';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSapApis } from "@/lib/sapApisStore";
@@ -11,6 +12,7 @@ export function useAllPoList() {
   const api = apis.find((entry) => entry.name === ALL_PO_LIST_API);
   const request = useRef<AbortController | null>(null);
   const [state, setState] = useState({ rows: [] as Record<string, unknown>[], loading: true, error: "", lastFetched: null as Date | null });
+  useBrandLoading(state.loading, "Loading purchase orders…");
   const refresh = useCallback(async () => {
     request.current?.abort();
     const controller = new AbortController();

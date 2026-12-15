@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { logTag } from "@/lib/sapCallLog";
 import { getSapTargetHeaders } from "@/lib/sapTarget";
 import { useState } from "react";
@@ -87,6 +88,7 @@ function sanitizeForSap(
  */
 export function useSapCreate(api: SapApi | null | undefined, proxyPathOverride?: string) {
   const [loading, setLoading] = useState(false);
+  useBrandLoading(loading, "Saving receipt in SAP…", 10);
   const proxyUrl = resolveProxyUrl(api);
   const proxyPath = proxyPathOverride ?? api?.createEndpoint ?? api?.proxyPath ?? "/api/gate/headers";
   const secret = resolveProxySecret(api);

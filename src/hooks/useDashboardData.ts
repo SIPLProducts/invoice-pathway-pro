@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useGateApis } from "./useGateApis";
 import { useSapApis } from "@/lib/sapApisStore";
@@ -55,6 +56,7 @@ export function useDashboardData() {
   }, [key, selectedApi, documentApi, connection.updatedAt, connection.middlewareUrl, tick]);
 
   const current = snapshot.key === key ? snapshot : { ...snapshot, receipts: [], documents: [], types: {}, approvals: [], updated: null, loading: true, errors: [] };
+  useBrandLoading(current.loading, "Loading dashboard…");
   const data = useMemo(() => buildDashboardRows(current.receipts, current.documents, current.types, selectedApi ?? undefined, current.approvals), [current.receipts, current.documents, current.types, current.approvals, selectedApi]);
   return { ...data, loading: current.loading, errors: current.errors, updated: current.updated, refresh, scope };
 }

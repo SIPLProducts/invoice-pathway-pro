@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { useEffect, useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,6 +10,7 @@ import { MessageInfo } from './MessageInfo';
 
 export function GrnCancellationButton({ gateId, disabled = false, onVerified }: { gateId: string; disabled?: boolean; onVerified?: () => void }) {
   const [busy, setBusy] = useState(false);
+  useBrandLoading(busy, "Checking cancellation in SAP…", 10);
   const [result, setResult] = useState<{ success: boolean; reason: string } | null>(null);
   const lock = useRef(false);
   const currentGate = useRef(gateId);

@@ -1,4 +1,5 @@
 import { logTag } from "@/lib/sapCallLog";
+import { useBrandLoading } from './useBrandLoading';
 import { useCallback, useMemo, useRef, useState } from "react";
 import { getPath } from "@/lib/getPath";
 import { resolveProxyUrl, resolveProxySecret, describeFetchError } from "@/hooks/useSapProxy";
@@ -39,6 +40,7 @@ export function useSapPoLookup(): UseSapPoLookupResult {
   const api = usePoDetailsApi();
   const [lines, setLines] = useState<PoLine[]>([]);
   const [loading, setLoading] = useState(false);
+  useBrandLoading(loading, 'Loading purchase order details…');
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const reqId = useRef(0);

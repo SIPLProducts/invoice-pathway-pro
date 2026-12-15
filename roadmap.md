@@ -1,3 +1,8 @@
+# RITHWIK loading across screens and actions
+- [x] Connect one priority-aware full-screen overlay to SAP list/detail reads, dashboard, approvals, admin initial loading, DMR/DSR/DER preparation/create, header/items updates, GRN/SES post/cancel, invoice/OCR/registration and PO/OBD lookup states; preserve SAP and permission safeguards. Static screens render immediately rather than inventing a loading delay.
+- [x] 208 distinct focused tests passed, including success/failure/network/timeout completion, independent overlapping tasks, unmount cleanup and alert pauses. Signed-in intercepted desktop 951×495 and phone 390×844 flows verified one simulated SAP write, visible progress, closure before success print or rejected-post details, read-error dismissal and Retry; screenshots reviewed and no runtime errors. Preview build OK; no live SAP or database writes.
+- [ ] Production frontend rollout requires operator access to the LAN server; no database update needed for this loader.
+
 # RITHWIK branded loader
 - [x] Add reusable small/medium/large/fullscreen loader with transparent logo, orbital rings, shimmer, tagline, status dots and reduced-motion support; use fullscreen during workspace authentication/permission loading.
 - [x] 16 existing permission tests passed; browser verified all size options, full-screen desktop/mobile light/dark presentation, real logo loading, no horizontal overflow, reduced motion and normal signed-out workspace → sign-in completion with zero runtime errors. Screenshots reviewed; preview build OK. No authorization, SAP, or backend changes; Production still requires frontend rollout.

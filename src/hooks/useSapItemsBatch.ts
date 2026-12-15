@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { useState } from "react";
 import { logTag } from "@/lib/sapCallLog";
@@ -16,6 +17,7 @@ export interface BatchResult {
 /** Saves several line items in one SAP $batch call through the middleware. */
 export function useSapItemsBatch(api: SapApi | null | undefined) {
   const [loading, setLoading] = useState(false);
+  useBrandLoading(loading, "Updating line items in SAP…", 10);
   useWorkspaceEdits(false, loading);
   const proxyUrl = resolveProxyUrl(api);
   const secret = resolveProxySecret(api);

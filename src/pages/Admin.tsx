@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
@@ -41,6 +42,7 @@ export default function Admin() {
   const allowedTabs = {users:canUsers,roles:canRoles,permissions:canPermissions,approvals:canHierarchies};
   const tab = requestedTab ?? Object.entries(allowedTabs).find(([,allowed]) => allowed)?.[0] ?? 'users';
   const tabAllowed = allowedTabs[tab as keyof typeof allowedTabs] ?? false;
+  useBrandLoading(tabAllowed && loading, "Loading user management…");
 
   const load = useCallback(async () => {
     setLoading(true);

@@ -1,3 +1,4 @@
+import { useBrandLoading } from "@/hooks/useBrandLoading";
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { getUserScope, rowInScope } from '@/lib/userScope';
 import { postingScreen } from "@/lib/screenAccess";
@@ -53,6 +54,7 @@ export function ReceiptPostingPanel({ gateId, approval, receiptType, readOnly = 
   const posted = (kind: string) => (kind === 'GRN' || kind === 'SES') && (jobs.some(job => job.kind === kind && job.state === 'Posted') || !!live.row && sapReceiptPosted(live.row, kind));
   const permitted = (kind: PostingKind) => !readOnly && (can(postingScreen(kind), 'create') || live.actorAllowed);
   const [refreshing, setRefreshing] = useState(false);
+  useBrandLoading(busy || refreshing || live.loading, busy ? progress || "Processing SAP posting…" : "Checking SAP posting status…", busy ? 20 : 0);
   const [releaseConfirm, setReleaseConfirm] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
   const liveRow = live.loading || live.error ? null : live.row;

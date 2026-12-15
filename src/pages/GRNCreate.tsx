@@ -41,6 +41,7 @@ const COLUMNS: { key: string; label: string; type?: "check" | "select"; options?
   { key: "wa", label: "WA", type: "check" },
   { key: "ok", label: "OK", type: "check" },
   { key: "qty", label: "Qty in UnE" },
+  { key: "openQty", label: "Open Qty" },
   { key: "eun", label: "EUn" },
   { key: "sloc", label: "SLoc" },
   { key: "unloadingPoint", label: "Unloading Point" },
@@ -110,7 +111,7 @@ const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-s
 
 export default function GRNCreate() {
   const [fullDetails, setFullDetails] = useState(false);
-  const reviewColumns = fullDetails ? COLUMNS : COLUMNS.filter(column => ["matText", "material", "item", "qty", "eun", "sloc", "unloadingPoint", "serial", "plant", "purchaseOrder", "poItem"].includes(column.key));
+  const reviewColumns = fullDetails ? COLUMNS : COLUMNS.filter(column => ["matText", "material", "item", "qty", "openQty", "eun", "sloc", "unloadingPoint", "serial", "plant", "purchaseOrder", "poItem"].includes(column.key));
   const [receipt, setReceipt] = useState<GrnReceipt | null>(null);
   const [h, setH] = useState(initialHeader);
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
@@ -440,7 +441,7 @@ export default function GRNCreate() {
                           {c.options?.map((o) => <option key={o}>{o}</option>)}
                         </select>
                       ) : (
-                        <><Input readOnly={isDisplay} aria-label={`${c.label} for line ${i + 1}`} data-grn-row={i} data-grn-field={c.key} aria-invalid={missingInputs.some((issue) => issue.row === i && issue.field === c.key)} aria-describedby={missingInputs.some((issue) => issue.row === i && issue.field === c.key) ? `grn-${i}-${c.key}-error` : undefined} className={`h-8 ${c.w ?? "min-w-[110px]"}`} value={String(r[c.key] ?? "")} onChange={(e) => setCell(i, c.key, e.target.value)} />{missingInputs.some((issue) => issue.row === i && issue.field === c.key) && <p id={`grn-${i}-${c.key}-error`} className="text-xs text-destructive">Required</p>}</>
+                        <><Input readOnly={isDisplay || c.key === "openQty"} aria-label={`${c.label} for line ${i + 1}`} data-grn-row={i} data-grn-field={c.key} aria-invalid={missingInputs.some((issue) => issue.row === i && issue.field === c.key)} aria-describedby={missingInputs.some((issue) => issue.row === i && issue.field === c.key) ? `grn-${i}-${c.key}-error` : undefined} className={`h-8 ${c.w ?? "min-w-[110px]"}`} value={String(r[c.key] ?? "")} onChange={(e) => setCell(i, c.key, e.target.value)} />{missingInputs.some((issue) => issue.row === i && issue.field === c.key) && <p id={`grn-${i}-${c.key}-error`} className="text-xs text-destructive">Required</p>}</>
                       )}
                     </td>
                   ))}
@@ -485,6 +486,7 @@ export default function GRNCreate() {
                 <div className="grid gap-4 xl:grid-cols-2">
                   <div className="space-y-3">
                     <Field label="Qty in Unit of Entry">{pair(ed("qty"), ed("eun"))}</Field>
+                    <Field label="Open Quantity">{pair(<Input readOnly aria-label={`Open Quantity for line ${di + 1}`} value={v("openQty")} />, ro("eun"))}</Field>
                     <Field label="Qty in SKU">{pair(ro("qtySku"), ro("eun"))}</Field>
                     <Field label="Qty in Delivery Note">{pair(ed("qtyDelNote"), ed("delNoteUnit"))}</Field>
                     <Field label="Quantity Ordered">{pair(ro("orderQty"), ro("orderUnit"))}</Field>

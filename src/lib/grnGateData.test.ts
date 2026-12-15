@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { findGrnGate, grnDataFromGate, grnGateReadPath } from "./grnGateData";
+import { buildGrnPostPayload } from "./grnPostPayload";
 import { GRN_PO_GATE_CONFIG } from "./grnPoSearch";
 
 describe("GRN selected Gate mapping", () => {
+  it.each(["OpenQty", "open_qty", "open_quantity", "OpenQuantity"])("maps %s separately from the posting quantity", key => {
+    const source = { _Item: [{ ItemNo: "10", Quantity: "2.50", [key]: "12.75", Unit: "KG" }] };
+    const mapped = grnDataFromGate(source, "_Item", () => ({}));
+    expect(mapped.rows[0]).toMatchObject({ qty: "2.50", openQty: "12.75", eun: "KG" });
+    expect(buildGrnPostPayload("2026-12-15", mapped.rows).Quantities).toBe("10:2.50");
+    expect(source._Item[0][key]).toBe("12.75");
+  });
+  it("preserves zero open quantity and leaves missing open quantity blank", () => {
+    const mapped = grnDataFromGate({ _Item: [{ Quantity: "3", OpenQty: 0 }, { Quantity: "4" }] }, "_Item", () => ({}));
+    expect(mapped.rows.map(row => row.openQty)).toEqual(["0", ""]);
+  });
   it("maps the complete header and all item rows without modifying SAP values", () => {
     const gate = { GateId: "TEST_GATE", PoNumber: "410000810", Vendor: "V1", VendorName: "Supplier", Plant: "1000", GateDate: "2026-12-03", _Item: [
       { ItemNo: "10", Material: "M1", Quantity: "2.50", Unit: "EA", StorageLocation: "ST00" },

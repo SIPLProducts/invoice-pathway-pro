@@ -44,6 +44,7 @@ export function grnDataFromGate(dmr: Record<string, unknown>, childKey: string |
     },
     rows: items.length ? items.map((item) => ({
       ...emptyRow(), material: text(item, "material"), matText: text(item, "material_desc"), qty: text(item, "quantity"),
+      openQty: text(item, "OpenQty", "open_quantity", "OpenQuantity"),
       eun: text(item, "unit"), sloc: text(item, "storage_location"), storageLocation: text(item, "storage_location"),
       batch: text(item, "batch"), plant: text(item, "plant") || plant, purchaseOrder: text(item, "po_number"),
       poItem: text(item, "po_item"), item: text(item, "item_no"), vendor, supplier: vendor,

@@ -47,5 +47,6 @@
 - Follow src/lib/AGENTS.md for multi-plant scope.
 
 <!-- LOVABLE:BEGIN -->
+- Map GRN open quantity separately from editable posting quantity and display it read-only; why: SAP reference values must not replace the submitted quantity.
 - Resolve manual User Management plant entry through active registered IDs and authenticated plant-create RLS, without reactivation; keep registered assignment choices independent of SAP reads, because manual administration must preserve permission checks and receipt routing.
 <!-- LOVABLE:END -->

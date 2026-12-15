@@ -1,3 +1,8 @@
+# Create GRN Open Qty
+- [x] Map SAP open quantity separately and display it read-only beside Qty in UnE and in the Quantity tab; keep extra fields under Full item details and posting contracts unchanged.
+- [x] 40 focused tests passed; signed-in desktop 950×495 and phone 390×844 selected-DMR checks with simulated SAP reads verified Open Qty 12.75 remains read-only and unchanged when Qty in UnE changes from 2.50 to 3.25; Quantity tab matches, screenshots reviewed, zero SAP writes/runtime errors and preview build OK.
+- [ ] Production frontend rollout requires operator server access; no backend or SAP request changes.
+
 # Self-hosted loader logo
 - [x] Bundle the approved transparent logo locally and use its imported URL for the image and shimmer mask; preserve loading behavior.
 - [x] Verified local logo decoding and light/dark desktop/mobile screenshots, all sizes, reduced motion and workspace-entry completion without runtime errors; 12 loader cleanup tests passed and preview build OK.

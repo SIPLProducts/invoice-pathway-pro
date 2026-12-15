@@ -60,7 +60,6 @@ type NavItem = {
   label: string;
   icon: typeof LayoutDashboard;
   end?: boolean;
-  badge?: number;
   screen: string;
   accessScreens?: readonly string[];
   children?: NavChild[];
@@ -101,7 +100,7 @@ const nav: NavItem[] = [
     children: [{ to: "/ses/new", label: "Create SES", icon: ClipboardList, end: true, screen: "ses_create" }],
   },
   { to: "/tracker", label: "SAP Tracker", icon: Database, screen: "sap_tracker" },
-  { to: "/approvals", label: "Approvals", icon: CheckSquare, badge: 8, screen: "approvals" },
+  { to: "/approvals", label: "Approvals", icon: CheckSquare, screen: "approvals" },
   { to: "/documents", label: "Documents", icon: FolderOpen, screen: "documents" },
   { to: "/reports", label: "Reports", icon: BarChart3, screen: "reports" },
   {
@@ -314,11 +313,6 @@ export function AppShell() {
               >
                 <item.icon className="h-4 w-4 shrink-0" />
                 <span className="flex-1">{item.label}</span>
-                {item.badge && (
-                  <span className="rounded-full bg-sidebar-primary px-1.5 py-0.5 text-[10px] font-semibold text-sidebar-primary-foreground">
-                    {item.badge}
-                  </span>
-                )}
               </NavLink>
             );
           })}

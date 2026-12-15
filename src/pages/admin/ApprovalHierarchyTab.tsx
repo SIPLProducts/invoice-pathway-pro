@@ -9,6 +9,7 @@ import { ArrowUp, ArrowDown, Plus, Trash2, RefreshCw } from 'lucide-react';
 import { useDmrPlants } from '@/hooks/useDmrPlants';
 import { dmrPlantOptions } from '@/lib/dmrPlants';
 import { DmrPlantSourceStatus } from '@/components/DmrPlantSourceStatus';
+import { MessageInfo } from '@/components/MessageInfo';
 import { loadApprovalPostingConfigs, saveApprovalPostingConfigs } from '@/lib/approvalPostingConfig';
 import type { ApprovalPostingConfig } from '@/lib/approvalSapPosting';
 import { receiptPostingTargetOptions } from '@/lib/receiptPostingTarget';
@@ -63,10 +64,15 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
   </div></li>;
  })}</ol>}
  <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={locked||!plant||steps.length>=20||!!error} onClick={()=>setSteps(old=>[...old,{roleId:'',userId:''}])}><Plus/>Add level</Button><Button variant="success" disabled={locked||!plant||peopleLoading||!!peopleError||!canSaveApprovalAssignments(steps,choices)||!!error} onClick={()=>void save()}>Save hierarchy</Button></div>
- <section className="space-y-3 border-t pt-4"><h3 className="font-semibold">SAP posting</h3><div className="flex flex-wrap gap-3">
+ <section className="space-y-3 border-t pt-4"><h3 className="font-semibold">SAP posting</h3>
+ <MessageInfo summary="Manual posting remains available with Automatic after approval." destructive={false}>
+ <p>Without submitting for approval, users with posting permission can post DMR through Create GRN and DSR through Service Entry.</p>
+ <p>Choose Automatic after approval to post submitted receipts after their final approval. Choose Manual to leave approved receipts for manual posting.</p>
+ <p>Automatic after approval supports both routes; no separate manual target is needed. SAP status, permissions and duplicate-posting checks still apply.</p>
+ </MessageInfo><div className="flex flex-wrap gap-3">
  {postingRows.map((row,i)=><div key={i} className="flex w-full flex-wrap items-end gap-3">
- <div className="space-y-1"><label htmlFor={`posting-target-${i}`} className="text-xs text-muted-foreground">Posting target</label><Select value={row.posting_kind} onValueChange={kind=>setPostingRows(old=>old.map((x,j)=>j===i?{...x,posting_kind:kind,posting_mode:kind==='Manual'?'Manual':x.posting_mode}:x))} disabled={locked||!plant}><SelectTrigger id={`posting-target-${i}`} aria-label={`Posting target row ${i+1}`} className="w-56 max-w-full"><SelectValue/></SelectTrigger><SelectContent>{receiptPostingTargetOptions(type).map(kind=><SelectItem key={kind} value={kind} disabled={postingRows.some((x,j)=>j!==i&&x.posting_kind===kind)}>{kind==='Manual'?'Existing manual screens':kind}</SelectItem>)}</SelectContent></Select></div>
- <div className="space-y-1"><label htmlFor={`posting-mode-${i}`} className="text-xs text-muted-foreground">Posting mode</label><Select value={row.posting_mode} onValueChange={mode=>setPostingRows(old=>old.map((x,j)=>j===i?{...x,posting_mode:mode}:x))} disabled={locked||!plant||row.posting_kind==='Manual'}><SelectTrigger id={`posting-mode-${i}`} aria-label={`${row.posting_kind} posting mode`} className="w-56 max-w-full"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Manual">Manual</SelectItem><SelectItem value="Automatic">Automatic after approval</SelectItem></SelectContent></Select></div>
+ <div className="space-y-1"><label htmlFor={`posting-target-${i}`} className="text-xs text-muted-foreground">Posting target</label><Select value={row.posting_kind} onValueChange={kind=>setPostingRows(old=>old.map((x,j)=>j===i?{...x,posting_kind:kind}:x))} disabled={locked||!plant}><SelectTrigger id={`posting-target-${i}`} aria-label={`Posting target row ${i+1}`} className="w-56 max-w-full"><SelectValue/></SelectTrigger><SelectContent>{receiptPostingTargetOptions(type).map(kind=><SelectItem key={kind} value={kind} disabled={postingRows.some((x,j)=>j!==i&&x.posting_kind===kind)}>{kind}</SelectItem>)}</SelectContent></Select></div>
+ <div className="space-y-1"><label htmlFor={`posting-mode-${i}`} className="text-xs text-muted-foreground">Posting mode</label><Select value={row.posting_mode} onValueChange={mode=>setPostingRows(old=>old.map((x,j)=>j===i?{...x,posting_mode:mode}:x))} disabled={locked||!plant}><SelectTrigger id={`posting-mode-${i}`} aria-label={`${row.posting_kind} posting mode`} className="w-56 max-w-full"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Manual">Manual</SelectItem><SelectItem value="Automatic">Automatic after approval</SelectItem></SelectContent></Select></div>
  <Button size="icon" variant="destructiveOutline" title={`Remove ${row.posting_kind}`} aria-label={`Remove ${row.posting_kind}`} disabled={locked||!plant} onClick={()=>void removePostingRow(i)}><Trash2/></Button></div>)}
  <Button variant="outline" disabled={locked||!plant||postingRows.length>=receiptPostingTargetOptions(type).length} onClick={()=>{const kind=receiptPostingTargetOptions(type).find(kind=>!postingRows.some(x=>x.posting_kind===kind));if(kind)setPostingRows(old=>[...old,{posting_kind:kind,posting_mode:'Manual'}]);}}><Plus/>Add row</Button>
  <Button variant="success" disabled={locked||!plant||!!error} onClick={()=>void savePosting()}>Save posting settings</Button></div></section></div>;

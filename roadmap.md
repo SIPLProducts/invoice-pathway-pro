@@ -1,3 +1,8 @@
+# Approval posting dropdown clarity
+- [x] Remove the misleading manual-screen target; retain Manual and Automatic after approval modes for valid targets and explain both processing routes through the shared information message.
+- [x] 11 focused tests passed; signed-in plant 2007 desktop/phone checks verified DMR GRN and DSR SES targets, both modes, and no runtime errors without changing records or posting to SAP.
+- [ ] Production frontend rollout requires operator server access; posting rules and saved settings are unchanged.
+
 # Create GRN Open Qty
 - [x] Map SAP open quantity separately and display it read-only beside Qty in UnE and in the Quantity tab; keep extra fields under Full item details and posting contracts unchanged.
 - [x] 40 focused tests passed; signed-in desktop 950×495 and phone 390×844 selected-DMR checks with simulated SAP reads verified Open Qty 12.75 remains read-only and unchanged when Qty in UnE changes from 2.50 to 3.25; Quantity tab matches, screenshots reviewed, zero SAP writes/runtime errors and preview build OK.

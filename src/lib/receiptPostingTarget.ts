@@ -6,5 +6,5 @@ export function receiptPostingTargetAllowed(type: string | null | undefined, kin
 }
 
 export function receiptPostingTargetOptions(type: string): string[] {
-  return ['Manual', ...['GRN', 'SES'].filter(kind => receiptPostingTargetAllowed(type, kind))];
+  return ['GRN', 'SES'].filter(kind => receiptPostingTargetAllowed(type, kind));
 }

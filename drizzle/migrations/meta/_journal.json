@@ -267,6 +267,13 @@
       "when": 1797328169797,
       "tag": "0037_independent_posting_routes",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797333635118,
+      "tag": "0038_delete_approval_hierarchy",
+      "breakpoints": true
     }
   ]
 }

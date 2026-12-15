@@ -1033,6 +1033,10 @@ export type Database = {
         }
         Returns: Json
       }
+      delete_approval_hierarchy: {
+        Args: { _plant: string; _type: string }
+        Returns: undefined
+      }
       dmr_invoice_stage_removable: { Args: { _path: string }; Returns: boolean }
       finalize_dmr_invoice_attachment: {
         Args: { _attachment: string; _gate: string }

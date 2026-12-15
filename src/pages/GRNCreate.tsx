@@ -152,6 +152,7 @@ export default function GRNCreate() {
   const proxy = useSapProxy<Record<string, unknown>>(selectedApi, schema ?? ({ proxyPath: "", columns: [] } as never), true);
   const dmrs = useMemo(() => sortNewestFirst(proxy.rows as Record<string, unknown>[]), [proxy.rows]);
   const [gateId, setGateId] = useState("");
+  const initialGate = useRef(new URLSearchParams(window.location.search).get('gate'));
   const gateIds = poLookup.active ? poLookup.ids : uniqueGrnGateIds(dmrs, selectedApi?.rowKey || "gate_id");
   const clearSelectedGate = (po: string) => {
     gateRequest.current?.abort();
@@ -195,6 +196,14 @@ export default function GRNCreate() {
       if (!controller.signal.aborted) { setGateId(""); setGateError(error instanceof Error ? error.message : String(error)); }
     } finally { if (!controller.signal.aborted) setGateLoading(false); }
   };
+  useEffect(() => {
+    const id = initialGate.current;
+    if (!id || !selectedApi || proxy.loading || proxy.error) return;
+    initialGate.current = null;
+    void pickGate(id);
+    // A navigation hint is consumed once; the configured scoped read supplies all receipt data.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedApi, proxy.loading, proxy.error]);
   const searchPo = async () => {
     if (isDisplay || busy || poLookup.loading) return;
     clearSelectedGate(h.poNumber);

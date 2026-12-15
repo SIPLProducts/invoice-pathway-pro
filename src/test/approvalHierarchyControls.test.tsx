@@ -3,8 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ApprovalHierarchyTab } from '@/pages/admin/ApprovalHierarchyTab';
 import type { PlantRow, RoleRow } from '@/lib/rbac';
 
-const { confirm, save, rpc } = vi.hoisted(() => ({ confirm: vi.fn(), save: vi.fn(), rpc: vi.fn() }));
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ can: () => true }) }));
+const { confirm, save, rpc, hierarchyRead, access } = vi.hoisted(() => ({ confirm: vi.fn(), save: vi.fn(), rpc: vi.fn(), hierarchyRead: vi.fn(), access: { allowed: true } }));
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ can: () => access.allowed }) }));
 vi.mock('@/lib/alerts', () => ({ confirmAction: confirm }));
 vi.mock('@/lib/approvalPostingConfig', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/approvalPostingConfig')>(), loadApprovalPostingConfigs: async () => [{ posting_kind: 'GRN', posting_mode: 'Automatic' }, { posting_kind: 'SES', posting_mode: 'Manual' }], saveApprovalPostingConfigs: save }));
 vi.mock('@/hooks/useDmrPlants', () => ({ useDmrPlants: () => ({ loading: false, sourceError: null, data: { codes: ['2007'], plants: [{ id: '2007', code: '2007', name: '2007', status: 'active', deleted_at: null }] } }) }));
@@ -16,10 +16,10 @@ vi.mock('@/components/ui/select', () => ({
 }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
   rpc,
-  from: () => ({ select: () => ({ then: (callback: any) => Promise.resolve(callback({ data: [{ plant_id: '2007' }], error: null })), eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role_ids: ['approver'], approver_user_ids: ['user56'] }, error: null }) }) }) }) }),
+  from: () => ({ select: () => ({ then: (callback: any) => Promise.resolve(callback({ data: [{ plant_id: '2007' }], error: null })), eq: () => ({ eq: () => ({ maybeSingle: hierarchyRead }) }) }) }),
 } }));
 
-beforeEach(() => { confirm.mockResolvedValue(false); save.mockResolvedValue(undefined); rpc.mockResolvedValue({ error: null }); });
+beforeEach(() => { access.allowed=true; hierarchyRead.mockResolvedValue({ data: { role_ids: ['approver'], approver_user_ids: ['user56'] }, error: null }); confirm.mockResolvedValue(false); save.mockResolvedValue(undefined); rpc.mockResolvedValue({ error: null }); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 async function openHierarchy(type = 'DMR') {
   render(<ApprovalHierarchyTab plants={[{ id: '2007', code: '2007', name: '2007', status: 'active', deleted_at: null } as PlantRow]} roles={[{ id: 'approver', name: 'Approver', status: 'active' } as RoleRow]} />);
@@ -66,4 +66,37 @@ it('does not allow saving neither option',async()=>{
  fireEvent.click(screen.getByRole('checkbox',{name:'GRN Manual'}));
  expect(screen.getByRole('button',{name:'Save posting settings'})).toBeDisabled();
  expect(save).not.toHaveBeenCalled();
+});
+
+it('confirmed hierarchy deletion reloads the missing hierarchy and survives remount',async()=>{
+ await openHierarchy();confirm.mockResolvedValue(true);
+ rpc.mockImplementation(async(name)=>{if(name==='delete_approval_hierarchy')hierarchyRead.mockResolvedValue({data:null,error:null});return {error:null};});
+ fireEvent.click(screen.getByRole('button',{name:'Delete hierarchy'}));
+ await waitFor(()=>expect(rpc).toHaveBeenCalledExactlyOnceWith('delete_approval_hierarchy',{_plant:'2007',_type:'DMR'}));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Delete hierarchy'})).toBeDisabled());
+ expect(screen.queryByRole('button',{name:'Remove level 1'})).toBeNull();
+ cleanup();
+ render(<ApprovalHierarchyTab plants={[{id:'2007',code:'2007',name:'2007',status:'active',deleted_at:null} as PlantRow]} roles={[]}/>);
+ fireEvent.change(screen.getAllByLabelText('Test selection')[0],{target:{value:'2007'}});
+ await waitFor(()=>expect(hierarchyRead).toHaveBeenCalledTimes(3));
+ expect(screen.queryByRole('button',{name:'Remove level 1'})).toBeNull();
+});
+it('cancelled hierarchy deletion never sends a delete and preserves the levels',async()=>{
+ await openHierarchy();fireEvent.click(screen.getByRole('button',{name:'Delete hierarchy'}));
+ await waitFor(()=>expect(confirm).toHaveBeenCalled());
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Delete hierarchy'})).toBeEnabled());
+ expect(rpc).not.toHaveBeenCalled();expect(screen.getByRole('button',{name:'Remove level 1'})).toBeInTheDocument();
+});
+it('server refusal preserves hierarchy and releases the busy state',async()=>{
+ await openHierarchy();confirm.mockResolvedValue(true);rpc.mockResolvedValue({error:{message:'Complete pending approval requests'}});
+ fireEvent.click(screen.getByRole('button',{name:'Delete hierarchy'}));
+ await waitFor(()=>expect(rpc).toHaveBeenCalledTimes(1));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Delete hierarchy'})).toBeEnabled());
+ expect(screen.getByRole('button',{name:'Remove level 1'})).toBeInTheDocument();
+});
+it('cannot delete without hierarchy edit permission',async()=>{
+ await openHierarchy();access.allowed=false;
+ fireEvent.change(screen.getAllByLabelText('Test selection')[1],{target:{value:'DSR'}});
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Delete hierarchy'})).toBeDisabled());
+ fireEvent.click(screen.getByRole('button',{name:'Delete hierarchy'}));expect(rpc).not.toHaveBeenCalled();
 });

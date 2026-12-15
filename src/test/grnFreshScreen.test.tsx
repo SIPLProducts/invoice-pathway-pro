@@ -28,7 +28,7 @@ beforeEach(() => {
   mocks.read.mockResolvedValue([gate]);
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
+afterEach(() => { window.history.replaceState({}, "", "/"); cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 async function populate() {
   fireEvent.click(screen.getByRole("checkbox", { name: "Full item details" }));
   fireEvent.change(screen.getByRole("textbox", { name: "DMR No" }), { target: { value: "2008260015" } });
@@ -298,3 +298,19 @@ describe("updated screen GRN posting", () => {
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: {id:"form-test-user"} }) }));
 
 vi.mock("@/lib/grnCancellation", () => ({ verifyGrnCancellation: vi.fn().mockResolvedValue({verified:true}), cancellationMessage: () => ({summary:"Unavailable", details:"Unavailable"}) }));
+
+it('hydrates the navigation receipt once without preparing or posting',async()=>{
+ window.history.replaceState({},'', '/grn/new?gate=2008260015');
+ render(<GRNCreate/>);
+ await waitFor(()=>expect(screen.getByRole('textbox',{name:'Qty in UnE for line 1'})).toHaveValue('7'));
+ expect(screen.getByRole('textbox',{name:'DMR No'})).toHaveValue('2008260015');
+ expect(mocks.read).toHaveBeenCalledTimes(1);expect(mocks.post).not.toHaveBeenCalled();expect(mocks.prepare).not.toHaveBeenCalled();
+});
+it('does not hydrate a navigation receipt missing from the scoped read',async()=>{
+ window.history.replaceState({},'', '/grn/new?gate=other-plant');
+ render(<GRNCreate/>);
+ await waitFor(()=>expect(screen.getByRole('textbox',{name:'DMR No'})).toHaveValue(''));
+ await waitFor(()=>expect(mocks.read).toHaveBeenCalledTimes(1));
+ expect(screen.getByRole('textbox',{name:'Qty in UnE for line 1'})).toHaveValue('');
+ expect(mocks.post).not.toHaveBeenCalled();
+});

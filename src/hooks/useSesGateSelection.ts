@@ -14,7 +14,7 @@ export function useSesGateSelection(poNumber: string, editing: boolean) {
   const schema = useMemo(() => selectedApi ? buildSchemaFromApi(selectedApi) : null, [selectedApi]);
   const request = useRef<AbortController | null>(null);
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   useBrandLoading(loading, "Loading Service Entry receipts…");
   const [reloadVersion, setReloadVersion] = useState(0);
   const [error, setError] = useState("");
@@ -57,7 +57,8 @@ export function useSesGateSelection(poNumber: string, editing: boolean) {
     setError(""); setSearchedPo(poNumber.trim());
   };
   const pick = async (id: string) => {
-    if (!editing || !ids.includes(id)) return;
+    if (!editing || loading) return;
+    if (!ids.includes(id)) { setGate({ id: "", loading: false, error: "Receipt not found in the configured SAP plant scope.", row: null }); return; }
     const row = visible.find((row) => sesGateText(row, selectedApi?.rowKey || "gate_id") === id);
     if (row) setGate({ id, loading: false, error: "", row });
   };

@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useBrandLoading } from '@/hooks/useBrandLoading';
+import { notifyReceiptUpdate } from '@/lib/receiptUpdates';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -24,6 +26,9 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
  useEffect(()=>{let cancelled=false;supabase.from('approval_hierarchies').select('plant_id').then(({data,error})=>{if(!cancelled&&!error)setExistingPlantIds((data??[]).map(x=>x.plant_id));});return()=>{cancelled=true;};},[]);
  const options=source.sourceError?[]:dmrPlantOptions(source.data?.codes??[],source.data?.plants??plants,existingPlantIds);
  const [plant,setPlant]=useState('');const [type,setType]=useState('DMR');const [steps,setSteps]=useState<ApprovalAssignment[]>([]);
+ const [savedHierarchy,setSavedHierarchy]=useState(false);
+ const [hierarchyVersion,setHierarchyVersion]=useState(0);
+ const deleteLock=useRef(false);
  const [postingRows,setPostingRows]=useState<ApprovalPostingConfig[]>([]);
  const [people,setPeople]=useState<PlantApprovalPeople[]>([]);
  const [peopleLoading,setPeopleLoading]=useState(false);
@@ -36,11 +41,23 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
   return()=>{cancelled=true;};
  },[plant,roles,peopleVersion]);
  const [loading,setLoading]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState('');
- useEffect(()=>{let cancelled=false;setSteps([]);setError('');if(!plant)return;setLoading(true);
+ useBrandLoading(busy, 'Updating approval configuration…', 10);
+ useEffect(()=>{let cancelled=false;setSteps([]);setSavedHierarchy(false);setError('');setLoading(false);if(!plant)return;setLoading(true);
  setPostingRows([]);
- Promise.all([supabase.from('approval_hierarchies').select('role_ids,approver_user_ids').eq('plant_id',plant).eq('receipt_type',type).maybeSingle(),loadApprovalPostingConfigs(plant,type)]).then(([{data,error},rows])=>{if(cancelled)return;if(error)setError(error.message);else {setSteps(assignmentsFromSnapshot(data?.role_ids??[],data?.approver_user_ids??null));setPostingRows(receiptPostingTargetOptions(type).map(kind=>{const row=rows.find(row=>row.posting_kind===kind)??{posting_kind:kind,posting_mode:'Manual'};return {...row,...postingRouteChoices(row)};}));}setLoading(false);}).catch(e=>{if(!cancelled){setError(e.message??'Could not load posting settings');setLoading(false);}});
- return()=>{cancelled=true;};},[plant,type]);
- async function save(){if(!can('approval_hierarchies','edit')||peopleLoading||peopleError||!canSaveApprovalAssignments(steps,choices))return;setBusy(true);try{const {error}=await supabase.rpc('save_approval_hierarchy',{_plant:plant,_type:type,_roles:steps.map(x=>x.roleId),_users:steps.map(x=>x.userId)});if(error)throw error;toast.success('Approval hierarchy saved');}catch(e){toast.error((e as {message?:string}).message??'Could not save hierarchy');}finally{setBusy(false);}}
+ Promise.all([supabase.from('approval_hierarchies').select('role_ids,approver_user_ids').eq('plant_id',plant).eq('receipt_type',type).maybeSingle(),loadApprovalPostingConfigs(plant,type)]).then(([{data,error},rows])=>{if(cancelled)return;if(error)setError(error.message);else {setSavedHierarchy(!!data);setSteps(assignmentsFromSnapshot(data?.role_ids??[],data?.approver_user_ids??null));setPostingRows(receiptPostingTargetOptions(type).map(kind=>{const row=rows.find(row=>row.posting_kind===kind)??{posting_kind:kind,posting_mode:'Manual'};return {...row,...postingRouteChoices(row)};}));}setLoading(false);}).catch(e=>{if(!cancelled){setError(e.message??'Could not load posting settings');setLoading(false);}});
+ return()=>{cancelled=true;};},[plant,type,hierarchyVersion]);
+ async function save(){if(!can('approval_hierarchies','edit')||peopleLoading||peopleError||!canSaveApprovalAssignments(steps,choices))return;setBusy(true);try{const {error}=await supabase.rpc('save_approval_hierarchy',{_plant:plant,_type:type,_roles:steps.map(x=>x.roleId),_users:steps.map(x=>x.userId)});if(error)throw error;setSavedHierarchy(true);setExistingPlantIds(old=>old.includes(plant)?old:[...old,plant]);notifyReceiptUpdate();toast.success('Approval hierarchy saved');}catch(e){toast.error((e as {message?:string}).message??'Could not save hierarchy');}finally{setBusy(false);}}
+ async function deleteHierarchy(){
+  if(deleteLock.current||locked||!savedHierarchy)return;
+  deleteLock.current=true;setBusy(true);
+  try{
+   const code=options.find(option=>option.id===plant)?.code??plants.find(p=>p.id===plant)?.code??plant;
+   if(!(await confirmAction('Delete approval hierarchy?',`Plant ${code} · ${type}. This removes the saved approval levels and SAP posting settings. Future unsubmitted receipts can use manual posting. Existing receipt history is preserved. Pending approvals or unconfirmed SAP attempts must be resolved first.`,'Yes, delete hierarchy','danger')))return;
+   const {error}=await supabase.rpc('delete_approval_hierarchy',{_plant:plant,_type:type});if(error)throw error;
+   setSteps([]);setSavedHierarchy(false);setPostingRows([]);setHierarchyVersion(value=>value+1);notifyReceiptUpdate();toast.success('Approval hierarchy deleted');
+  }catch(e){toast.error((e as {message?:string}).message??'Could not delete hierarchy');}
+  finally{deleteLock.current=false;setBusy(false);}
+ }
  async function savePosting(){if(!can('approval_hierarchies','edit'))return;setBusy(true);try{await saveApprovalPostingConfigs(plant,type,postingRows);toast.success('Posting settings saved');}catch(e){toast.error((e as {message?:string}).message??'Could not save posting settings');}finally{setBusy(false);}}
  function move(i:number,offset:number){setSteps(old=>{const next=[...old];const a=next[i];const b=next[i+offset];if(a===undefined||b===undefined)return old;next[i]=b;next[i+offset]=a;return next;});}
  async function removeLevel(i:number){setBusy(true);try{if(await confirmAction('Are you sure you want to delete this level?',`Level ${i+1} will be removed from this form. Save hierarchy to apply the change.`,'Yes, delete','danger'))setSteps(old=>old.filter((_,j)=>j!==i));}finally{setBusy(false);}}
@@ -64,7 +81,8 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
    {peopleLoading?<p role="status" className="text-muted-foreground">Loading approver details…</p>:peopleError?<p className="text-destructive">{peopleError}</p>:selected?<p className="break-words text-muted-foreground"><span className="font-medium text-foreground">Role:</span> {selected.roleName} · <span className="font-medium text-foreground">User ID:</span> {selected.sapUserId||'Unavailable'} · <span className="font-medium text-foreground">Name:</span> {selected.name||'Unavailable'}</p>:<p className="break-words text-destructive">{step.userId?'Selected approver is no longer eligible. Select an available user before saving.':choices.length?'Select an approver user for this level.':'No eligible approver assigned to this plant.'}</p>}
   </div></li>;
  })}</ol>}
- <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={locked||!plant||steps.length>=20||!!error} onClick={()=>setSteps(old=>[...old,{roleId:'',userId:''}])}><Plus/>Add level</Button><Button variant="success" disabled={locked||!plant||peopleLoading||!!peopleError||!canSaveApprovalAssignments(steps,choices)||!!error} onClick={()=>void save()}>Save hierarchy</Button></div>
+ {plant&&!loading&&!error&&!savedHierarchy&&<p role="status" className="text-sm text-muted-foreground">No approval hierarchy configured for this plant and receipt type.</p>}
+ <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={locked||!plant||steps.length>=20||!!error} onClick={()=>setSteps(old=>[...old,{roleId:'',userId:''}])}><Plus/>Add level</Button><Button variant="success" disabled={locked||!plant||peopleLoading||!!peopleError||!canSaveApprovalAssignments(steps,choices)||!!error} onClick={()=>void save()}>Save hierarchy</Button><Button variant="destructiveOutline" disabled={locked||!plant||!savedHierarchy||!!error} onClick={()=>void deleteHierarchy()}><Trash2 aria-hidden="true"/>Delete hierarchy</Button></div>
  <section className="space-y-3 border-t pt-4"><h3 className="font-semibold">SAP posting</h3>
  <MessageInfo summary="Select Manual, Automatic, or both." destructive={false}>
  <p>Manual allows users with posting permission to post through Create GRN or Service Entry without submitting for approval. If a receipt has already entered approval, complete that round first.</p>
@@ -77,5 +95,5 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
  {postingRows.some(row=>row.posting_kind===kind&&!postingRouteChoices(row).manual_enabled&&!postingRouteChoices(row).automatic_enabled)&&<p role="alert" className="text-sm text-destructive">Select Manual or Automatic for {kind}.</p>}
  </fieldset>)}
 
- <Button variant="success" disabled={locked||!plant||!!error||postingSelectionError} onClick={()=>void savePosting()}>Save posting settings</Button></div></section></div>;
+ <Button variant="success" disabled={locked||!plant||!savedHierarchy||!!error||postingSelectionError} onClick={()=>void savePosting()}>Save posting settings</Button></div></section></div>;
 }

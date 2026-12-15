@@ -36,6 +36,15 @@ export default function SESCreate() {
   const [resetVersion, setResetVersion] = useState(0);
   const { apis, selectedApi } = useGateApis();
   const selection = useSesGateSelection(draft.poNumber, !open);
+  const initialGate = useRef(new URLSearchParams(window.location.search).get('gate'));
+  useEffect(() => {
+    const id = initialGate.current;
+    if (!id || !selectedApi || selection.lookup.loading || selection.lookup.error) return;
+    initialGate.current = null;
+    void selection.pick(id);
+    // Consume the navigation hint once after the complete configured read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedApi, selection.lookup.loading, selection.lookup.error]);
   const postApi = useMemo(() => pickSameService(apis, selectedApi?.endpoint, (api) =>
     api.status === "Active" && api.method === "POST" && /postServiceEntrySheet/i.test(api.endpoint ?? "")) ?? null,
   [apis, selectedApi]);

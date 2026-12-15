@@ -32,7 +32,7 @@ beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
   window.scrollTo = vi.fn();
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { window.history.replaceState({}, "", "/"); cleanup(); vi.clearAllMocks(); });
 
 describe("Service Entry all Gates and selected data", () => {
   const selectGate = async () => {
@@ -267,3 +267,16 @@ describe("Post SES", () => {
 });
 
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: {id:"form-test-user"} }) }));
+
+it('selects the navigation DSR from the configured reader without preparing or posting',async()=>{
+ window.history.replaceState({},'', '/ses/new?gate=2008260015');
+ render(<SESCreate/>);
+ await screen.findByRole('cell',{name:'2008260015'});
+ expect(screen.getByRole('textbox',{name:'DMR No'})).toHaveValue('2008260015');
+ expect(read).toHaveBeenCalledTimes(1);expect(post).not.toHaveBeenCalled();expect(prepare).not.toHaveBeenCalled();
+});
+it('rejects an out-of-scope navigation DSR without selecting or posting',async()=>{
+ window.history.replaceState({},'', '/ses/new?gate=other-plant');render(<SESCreate/>);
+ await screen.findByRole('alert');expect(screen.getByRole('textbox',{name:'DMR No'})).toHaveValue('');
+ expect(post).not.toHaveBeenCalled();expect(prepare).not.toHaveBeenCalled();
+});

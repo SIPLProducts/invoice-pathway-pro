@@ -1,3 +1,9 @@
+# Hierarchy deletion and direct posting
+- [x] Add permanent authorized hierarchy deletion with ongoing-workflow guards; migration 0038 applied and authenticated/anonymous execution grants verified.
+- [x] Show confirmed missing-hierarchy guidance and open the matching manual screen with the receipt selected, without SAP writes.
+- [x] 53 isolated SQL/concurrency tests, 157 focused UI/posting regressions and 12 deployment checks passed. Signed-in intercepted desktop/phone verified cancel/confirmed deletion for DMR/DSR, refresh persistence, correct selected receipts in Create GRN/Service Entry, missing/read-failure messages, zero SAP writes and no runtime errors. Screenshots reviewed; build OK. Packaged 62 canonical files with exact migration parity; rollout files/order are in deployment/Backend/DELETE-HIERARCHY.md.
+- [ ] Quality/Production rollout and real SAP acceptance require operator server access.
+
 # Independent posting routes
 - [x] Persist editable Manual/Automatic flags with backward-compatible defaults and enforce at least one choice; migration 0037 applied to the connected backend.
 - [x] Enforce explicit routes in posting preparation/claims with server-verified plants and preserve approval/duplicate/cancellation safeguards; updated dmr-plants function deployed.

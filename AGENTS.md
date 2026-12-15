@@ -50,4 +50,6 @@
 - Map GRN open quantity separately from editable posting quantity and display it read-only; why: SAP reference values must not replace the submitted quantity.
 - Resolve manual User Management plant entry through active registered IDs and authenticated plant-create RLS, without reactivation; keep registered assignment choices independent of SAP reads, because manual administration must preserve permission checks and receipt routing.
 - Persist approval posting routes as independent Manual/Automatic flags per hierarchy target and dispatch an explicit route through server-authorized preparation/claims; verify unsubmitted receipt plants server-side and preserve legacy access on backfill, because editable choices must govern real posting without bypassing approvals or uncertainty locks.
+- Delete hierarchies through an authorized locked server operation; show manual navigation only for verified unsubmitted receipts with no hierarchy, because clearing configuration must preserve history and posting safeguards.
+- Treat receipt navigation as a one-shot selection hint resolved through scoped SAP reads, never as payload or authorization.
 <!-- LOVABLE:END -->

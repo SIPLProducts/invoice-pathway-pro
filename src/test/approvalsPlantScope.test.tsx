@@ -17,6 +17,7 @@ vi.mock('@/components/DmrPlantSourceStatus', () => ({ DmrPlantSourceStatus: () =
 vi.mock('@/components/ReceiptApprovalPanel', () => ({ ReceiptApprovalPanel: () => null }));
 vi.mock('@/components/ApproverMatrixDialog', () => ({ ApproverMatrixDialog: () => null }));
 vi.mock('@/components/ApprovalCommentsDialog', () => ({ ApprovalCommentsDialog: () => null }));
+vi.mock('@/components/ApprovalReceiptViewDialog', () => ({ ApprovalReceiptViewDialog: ({ gateId, onClose }: { gateId: string; onClose: () => void }) => <div role="dialog" aria-label="Receipt view">{gateId}<button onClick={onClose}>Close view</button></div> }));
 
 beforeEach(() => {
   setUserScope({ userId: 'u', ready: true, plant, role: { id: 'r1', name: 'Approver', is_master: false } });
@@ -42,4 +43,16 @@ it('shows a rejected read rather than crashing on unregistered plant options', a
   load.mockRejectedValue({ message: 'Unauthorized' });
   render(<MemoryRouter><TooltipProvider><Approvals /></TooltipProvider></MemoryRouter>);
   expect(await screen.findByRole('alert')).toHaveTextContent('Unauthorized');
+});
+
+it('opens the selected receipt and preserves inbox search on closing without reloading approvals', async () => {
+  render(<MemoryRouter><TooltipProvider><Approvals /></TooltipProvider></MemoryRouter>);
+  await screen.findByText('2007260141');
+  fireEvent.change(screen.getByLabelText('Search approval receipts'), { target: { value: '2007260141' } });
+  fireEvent.click(screen.getByRole('button', { name: 'View receipt 2007260141' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('2007260141');
+  fireEvent.click(screen.getByRole('button', { name: 'Close view' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Search approval receipts')).toHaveValue('2007260141');
+  expect(load).toHaveBeenCalledTimes(1);
 });

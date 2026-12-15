@@ -1,3 +1,8 @@
+# Approval receipt view popup
+- [x] Add View beside approval comments and a complete read-only header/items popup using the configured scoped reader; request configured line expansion locally without changing saved settings.
+- [x] 38 focused tests passed. Signed-in real receipt 2007260081 displayed its header and both SAP lines on desktop and phone; Refresh and Close preserved search, all fields stayed read-only, popup fit both screens, screenshots reviewed, zero runtime errors or SAP writes. Preview build OK.
+- [ ] Quality/Production frontend rollout requires the operator's server access.
+
 # Approvals missing-plant crash
 - [x] Reject missing plant identities in shared membership checks and exclude unregistered plant options in scoped Approvals.
 - [x] 46 focused regressions passed, including scoped receipts with unregistered SAP plants and rejected reads; signed-in 951×495 preview opened Approvals and completed receipt search with zero page errors and no SAP writes. The searched LAN receipt is absent from preview results.

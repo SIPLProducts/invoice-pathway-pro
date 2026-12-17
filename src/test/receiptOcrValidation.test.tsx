@@ -8,6 +8,7 @@ vi.mock("@/hooks/useDmrInvoiceCheck", () => ({ useDmrInvoiceCheck: () => ({ bloc
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: { id: "test-user" } }) }));
 import OCRCapture from "@/pages/OCRCapture";
 import type { SapApi } from "@/lib/sapApisStore";
+import { setUserScope } from "@/lib/userScope";
 
 const mocks = vi.hoisted(() => ({ apis: [] as SapApi[], invoke: vi.fn(), lookup: vi.fn(), submit: vi.fn(), confirm: vi.fn(), success: vi.fn() }));
 vi.mock("@/lib/sapConnection", () => ({ useSapConnection: () => {} }));
@@ -62,9 +63,36 @@ beforeEach(() => {
   mocks.submit.mockResolvedValue({ ok: false, error: "Rejected" }); mocks.confirm.mockResolvedValue(true);
   Element.prototype.scrollIntoView = vi.fn();
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); setUserScope(null); vi.clearAllMocks(); });
 
 describe("M3 OCR and validation flows", () => {
+  it.each(["DMR", "DSR", "DER"])("%s opens mismatched OCR data, displays plant errors and blocks SAP saving", async (type) => {
+    setUserScope({ userId: "test-user", ready: true, role: { id: "admin", name: "Admin", is_master: true }, plant: { id: "p1000", code: "1000", name: "Main Plant" } });
+    mocks.invoke.mockResolvedValue({ data: { ...extracted, header: { ...extracted.header, Plant: "2007", po_number: "" }, items: [{ ...extracted.items[0], Plant: "2007" }] }, error: null });
+    mount();
+    fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${type} `) }));
+    fireEvent.change(screen.getByLabelText("Upload invoice pages"), { target: { files: [new File(["invoice"], "invoice.pdf", { type: "application/pdf" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Extract with AI" }));
+    await waitFor(() => expect(screen.getByText(`New ${type} Entry`)).toBeInTheDocument());
+    expect(screen.getByText("Receipt plant 2007 does not match the selected workspace (1000). Select a matching plant before saving.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Plant" })).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Plant 2007 is outside the selected workspace (1000). Select its assigned plant in the top bar or correct this value.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
+    expect(screen.getByRole("button", { name: `Save ${type}` })).toBeDisabled();
+    expect(mocks.submit).not.toHaveBeenCalled();
+    act(() => setUserScope({ userId: "test-user", ready: true, role: { id: "admin", name: "Admin", is_master: true }, plant: { id: "p2007", code: "2007", name: "Invoice Plant" } }));
+    expect(screen.queryByRole("region", { name: "Plant validation" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: `Save ${type}` })).not.toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Plant" })).toHaveAttribute("aria-invalid", "false");
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+  it("keeps mixed header/item plants blocked even when both workspace plants are selected", async () => {
+    setUserScope({ userId: "test-user", ready: true, role: { id: "admin", name: "Admin", is_master: true }, plant: null, plants: [{ id: "p1000", code: "1000", name: "Main" }, { id: "p2007", code: "2007", name: "Invoice" }] });
+    mount("/dmr/new", { ocr: { ...extracted, header: { ...extracted.header, po_number: "" }, items: [{ ...extracted.items[0], Plant: "2007" }] } });
+    await waitFor(() => expect(screen.getByText("Header and line items have different plants (1000, 2007). Use one matching plant before saving.")).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Save DMR" })).toBeDisabled();
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
   it.each(["DMR", "DSR", "DER"])("%s automatically fetches the OCR PO and maps the supplied PO references without replacing invoice quantity", async (type) => {
     mocks.apis[0].requestHeaderFields.push({ key: "vendor_name", label: "Vendor Name", type: "string" });
     mocks.apis[0].requestItemFields.push(

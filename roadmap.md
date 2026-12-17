@@ -1,3 +1,8 @@
+# OCR plant warning in Create DMR
+- [x] Open the extracted receipt and originals even when plant validation fails; show a persistent banner and Plant field error without widening Save eligibility.
+- [x] 29 focused tests passed for DMR/DSR/DER transfer, mismatched/mixed plants and correction. Signed-in intercepted preview verified OCR → Create DMR, retained original/quantity, persistent banner, accessible field error, blocked Save and clearing on plant correction; desktop screenshot reviewed, zero SAP writes/runtime errors and preview build OK. Production SAP/OCR acceptance remains unverified.
+- [ ] Quality/Production frontend rollout requires operator server access.
+
 # Same-origin browser and internal server middleware
 - [x] Keep browser Middleware Base URL /api and resolve it through operator-owned internal configuration in every affected function, without hardcoded LAN IPs, request-origin trust or TLS bypasses.
 - [x] 123 focused tests, six isolated signed-in server behavior tests and 12 deployment checks passed; confirmed one approval submission and verified cancellation through /api using simulated SAP reads, unchanged permissions and no live SAP writes. Packaged 62 canonical files with exact byte parity; preview build OK. Exact files and operator settings are in deployment/Backend/SAME-ORIGIN-MIDDLEWARE.md. Corrected an outdated permission-test mock to match the existing receipt-specific server check.

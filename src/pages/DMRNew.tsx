@@ -443,11 +443,17 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poLookup.lines]);
   const [attempted, setAttempted] = useState(false);
+  const plantBlocked = !!scope && !rowInScope({ ...header, _scopeItems: items }, scope, plantKey);
+  const receiptPlants = [...new Set([scopePlantValue(header, plantKey), ...items.map(item => scopePlantValue(item))].filter(Boolean))];
+  const workspacePlants = selectedScopePlants(scope).map(plant => plant.code).join(', ') || 'none selected';
+  const plantMessage = receiptPlants.length > 1
+    ? `Header and line items have different plants (${receiptPlants.join(', ')}). Use one matching plant before saving.`
+    : `Receipt plant ${receiptPlants[0] || 'is missing'} does not match the selected workspace (${workspacePlants}). Select a matching plant before saving.`;
 
   const onSubmit = async () => {
     if (!canSave) { toast.error(`You do not have permission to save ${receiptType}.`); return; }
     if (!api || loading || poLookup.loading || submitLock.current || attachment.pending || attachment.busy || registration.pending) return;
-    if (scope && (!rowInScope({ ...header, _scopeItems: items }, scope, plantKey))) {
+    if (plantBlocked) {
       toast.error(`The ${receiptType} and its items must belong to the selected plant.`); return;
     }
     const submittedVersion = formVersion.current;
@@ -606,7 +612,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
               size="sm"
               variant="success"
               onClick={onSubmit}
-              disabled={!canSave || loading || preparing || poLookup.loading || !api || invoiceCheck.blocked || attachment.busy || !!attachment.pending || !!registration.pending}
+              disabled={!canSave || loading || preparing || poLookup.loading || !api || plantBlocked || invoiceCheck.blocked || attachment.busy || !!attachment.pending || !!registration.pending}
             >
               <Send className="h-4 w-4" />
               {loading ? "Submitting…" : attachment.busy ? "Uploading…" : preparing ? "Checking…" : `Save ${receiptType}`}
@@ -615,6 +621,12 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         }
       />
 
+      {api && plantBlocked && <section aria-label="Plant validation" className="mb-4 rounded-md border border-destructive/40 bg-destructive/5 p-4">
+        <p className="mb-1 font-semibold text-destructive">Plant mismatch — {receiptType} not ready to save</p>
+        <MessageInfo summary={plantMessage}>
+          <p>The extracted invoice and line items remain available below. Select the invoice's assigned plant in the top bar if you have access, or correct an incorrectly extracted Plant value. All line items must belong to the same plant. No receipt is sent to SAP until the plant check passes.</p>
+        </MessageInfo>
+      </section>}
       {registration.pending && <section role="status" className="mb-4 border-b pb-4">
         <p className="font-semibold">{registration.pending.receiptType} saved in SAP; receipt registration pending{registration.pending.gateId ? ` — ${registration.pending.gateId}` : ""}</p>
         <MessageInfo summary="Receipt type registration is pending."><p>{registration.storageError || "The selected receipt type or creation history could not be confirmed. Retry registration only; do not save this receipt to SAP again. A conflicting saved type requires administrator review."}</p></MessageInfo>
@@ -898,10 +910,11 @@ function FieldInput({
   if (workspace && (['plant', 'plantcode'].includes(normKey(field.key)) || normKey(field.label) === 'plant')) {
     const selected = String(v);
     const wrong = !!selected && !scopeHasPlant(workspace, selected);
+    const plantError = wrong ? `Plant ${selected} is outside the selected workspace (${selectedScopePlants(workspace).map(p => p.code).join(', ') || 'none selected'}). Select its assigned plant in the top bar or correct this value.` : undefined;
     return <><Select value={selected} onValueChange={onChange} disabled={!selectedScopePlants(workspace).length}>
-      <SelectTrigger data-dmr-field={field.key} aria-label={field.label || field.key} aria-invalid={invalid || wrong} className={base}><SelectValue placeholder="Select plant" /></SelectTrigger>
+      <SelectTrigger data-dmr-field={field.key} aria-label={field.label || field.key} aria-invalid={invalid || wrong} aria-describedby={wrong ? errorId : describedBy} className={base}><SelectValue placeholder="Select plant" /></SelectTrigger>
       <SelectContent>{wrong && <SelectItem value={selected} disabled>{selected} — outside selected plant</SelectItem>}{selectedScopePlants(workspace).map(p => <SelectItem key={p.id} value={p.code}>{workspacePlantLabel(p)}</SelectItem>)}</SelectContent>
-    </Select>{wrong && <p role="alert" className="mt-1 text-xs text-destructive">This value is outside the selected plant.</p>}{error}</>;
+    </Select>{wrong && <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">{plantError}</p>}{!wrong && error}</>;
   }
   if (restrictReceivedDate) {
     return <><DmrReceivedDateField value={v} onChange={onChange} fieldKey={field.key}

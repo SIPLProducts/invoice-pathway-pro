@@ -1,8 +1,8 @@
-import { focusWorkspacePlant, usePublishPlantWarning, useWorkspaceEdits } from '@/lib/workspaceEdits';
+import { focusWorkspacePlant, useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { useBrandLoading } from '@/hooks/useBrandLoading';
 import { dmrCreateApi } from '@/lib/dmrCreateApi';
 import { newUuid } from '@/lib/uuid';
-import { scopeHasPlant, selectedScopePlants, getUserScope, plantProperty, rowInScope, scopePlantValue, useUserScope, workspacePlantLabel } from '@/lib/userScope';
+import { scopeKey, scopeHasPlant, selectedScopePlants, getUserScope, plantProperty, rowInScope, scopePlantValue, useUserScope, workspacePlantLabel } from '@/lib/userScope';
 import { useAuth } from "@/lib/auth";
 import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrAttachment } from "@/hooks/useDmrAttachment";
@@ -370,9 +370,10 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     setOcrPoToFetch(undefined);
     if (String(header.po_number ?? "").trim() === ocrPoToFetch) void poLookup.lookup(ocrPoToFetch);
   }, [ocrPoToFetch, poLookup.ready, proxyConfigured, attachment.pending, header.po_number, poLookup.lookup]);
-  // Reset invalidates pending lookups; keyed sessions isolate late results as well.
+  // Changing workspace invalidates old PO results without clearing receipt values.
   const resetLookup = poLookup.reset;
-  useEffect(() => () => resetLookup(), [resetLookup]);
+  const lookupScopeKey = scopeKey(scope);
+  useEffect(() => () => resetLookup(), [resetLookup, lookupScopeKey]);
   const dirty = (!!attachment.file || !!attachment.pending || receiptEntryDirty(header, items, initialHeader(headerFields), emptyRowFromFields(itemFields), itemFields.length > 0));
   useWorkspaceEdits(dirty, loading || preparing || attachment.busy || !!attachment.pending || !!registration.pending);
   useEffect(() => { reportState(dirty, loading || preparing || attachment.busy || !!attachment.pending || !!registration.pending); }, [dirty, loading, preparing, attachment.busy, attachment.pending, registration.pending, reportState]);
@@ -448,11 +449,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const workspacePlants = selectedScopePlants(scope).map(plant => plant.code).join(', ') || 'none selected';
   const plantMessage = receiptPlants.length > 1
     ? `Header and line items have different plants (${receiptPlants.join(', ')}). Use one matching plant before saving.`
-    : `Receipt plant ${receiptPlants[0] || 'is missing'} does not match the selected workspace (${workspacePlants}). Select a matching plant before saving.`;
-  usePublishPlantWarning(api && plantBlocked ? receiptPlants.length > 1
-    ? `Different receipt plants: ${receiptPlants.join(', ')}. Correct the header and line items.`
-    : receiptPlants.length ? `Invoice plant: ${receiptPlants[0]}. Select a matching workspace plant.`
-    : 'Receipt plant is missing. Select a Plant in the form.' : '');
+    : receiptPlants.length ? `Invoice plant: ${receiptPlants[0]}. Selected plant: ${workspacePlants}. Select the matching plant above.` : 'Receipt plant is missing. Select a Plant in the form.';
 
   const onSubmit = async () => {
     if (!canSave) { toast.error(`You do not have permission to save ${receiptType}.`); return; }
@@ -626,7 +623,6 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       />
 
       {api && plantBlocked && <section aria-label="Plant validation" className="mb-4 rounded-md border border-destructive/40 bg-destructive/5 p-4">
-        <p className="mb-1 font-semibold text-destructive">Plant mismatch — {receiptType} not ready to save</p>
         <MessageInfo summary={plantMessage}>
           <p>The extracted invoice and line items remain available below. Select the invoice's assigned plant in the top bar if you have access, or correct an incorrectly extracted Plant value. All line items must belong to the same plant. No receipt is sent to SAP until the plant check passes.</p>
         </MessageInfo>
@@ -915,7 +911,7 @@ function FieldInput({
   if (workspace && (['plant', 'plantcode'].includes(normKey(field.key)) || normKey(field.label) === 'plant')) {
     const selected = String(v);
     const wrong = !!selected && !scopeHasPlant(workspace, selected);
-    const plantError = wrong ? `Plant ${selected} is outside the selected workspace (${selectedScopePlants(workspace).map(p => p.code).join(', ') || 'none selected'}). Select its assigned plant in the top bar or correct this value.` : undefined;
+    const plantError = wrong ? "Select the matching plant above." : undefined;
     return <><Select value={selected} onValueChange={onChange} disabled={!selectedScopePlants(workspace).length}>
       <SelectTrigger data-dmr-field={field.key} aria-label={field.label || field.key} aria-invalid={invalid || wrong} aria-describedby={wrong ? errorId : describedBy} className={base}><SelectValue placeholder="Select plant" /></SelectTrigger>
       <SelectContent>{wrong && <SelectItem value={selected} disabled>{selected} — outside selected plant</SelectItem>}{selectedScopePlants(workspace).map(p => <SelectItem key={p.id} value={p.code}>{workspacePlantLabel(p)}</SelectItem>)}</SelectContent>

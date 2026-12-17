@@ -1,3 +1,9 @@
+# Concise plant guidance and retained receipt data
+- [x] Remove duplicate navbar warnings and keep concise create-screen guidance.
+- [x] Preserve receipt values and originals on Plant-only changes; retain role/access and active-operation safeguards.
+- [x] 74 receipt/workspace tests and access/assignment regressions passed. Signed-in intercepted browser verified DMR/DSR/DER matching and nonmatching navbar Plant changes, retained edited vendor/quantities/original PDF, one concise screen warning, lifted plant block and popup/new-tab viewing; desktop/mobile screenshots reviewed, no SAP writes or runtime errors, preview build OK.
+- [ ] Quality/Production frontend rollout requires operator server access.
+
 # Top-bar Plant guidance and invoice viewing
 - [x] Highlight only the top-bar Plant selector and display a visible mismatch message with a focus action, preserving workspace confirmation and Save safeguards.
 - [x] Offer read-only local invoice popup and new-tab actions for every original.

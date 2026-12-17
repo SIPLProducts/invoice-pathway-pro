@@ -2,15 +2,15 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DMRNew from "@/pages/DMRNew";
-vi.mock("@/hooks/useDmrAttachment", () => ({ useDmrAttachment: () => ({ file: null, pending: null, error: "", busy: false, select: vi.fn(), prepare: vi.fn() }) }));
+vi.mock("@/hooks/useDmrAttachment", () => ({ useDmrAttachment: () => ({ file: null, files: mocks.files, pending: null, error: "", busy: false, select: vi.fn(), prepare: vi.fn() }) }));
 vi.mock("@/hooks/useDmrDraft", () => ({ useDmrDraft: () => ({ available: false, draft: null, error: "" }) }));
 vi.mock("@/hooks/useDmrInvoiceCheck", () => ({ useDmrInvoiceCheck: () => ({ blocked: false, invoiceKey: "invoice_no", message: "", invalid: false, checking: false }) }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => true, user: { id: "test-user" } }) }));
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ can: () => mocks.allowed, user: { id: "test-user" } }) }));
 import OCRCapture from "@/pages/OCRCapture";
 import type { SapApi } from "@/lib/sapApisStore";
 import { setUserScope } from "@/lib/userScope";
 
-const mocks = vi.hoisted(() => ({ apis: [] as SapApi[], invoke: vi.fn(), lookup: vi.fn(), submit: vi.fn(), confirm: vi.fn(), success: vi.fn() }));
+const mocks = vi.hoisted(() => ({ apis: [] as SapApi[], files: [] as File[], allowed: true, invoke: vi.fn(), lookup: vi.fn(), submit: vi.fn(), confirm: vi.fn(), success: vi.fn() }));
 vi.mock("@/lib/sapConnection", () => ({ useSapConnection: () => {} }));
 vi.mock("@/lib/sapApisStore", () => ({ GATE_AMOUNT_KEYS: [], useSapApis: () => mocks.apis }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: mocks.invoke } } }));
@@ -56,6 +56,7 @@ async function enter() {
   await waitFor(() => expect(screen.getByRole("button", { name: "Enter" })).not.toBeDisabled());
 }
 beforeEach(() => {
+  mocks.files = []; mocks.allowed = true;
   mocks.apis = [{ name: "Create DMR", method: "POST", status: "Active", endpoint: "/sap/example/GateHeader", childKey: "_Item", requestHeaderFields: [
     { key: "Plant", label: "Plant", type: "string", required: true }, { key: "Vendor", label: "Vendor", type: "string" }, { key: "GstNumber", label: "GST", type: "string" },
   ], requestItemFields: [{ key: "Material", label: "Material", type: "string", required: true }, { key: "Quantity", label: "Quantity", type: "number", required: true }, { key: "Unit", label: "Unit", type: "string" }] } as SapApi];
@@ -63,27 +64,49 @@ beforeEach(() => {
   mocks.submit.mockResolvedValue({ ok: false, error: "Rejected" }); mocks.confirm.mockResolvedValue(true);
   Element.prototype.scrollIntoView = vi.fn();
 });
-afterEach(() => { cleanup(); setUserScope(null); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); setUserScope(null); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe("M3 OCR and validation flows", () => {
   it.each(["DMR", "DSR", "DER"])("%s opens mismatched OCR data, displays plant errors and blocks SAP saving", async (type) => {
     setUserScope({ userId: "test-user", ready: true, role: { id: "admin", name: "Admin", is_master: true }, plant: { id: "p1000", code: "1000", name: "Main Plant" } });
     mocks.invoke.mockResolvedValue({ data: { ...extracted, header: { ...extracted.header, Plant: "2007", po_number: "" }, items: [{ ...extracted.items[0], Plant: "2007" }] }, error: null });
+    mocks.files = [new File(["original invoice"], "original.pdf", { type: "application/pdf" })];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn().mockReturnValue('blob:original'), revokeObjectURL: vi.fn() }));
     mount();
     fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${type} `) }));
     fireEvent.change(screen.getByLabelText("Upload invoice pages"), { target: { files: [new File(["invoice"], "invoice.pdf", { type: "application/pdf" })] } });
     fireEvent.click(screen.getByRole("button", { name: "Extract with AI" }));
     await waitFor(() => expect(screen.getByText(`New ${type} Entry`)).toBeInTheDocument());
-    expect(screen.getByText("Receipt plant 2007 does not match the selected workspace (1000). Select a matching plant before saving.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Invoice plant: 2007. Selected plant: 1000. Select the matching plant above.")).toBeInTheDocument());
     expect(screen.getByRole("combobox", { name: "Plant" })).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByText("Plant 2007 is outside the selected workspace (1000). Select its assigned plant in the top bar or correct this value.")).toBeInTheDocument();
+    expect(screen.getByText("Select the matching plant above.")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
     expect(screen.getByRole("button", { name: `Save ${type}` })).toBeDisabled();
     expect(mocks.submit).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Quantity" }), { target: { value: "3.5" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Vendor Code" }), { target: { value: "EDITED-VENDOR" } });
+    act(() => setUserScope({ userId: "test-user", ready: true, role: { id: "admin", name: "Admin", is_master: true }, plant: { id: "p2008", code: "2008", name: "Other Plant" } }));
+    expect(screen.getByRole("button", { name: `Save ${type}` })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("3.5");
     act(() => setUserScope({ userId: "test-user", ready: true, role: { id: "admin", name: "Admin", is_master: true }, plant: { id: "p2007", code: "2007", name: "Invoice Plant" } }));
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("3.5");
+    expect(screen.getByRole("textbox", { name: "Vendor Code" })).toHaveValue("EDITED-VENDOR");
+    expect(screen.getByRole("link", { name: "Open original.pdf in new tab" })).toHaveAttribute('href', 'blob:original');
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
     expect(screen.queryByRole("region", { name: "Plant validation" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: `Save ${type}` })).not.toBeDisabled();
     expect(screen.getByRole("combobox", { name: "Plant" })).toHaveAttribute("aria-invalid", "false");
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+  it("matching a plant does not restore revoked creation permission", async () => {
+    setUserScope({ userId: "test-user", ready: true, role: { id: "admin", name: "Admin", is_master: true }, plant: { id: "p1000", code: "1000", name: "Main" } });
+    mount("/dmr/new", { ocr: { ...extracted, header: { ...extracted.header, po_number: "" } } });
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75"));
+    mocks.allowed = false;
+    act(() => setUserScope({ userId: "test-user", ready: true, role: { id: "admin", name: "Admin", is_master: true }, plant: { id: "p1000", code: "1000", name: "Main" } }));
+    expect(screen.getByRole("button", { name: "Save DMR" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
+    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
     expect(mocks.submit).not.toHaveBeenCalled();
   });
   it("keeps mixed header/item plants blocked even when both workspace plants are selected", async () => {

@@ -1,4 +1,4 @@
-import { workspaceHasEdits, workspaceBusy } from '@/lib/workspaceEdits';
+import { workspaceHasEdits, workspaceBusy, workspacePageKey, preservesReceiptOnPlantChange, type WorkspaceChangeKind } from '@/lib/workspaceEdits';
 import { screenDefinitions, screenLinkActive, screenNavigationAllowed, userManagementScreenKeys } from "@/lib/screenAccess";
 import { matchPath, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -133,8 +133,9 @@ export function AppShell() {
   const workspace = useUserScope();
   const workspaceKey = scopeKey(workspace);
   const changedForm = useRef(false);
-  const beforeScopeChange = async () => {
+  const beforeScopeChange = async (kind: WorkspaceChangeKind) => {
     if (workspaceBusy() || document.querySelector('main [aria-busy="true"]')) { toast.error('Please wait for the current operation to finish.'); return false; }
+    if (preservesReceiptOnPlantChange(location.pathname, kind)) return true;
     if ((changedForm.current || workspaceHasEdits()) && !await confirmAction('Change Plant or Role?', 'Unsaved entries on this screen will be discarded.', 'Change workspace', 'warning')) return false;
     changedForm.current = false;
     if (location.state) navigate(location.pathname + location.search, { replace: true, state: null });
@@ -391,7 +392,7 @@ export function AppShell() {
           className={cn("py-4 lg:py-5 animate-fade-in", location.pathname === "/" ? "px-[4px]" : "px-3 lg:px-5")}
           style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
         >
-          <div key={workspaceKey} onChangeCapture={() => { if (/\/(new|update|edit)(\/|$)|^\/ocr$/.test(location.pathname)) changedForm.current = true; }}>
+          <div key={workspacePageKey(location.pathname, workspace)} onChangeCapture={() => { if (/\/(new|update|edit)(\/|$)|^\/ocr$/.test(location.pathname)) changedForm.current = true; }}>
             <Outlet />
           </div>
         </main>

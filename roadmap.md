@@ -1,3 +1,9 @@
+# Clear OCR Plant guidance
+- [x] Remove the OCR Select Plant button and shorten the instruction.
+- [x] Pulse only the active navbar Plant border, with reduced-motion support.
+- [x] 39 focused tests passed; signed-in intercepted browser verified both dropdown variants, pulsing/blur/reduced-motion states, concise mobile guidance and DMR/DSR/DER retained edits and originals without SAP writes; preview build OK.
+- [ ] Production frontend rollout requires operator server access.
+
 # Plant-first OCR and manual entry
 - [x] Confirm one target plant before extraction and preserve OCR uploads on Plant-only changes.
 - [x] Default fresh manual entry to the single selected plant; suppress premature missing-plant banners.

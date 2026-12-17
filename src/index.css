@@ -650,6 +650,23 @@ table :is(td, th):is(.py-3, .py-4, .p-4) { padding-block: .5rem; }
 .dmr-saved-fields .portal-input[readonly] {
   background-image: none !important;
 }
+@layer components {
+  /* Interaction guidance is scoped to Plant, never Role or validation fields. */
+  #workspace-plant-control.workspace-plant-trigger:not(:disabled):is(:focus, [data-state="open"]) {
+    border-width: 1px !important;
+    animation: workspace-plant-border-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes workspace-plant-border-pulse {
+    0%, 100% { border-color: hsl(var(--primary) / .35); }
+    50% { border-color: hsl(var(--primary)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .workspace-plant-trigger:not(:disabled):is(:focus, [data-state="open"]) {
+      animation: none;
+      border-color: hsl(var(--primary));
+    }
+  }
+}
 .file-action-label { grid-area: 1 / 1; transition: opacity 150ms ease; }
 .file-action-button:is(.button-outline, .button-ghost)[data-state="success"] .file-action-state-icon { color: hsl(var(--success)); animation: file-action-success 360ms cubic-bezier(.2,.8,.2,1); }
 .file-action-button:is(.button-outline, .button-ghost)[data-state="error"] .file-action-state-icon { color: hsl(var(--destructive)); }

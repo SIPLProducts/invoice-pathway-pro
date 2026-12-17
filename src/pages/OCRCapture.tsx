@@ -1,4 +1,4 @@
-import { focusWorkspacePlant, useWorkspaceEdits } from '@/lib/workspaceEdits';
+import { useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { selectedScopePlants, useUserScope, workspacePlantLabel } from '@/lib/userScope';
 import { useAuth } from "@/lib/auth";
 import { transferInvoice } from "@/lib/dmrAttachments";
@@ -61,8 +61,7 @@ export default function OCRCapture() {
       </div>
       <section aria-label="Invoice target plant" className="mb-4 rounded-md border bg-muted/30 p-4">
         <p className="font-medium">{plantReady ? `Target plant: ${workspacePlantLabel(plants[0])}` : 'Select one plant before extracting your invoice.'}</p>
-        <p className="mt-1 text-sm text-muted-foreground">Confirm the plant in the top bar before extraction. If the invoice belongs to another plant, Create DMR will explain the mismatch and keep your data.</p>
-        <Button type="button" variant="outline" size="sm" className="mt-3" disabled={busy} onClick={focusWorkspacePlant}>Select Plant</Button>
+        <p className="mt-1 text-sm text-muted-foreground">Select or change the Plant in the top navigation bar before extracting your invoice.</p>
       </section>
       <OcrCaptureCard
         key={receiptType}

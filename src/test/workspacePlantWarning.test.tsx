@@ -21,13 +21,15 @@ describe('receipt workspace preservation', () => {
     expect(plant).toHaveFocus();
     expect(mocks.change).not.toHaveBeenCalled();
   });
-  it('preserves only receipt-create Plant switches', () => {
+  it('preserves receipt-create and OCR Plant switches', () => {
     expect(preservesReceiptOnPlantChange('/dmr/new', 'plant')).toBe(true);
+    expect(preservesReceiptOnPlantChange('/ocr', 'plant')).toBe(true);
     expect(preservesReceiptOnPlantChange('/dmr/new', 'role')).toBe(false);
-    for (const path of ['/ocr', '/grn/new', '/ses/new', '/dmr/update']) expect(preservesReceiptOnPlantChange(path, 'plant')).toBe(false);
+    expect(preservesReceiptOnPlantChange('/ocr', 'role')).toBe(false);
+    for (const path of ['/grn/new', '/ses/new', '/dmr/update']) expect(preservesReceiptOnPlantChange(path, 'plant')).toBe(false);
   });
-  it('retains edited local state for single and multiple selected plants', () => {
-    const Form = ({ current }: { current: UserScope }) => <div key={workspacePageKey('/dmr/new', current)}><input aria-label="Invoice" defaultValue="OCR value" /></div>;
+  it.each(['/dmr/new', '/ocr'])('retains edited local state for single and multiple selected plants on %s', (path) => {
+    const Form = ({ current }: { current: UserScope }) => <div key={workspacePageKey(path, current)}><input aria-label="Invoice" defaultValue="OCR value" /></div>;
     const view = render(<Form current={scope} />);
     fireEvent.change(screen.getByLabelText('Invoice'), { target: { value: 'Manual edit' } });
     view.rerender(<Form current={matching} />);

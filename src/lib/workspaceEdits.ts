@@ -10,11 +10,11 @@ export function workspaceBusy() { return [...states.values()].some(s => s.busy);
 
 export type WorkspaceChangeKind = 'plant' | 'role';
 export function preservesReceiptOnPlantChange(pathname: string, kind: WorkspaceChangeKind) {
-  return pathname === '/dmr/new' && kind === 'plant';
+  return (pathname === '/dmr/new' || pathname === '/ocr') && kind === 'plant';
 }
 /** Plant-only receipt changes retain local edits; identity/role changes still remount. */
 export function workspacePageKey(pathname: string, scope: UserScope | null) {
-  return pathname === '/dmr/new' && scope
+  return (pathname === '/dmr/new' || pathname === '/ocr') && scope
     ? `${scope.userId}:${scope.role?.id ?? ''}:${scope.ready}`
     : scopeKey(scope);
 }

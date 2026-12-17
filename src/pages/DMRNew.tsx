@@ -226,10 +226,17 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const plantKey = plantProperty({ ...api, requestHeaderFields: headerFields } as SapApi);
   const initialHeader = (fields: FieldDef[]) => {
     const defaults = dmrHeaderDefaults({ ...emptyRowFromFields(fields), ...PO_DEFAULTS }, fields, receiptType);
-    if (plantKey && scope?.plant && !defaults[plantKey]) defaults[plantKey] = scope.plant.code;
+    const plants = selectedScopePlants(scope);
+    if (plantKey && plants.length === 1 && !defaults[plantKey]) defaults[plantKey] = plants[0].code;
     return defaults;
   };
   const [header, setHeader] = useState<Row>(() => initialHeader(headerFields));
+  const defaultPlant = selectedScopePlants(scope).length === 1 ? selectedScopePlants(scope)[0].code : '';
+  useEffect(() => {
+    if (!plantKey || !defaultPlant) return;
+    // Settings and assignments may arrive after mount; never overwrite an invoice/PO plant or manual edit.
+    setHeader(previous => isBlank(previous[plantKey]) ? { ...previous, [plantKey]: defaultPlant } : previous);
+  }, [plantKey, defaultPlant]);
   // Settings may arrive after mount; initialize newly introduced EntryType keys only.
   const entryTypeKeys = headerFields.filter(field => field.key.toLowerCase().replace(/[_\s-]/g, "") === "entrytype").map(field => field.key).join("|");
   useEffect(() => {
@@ -622,7 +629,11 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         }
       />
 
-      {api && plantBlocked && <section aria-label="Plant validation" className="mb-4 rounded-md border border-destructive/40 bg-destructive/5 p-4">
+      {api && !receiptPlants.length && !defaultPlant && <section aria-label="Manual entry plant" className="mb-4 rounded-md border bg-muted/30 p-4">
+        <p className="text-sm">Select the plant you are entering this receipt for before continuing.</p>
+        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={focusWorkspacePlant}>Select Plant</Button>
+      </section>}
+      {api && plantBlocked && receiptPlants.length > 0 && <section aria-label="Plant validation" className="mb-4 rounded-md border border-destructive/40 bg-destructive/5 p-4">
         <MessageInfo summary={plantMessage}>
           <p>The extracted invoice and line items remain available below. Select the invoice's assigned plant in the top bar if you have access, or correct an incorrectly extracted Plant value. All line items must belong to the same plant. No receipt is sent to SAP until the plant check passes.</p>
         </MessageInfo>

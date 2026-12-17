@@ -1,12 +1,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setUserScope } from '@/lib/userScope';
 import OCRCapture from '@/pages/OCRCapture';
 import { transferredInvoices } from '@/lib/dmrAttachments';
 
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'ocr-type-user' } }) }));
 vi.mock('@/lib/sapConnection', () => ({ useSapConnection: () => ({}) }));
-vi.mock('@/lib/workspaceEdits', () => ({ useWorkspaceEdits: () => {} }));
+vi.mock('@/lib/workspaceEdits', () => ({ useWorkspaceEdits: () => {}, focusWorkspacePlant: () => {} }));
 vi.mock('@/lib/sapApisStore', () => ({ useSapApis: () => [{
   name: 'Create DMR', method: "POST", status: "Active", endpoint: '/sap/example/GateHeader',
   requestHeaderFields: [{ key: 'Plant', label: 'Plant', type: 'string' }, { key: 'Remarks', label: 'Remarks', type: 'string' }],
@@ -23,7 +24,8 @@ function Destination() {
   return <p>Transferred originals: {files.map(file => file.name).join(', ')}</p>;
 }
 
-afterEach(cleanup);
+beforeEach(() => setUserScope({ userId: 'ocr-type-user', ready: true, role: { id: 'r', name: 'Admin', is_master: true }, plant: { id: 'p', code: '2007', name: 'Invoice' } }));
+afterEach(() => { cleanup(); setUserScope(null); });
 
 describe('OCR receipt-type originals', () => {
   it.each(['DMR', 'DSR', 'DER'] as const)('%s transfers the original invoice into its create tab', async (type) => {

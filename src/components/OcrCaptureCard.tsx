@@ -25,6 +25,7 @@ interface Props {
   headerFields: FieldDef[];
   itemFields: FieldDef[];
   onBusyChange?: (busy: boolean) => void;
+  extractionDisabled?: boolean;
   onExtracted: (data: {
     files: File[];
     header: Row;
@@ -63,7 +64,7 @@ function coerceForField(value: unknown, type: FieldDef["type"]): string | number
   return String(value);
 }
 
-export function OcrCaptureCard({ headerFields, itemFields, onExtracted, onBusyChange }: Props) {
+export function OcrCaptureCard({ headerFields, itemFields, onExtracted, onBusyChange, extractionDisabled = false }: Props) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -93,6 +94,7 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted, onBusyCh
   const selectedIndex = Math.max(0, files.indexOf(selected ?? files[0]));
 
   const extract = async () => {
+    if (extractionDisabled || loading) return;
     if (!files.length) {
       toast.error("Pick a photo or PDF first");
       return;
@@ -246,7 +248,7 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted, onBusyCh
           <Button
             size="sm"
             onClick={extract}
-            disabled={loading || !files.length || (!headerFields.length && !itemFields.length)}
+            disabled={extractionDisabled || loading || !files.length || (!headerFields.length && !itemFields.length)}
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             {loading ? "Extracting…" : "Extract with AI"}

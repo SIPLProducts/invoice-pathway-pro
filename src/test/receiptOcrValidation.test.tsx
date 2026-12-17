@@ -56,6 +56,7 @@ async function enter() {
   await waitFor(() => expect(screen.getByRole("button", { name: "Enter" })).not.toBeDisabled());
 }
 beforeEach(() => {
+  setUserScope({ userId: "test-user", ready: true, role: { id: "admin", name: "Admin", is_master: true }, plant: { id: "p1000", code: "1000", name: "Main Plant" } });
   mocks.files = []; mocks.allowed = true;
   mocks.apis = [{ name: "Create DMR", method: "POST", status: "Active", endpoint: "/sap/example/GateHeader", childKey: "_Item", requestHeaderFields: [
     { key: "Plant", label: "Plant", type: "string", required: true }, { key: "Vendor", label: "Vendor", type: "string" }, { key: "GstNumber", label: "GST", type: "string" },
@@ -67,6 +68,34 @@ beforeEach(() => {
 afterEach(() => { cleanup(); setUserScope(null); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe("M3 OCR and validation flows", () => {
+  it("requires one target plant before extraction and retains uploads while selecting it", async () => {
+    const role = { id: "admin", name: "Admin", is_master: true };
+    setUserScope({ userId: "test-user", ready: true, role, plant: null, plants: [] });
+    mount();
+    fireEvent.change(screen.getByLabelText("Upload invoice pages"), { target: { files: [new File(["invoice"], "retained.pdf", { type: "application/pdf" })] } });
+    expect(screen.getByRole("button", { name: "Extract with AI" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Extract with AI" }));
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    act(() => setUserScope({ userId: "test-user", ready: true, role, plant: null, plants: [{ id: "p1000", code: "1000", name: "Main" }, { id: "p2007", code: "2007", name: "Invoice" }] }));
+    expect(screen.getByRole("button", { name: "Extract with AI" })).toBeDisabled();
+    act(() => setUserScope({ userId: "test-user", ready: true, role, plant: { id: "p1000", code: "1000", name: "Main" } }));
+    expect(screen.getByRole("button", { name: "Extract with AI" })).not.toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Extract with AI" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75"));
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+  it.each(["DMR", "DSR", "DER"])("%s defaults manual plant from a single admin selection without an error banner", async (type) => {
+    setUserScope({ userId: "test-user", ready: true, role: { id: "admin", name: "Admin", is_master: true }, plant: null, plants: [{ id: "p1000", code: "1000", name: "Main Plant" }] });
+    mount("/dmr/new", { receiptType: type });
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Plant" })).toHaveTextContent("1000"));
+    expect(screen.queryByRole("region", { name: "Plant validation" })).not.toBeInTheDocument();
+  });
+  it("does not show a premature missing-plant error on a blank manual form", () => {
+    setUserScope({ userId: "test-user", ready: true, role: { id: "admin", name: "Admin", is_master: true }, plant: null, plants: [] });
+    mount("/dmr/new");
+    expect(screen.queryByRole("region", { name: "Plant validation" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save DMR" })).toBeDisabled();
+  });
   it.each(["DMR", "DSR", "DER"])("%s opens mismatched OCR data, displays plant errors and blocks SAP saving", async (type) => {
     setUserScope({ userId: "test-user", ready: true, role: { id: "admin", name: "Admin", is_master: true }, plant: { id: "p1000", code: "1000", name: "Main Plant" } });
     mocks.invoke.mockResolvedValue({ data: { ...extracted, header: { ...extracted.header, Plant: "2007", po_number: "" }, items: [{ ...extracted.items[0], Plant: "2007" }] }, error: null });

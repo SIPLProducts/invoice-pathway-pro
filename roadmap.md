@@ -1,3 +1,9 @@
+# Plant-first OCR and manual entry
+- [x] Confirm one target plant before extraction and preserve OCR uploads on Plant-only changes.
+- [x] Default fresh manual entry to the single selected plant; suppress premature missing-plant banners.
+- [x] 129 focused tests passed. Signed-in intercepted browser verified uploaded PDF retention through actual navbar changes, DMR/DSR/DER mismatch correction without losing edits or originals, popup/new-tab previews and manual single-plant defaults; desktop/mobile screenshots reviewed, zero SAP writes/runtime errors and preview build OK.
+- [ ] Production frontend rollout requires operator server access.
+
 # Concise plant guidance and retained receipt data
 - [x] Remove duplicate navbar warnings and keep concise create-screen guidance.
 - [x] Preserve receipt values and originals on Plant-only changes; retain role/access and active-operation safeguards.

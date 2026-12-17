@@ -1,3 +1,8 @@
+# Same-origin browser and internal server middleware
+- [x] Keep browser Middleware Base URL /api and resolve it through operator-owned internal configuration in every affected function, without hardcoded LAN IPs, request-origin trust or TLS bypasses.
+- [x] 123 focused tests, six isolated signed-in server behavior tests and 12 deployment checks passed; confirmed one approval submission and verified cancellation through /api using simulated SAP reads, unchanged permissions and no live SAP writes. Packaged 62 canonical files with exact byte parity; preview build OK. Exact files and operator settings are in deployment/Backend/SAME-ORIGIN-MIDDLEWARE.md. Corrected an outdated permission-test mock to match the existing receipt-specific server check.
+- [ ] Production installation and real SAP acceptance require operator server access; TLS/private-key mismatch and firewall rules remain separate.
+
 # Hierarchy deletion and direct posting
 - [x] Add permanent authorized hierarchy deletion with ongoing-workflow guards; migration 0038 applied and authenticated/anonymous execution grants verified.
 - [x] Show confirmed missing-hierarchy guidance and open the matching manual screen with the receipt selected, without SAP writes.

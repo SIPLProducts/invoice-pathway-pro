@@ -11,7 +11,7 @@ Deno.test('SES permission alone cannot authorize GRN cancellation verification',
   const request=()=>handler?.(new Request('https://test.example/functions/v1/verify-grn-cancellation',{method:'POST',body:JSON.stringify({gateId:'TEST001'})}));
   const denied=await request();
   if(denied?.status!==403||state.tables.includes('receipt_postings'))throw new Error('SES-only permission must stop before any GRN read');
-  if(!state.calls.some(call=>call.name==='has_permission'&&call.args._screen_key==='grn_create'))throw new Error('Must check Create GRN, not shared GRN/SES permission');
+  if(!state.calls.some(call=>call.name==='grn_cancel_actor_allowed'&&call.args._actor==='10000000-0000-4000-8000-000000000001'&&call.args._gate==='TEST001'&&call.args._recovery===true))throw new Error('Must check receipt-specific server-authorized recovery, not shared GRN/SES permission');
   state.grn=true;
   await request();
   if(!state.tables.includes('receipt_postings'))throw new Error('Create GRN permission should pass the existing permission gate');

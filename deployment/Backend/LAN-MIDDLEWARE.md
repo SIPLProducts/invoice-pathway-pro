@@ -1,5 +1,7 @@
 # Enable the existing LAN middleware safely
 
+For browser access through any portal origin with Middleware Base URL `/api`, use [Browser /api and a separate server destination](SAME-ORIGIN-MIDDLEWARE.md) instead. That requires an explicit server-only internal URL and retains the trust and allowlist checks below.
+
 This update supports the saved `https://192.168.1.40:9000` without requiring a working public IP or domain. It does not contact or modify your server automatically. Only the function sources and function-runner environment need updating; no frontend rebuild, SQL migration, middleware restart or database reset is needed.
 
 ## 1. Update function sources

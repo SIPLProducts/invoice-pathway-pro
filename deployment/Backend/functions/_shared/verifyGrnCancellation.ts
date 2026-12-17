@@ -22,7 +22,7 @@ export async function verifyReceiptGrnCancellation(service: SupabaseClient, acto
     const api = record(settings?.find(s => s.name === 'Get Material Documents By Gate ID')?.config);
     if (api.status !== 'Active' || api.method !== 'GET') throw new Error('Activate Get Material Documents By Gate ID in SAP API Settings.');
     const middleware = record(api.middleware);
-    const base = middlewareOrigin(String(connection.middlewareUrl || middleware.url || ''), Deno.env.get('DMR_MIDDLEWARE_ALLOWED_ORIGINS') ?? '');
+    const base = middlewareOrigin(String(connection.middlewareUrl || middleware.url || ''), Deno.env.get('DMR_MIDDLEWARE_ALLOWED_ORIGINS') ?? '', Deno.env.get('DMR_MIDDLEWARE_INTERNAL_URL') ?? '');
     const sapBase = new URL(String(api.baseUrl || connection.sapHost || ''));
     if (sapBase.protocol !== 'https:' || sapBase.username || sapBase.password) throw new Error('Configure a valid HTTPS SAP read origin.');
     const raw = String(api.endpoint || '');

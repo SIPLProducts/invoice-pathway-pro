@@ -1,7 +1,16 @@
 /** Exact server-owned exceptions; never accept an allowlist from browser settings. */
-export function middlewareOrigin(raw: string, allowedOrigins = ''): string {
+export function middlewareOrigin(raw: string, allowedOrigins = '', internalUrl = ''): string {
+  let target = raw.trim();
+  // Only the supported same-origin settings may use an operator-owned destination.
+  // Never derive this from browser headers or a URL supplied in the request body.
+  if (/^\/(?:api\/?)?$/i.test(target)) {
+    if (!internalUrl.trim()) {
+      throw new Error('Set DMR_MIDDLEWARE_INTERNAL_URL in the function runner to use /api in Connection & Credentials.');
+    }
+    target = internalUrl.trim();
+  }
   let url: URL;
-  try { url = new URL(raw.trim()); } catch {
+  try { url = new URL(target); } catch {
     throw new Error('Set a complete middleware URL in Connection & Credentials.');
   }
   if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || !/^\/(api\/?|)?$/i.test(url.pathname)) {

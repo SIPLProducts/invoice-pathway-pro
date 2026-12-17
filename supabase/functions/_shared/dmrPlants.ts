@@ -36,9 +36,9 @@ export function gatePlantCode(rows: Row[], gate: string, rowKey: string, field: 
   return codes[0];
 }
 /** Only configured cookie-free GETs, with bounded service-scoped pagination. */
-export async function readDmrPlants(api: Row, connection: Row, fetcher: typeof fetch = fetch, allowedOrigins = ''): Promise<Row[]> {
+export async function readDmrPlants(api: Row, connection: Row, fetcher: typeof fetch = fetch, allowedOrigins = '', internalUrl = ''): Promise<Row[]> {
   const middleware = asRecord(api.middleware);
-  const base = middlewareOrigin(String(connection.middlewareUrl || middleware.url || ''), allowedOrigins);
+  const base = middlewareOrigin(String(connection.middlewareUrl || middleware.url || ''), allowedOrigins, internalUrl);
   const sap = new URL(String(api.baseUrl || connection.sapHost || ''));
   if (sap.protocol !== 'https:' || sap.username || sap.password) throw new Error('Configure a valid HTTPS SAP read origin.');
   const initial = new URL(String(api.endpoint || ''), sap);

@@ -36,7 +36,7 @@ Deno.serve(async req => {
     const middleware = cancellationRecord(api?.middleware);
     let base = '', headers: Record<string,string> = {};
     try {
-      base = middlewareOrigin(String(connection.middlewareUrl || middleware.url || ''), Deno.env.get('DMR_MIDDLEWARE_ALLOWED_ORIGINS') ?? '');
+      base = middlewareOrigin(String(connection.middlewareUrl || middleware.url || ''), Deno.env.get('DMR_MIDDLEWARE_ALLOWED_ORIGINS') ?? '', Deno.env.get('DMR_MIDDLEWARE_INTERNAL_URL') ?? '');
       if (api) headers = cancellationHeaders(api, gateId, String(connection.proxySecret || middleware.secret || ''));
     } catch (error) { reason ||= error instanceof Error ? error.message : 'Review middleware connection.'; }
     const documents = posting?.documents;

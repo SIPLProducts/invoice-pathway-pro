@@ -1,3 +1,9 @@
+# Top-bar Plant guidance and invoice viewing
+- [x] Highlight only the top-bar Plant selector and display a visible mismatch message with a focus action, preserving workspace confirmation and Save safeguards.
+- [x] Offer read-only local invoice popup and new-tab actions for every original.
+- [x] 32 focused tests passed. Signed-in intercepted desktop/phone checks verified visible top-bar warning, focus action, PDF popup rendering and local new-tab opening, retained quantities, blocked Save, cleared highlight after correction and unchanged unsaved-change confirmation/cancel behavior. Screenshots reviewed; no SAP writes or runtime errors, preview build OK. Image preview and original-URL cleanup covered by tests; real Production acceptance remains operator-owned.
+- [ ] Quality/Production frontend rollout requires operator server access.
+
 # OCR plant warning in Create DMR
 - [x] Open the extracted receipt and originals even when plant validation fails; show a persistent banner and Plant field error without widening Save eligibility.
 - [x] 29 focused tests passed for DMR/DSR/DER transfer, mismatched/mixed plants and correction. Signed-in intercepted preview verified OCR → Create DMR, retained original/quantity, persistent banner, accessible field error, blocked Save and clearing on plant correction; desktop screenshot reviewed, zero SAP writes/runtime errors and preview build OK. Production SAP/OCR acceptance remains unverified.

@@ -1,4 +1,4 @@
-import { useWorkspaceEdits } from '@/lib/workspaceEdits';
+import { focusWorkspacePlant, usePublishPlantWarning, useWorkspaceEdits } from '@/lib/workspaceEdits';
 import { useBrandLoading } from '@/hooks/useBrandLoading';
 import { dmrCreateApi } from '@/lib/dmrCreateApi';
 import { newUuid } from '@/lib/uuid';
@@ -449,6 +449,10 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const plantMessage = receiptPlants.length > 1
     ? `Header and line items have different plants (${receiptPlants.join(', ')}). Use one matching plant before saving.`
     : `Receipt plant ${receiptPlants[0] || 'is missing'} does not match the selected workspace (${workspacePlants}). Select a matching plant before saving.`;
+  usePublishPlantWarning(api && plantBlocked ? receiptPlants.length > 1
+    ? `Different receipt plants: ${receiptPlants.join(', ')}. Correct the header and line items.`
+    : receiptPlants.length ? `Invoice plant: ${receiptPlants[0]}. Select a matching workspace plant.`
+    : 'Receipt plant is missing. Select a Plant in the form.' : '');
 
   const onSubmit = async () => {
     if (!canSave) { toast.error(`You do not have permission to save ${receiptType}.`); return; }
@@ -626,6 +630,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         <MessageInfo summary={plantMessage}>
           <p>The extracted invoice and line items remain available below. Select the invoice's assigned plant in the top bar if you have access, or correct an incorrectly extracted Plant value. All line items must belong to the same plant. No receipt is sent to SAP until the plant check passes.</p>
         </MessageInfo>
+        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={focusWorkspacePlant}>Go to Plant selection</Button>
       </section>}
       {registration.pending && <section role="status" className="mb-4 border-b pb-4">
         <p className="font-semibold">{registration.pending.receiptType} saved in SAP; receipt registration pending{registration.pending.gateId ? ` — ${registration.pending.gateId}` : ""}</p>

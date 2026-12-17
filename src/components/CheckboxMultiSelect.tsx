@@ -11,9 +11,10 @@ interface Props {
   value: string[];
   onChange: (value: string[]) => void;
   disabled?: boolean;
+  triggerProps?: Pick<React.ButtonHTMLAttributes<HTMLButtonElement>, 'id' | 'aria-describedby' | 'aria-invalid' | 'className'>;
 }
 
-export function CheckboxMultiSelect({ label, placeholder, options, value, onChange, disabled }: Props) {
+export function CheckboxMultiSelect({ label, placeholder, options, value, onChange, disabled, triggerProps }: Props) {
   const enabled = options.filter(option => !option.disabled).map(option => option.value);
   const checkedCount = enabled.filter(id => value.includes(id)).length;
   const allChecked = enabled.length > 0 && checkedCount === enabled.length;
@@ -21,7 +22,7 @@ export function CheckboxMultiSelect({ label, placeholder, options, value, onChan
     : value.length ? `${value.length} selected` : placeholder;
   return <Popover>
     <PopoverTrigger asChild>
-      <Button variant="outline" aria-label={label} disabled={disabled} className="w-full min-w-0 justify-between font-normal">
+      <Button variant="outline" aria-label={label} disabled={disabled} {...triggerProps} className={`w-full min-w-0 justify-between font-normal ${triggerProps?.className ?? ''}`}>
         <span className="truncate text-left">{summary}</span><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
       </Button>
     </PopoverTrigger>

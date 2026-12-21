@@ -29,6 +29,9 @@ interface Props {
   api: SapApi;
   row: Record<string, unknown>;
   headerFields?: FieldDef[];
+  initialChanges?: Record<string, unknown>;
+  extraUpdateFields?: FieldDef[];
+  saveBlocked?: boolean;
   onClose: () => void;
   onSaved?: () => void;
 }
@@ -75,8 +78,8 @@ function effectiveType(field: FieldDef, liveValue: unknown): FieldDef["type"] {
   return field.type;
 }
 
-export function EditHeaderDialog({ api, row, headerFields, onClose, onSaved }: Props) {
-  const model = useMemo(() => headerFields ? dmrHeaderModel(headerFields, row, dmrWritableHeaderFields(deriveFields(api, row), (isGateCreate(api.endpoint, api.childKey) || isGateCreate(api.updateEndpoint, api.childKey))), api.keyField ?? api.rowKey) : null, [api, row, headerFields]);
+export function EditHeaderDialog({ api, row, headerFields, initialChanges, extraUpdateFields = [], saveBlocked = false, onClose, onSaved }: Props) {
+  const model = useMemo(() => headerFields ? dmrHeaderModel(headerFields, row, dmrWritableHeaderFields([...deriveFields(api, row), ...extraUpdateFields], (isGateCreate(api.endpoint, api.childKey) || isGateCreate(api.updateEndpoint, api.childKey))), api.keyField ?? api.rowKey) : null, [api, row, headerFields, extraUpdateFields]);
   const fields = useMemo(() => model?.editableFields ?? deriveFields(api, row), [model, api, row]);
   const { submit, loading, proxyConfigured, updateConfigured } = useSapUpdate(api);
 
@@ -86,7 +89,7 @@ export function EditHeaderDialog({ api, row, headerFields, onClose, onSaved }: P
     return o;
   }, [fields, row, model]);
 
-  const [values, setValues] = useState<Record<string, string>>(initial);
+  const [values, setValues] = useState<Record<string, string>>(() => ({ ...initial, ...Object.fromEntries(Object.entries(initialChanges ?? {}).map(([key, value]) => [key, String(value ?? "")])) }));
   useWorkspaceEdits(Object.keys(values).some(key => values[key] !== initial[key]), loading);
 
   const keyField = api.keyField ?? api.rowKey ?? "gate_id";
@@ -134,7 +137,7 @@ export function EditHeaderDialog({ api, row, headerFields, onClose, onSaved }: P
 
   const onSubmit = async () => {
     const body = changed;
-    if (!changedCount || !receiptEditable(row)) return;
+    if (saveBlocked || !changedCount || !receiptEditable(row)) return;
 
     const result = await submit(row, body, model ? { headerFields: fields } : undefined);
     if (!result.ok) {
@@ -235,7 +238,7 @@ export function EditHeaderDialog({ api, row, headerFields, onClose, onSaved }: P
           <Button
             variant="success"
             onClick={onSubmit}
-            disabled={!receiptEditable(row) || loading || !changedCount || !proxyConfigured || !updateConfigured || !!missing}
+            disabled={saveBlocked || !receiptEditable(row) || loading || !changedCount || !proxyConfigured || !updateConfigured || !!missing}
             className="gap-1.5"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}

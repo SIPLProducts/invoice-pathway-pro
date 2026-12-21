@@ -31,6 +31,9 @@ interface Props {
   parentRow: Record<string, unknown>;
   items: Record<string, unknown>[];
   itemUpdateApi?: SapApi;
+  stagedChanges?: Record<number, Record<string, unknown>>;
+  stagedWritableKeys?: Record<number, string[]>;
+  saveBlocked?: boolean;
   onSaved?: (updated: Record<string, unknown>, idx: number) => void;
 }
 
@@ -66,10 +69,12 @@ export function buildChangedItemPayload(
   initial: Record<string, string>,
   draft: Record<string, string>,
   row: Record<string, unknown>,
+  extraWritableKeys: string[] = [],
 ): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   for (const c of cols) {
-    if (isReadOnlyCol(c.path)) continue;
+    if (READONLY_COLS.has(nk(c.path))) continue;
+    if (isReadOnlyCol(c.path) && !extraWritableKeys.includes(resolveKey(row, c.path))) continue;
     const after = draft[c.path];
     if (after === undefined) continue;
     const live = getPath(row, c.path);
@@ -86,6 +91,7 @@ export function EditableItemsTable({
   items,
   itemUpdateApi,
   onSaved,
+  stagedChanges, stagedWritableKeys, saveBlocked = false,
 }: Props) {
   const cols = schema.childColumns ?? [];
   const { submit, loading, proxyConfigured } = useSapItemsBatch(itemUpdateApi);
@@ -106,7 +112,7 @@ export function EditableItemsTable({
     if (!canEdit) return;
     const d = items.map(toDraft);
     setInitial(d);
-    setDrafts(d.map((x) => ({ ...x })));
+    setDrafts(items.map((row, idx) => toDraft({ ...row, ...stagedChanges?.[idx] })));
     setEditing(true);
     setAttempted(false);
   };
@@ -115,7 +121,7 @@ export function EditableItemsTable({
   const changes: Record<number, Record<string, unknown>> = {};
   if (editing) {
     items.forEach((row, idx) => {
-      const body = buildChangedItemPayload(cols, initial[idx] ?? {}, drafts[idx] ?? {}, row);
+      const body = buildChangedItemPayload(cols, initial[idx] ?? {}, drafts[idx] ?? {}, row, stagedWritableKeys?.[idx]);
       if (Object.keys(body).length) changes[idx] = body;
     });
   }
@@ -126,7 +132,7 @@ export function EditableItemsTable({
     editing && (initial[idx]?.[path] ?? "") !== (drafts[idx]?.[path] ?? "");
 
   const onSaveAll = async () => {
-    if (!canEdit) return;
+    if (!canEdit || saveBlocked) return;
     if (!rowInScope(parentRow, getUserScope())) { await alertError("Selected plant required", "This DMR is outside the selected plant."); return; }
     setAttempted(true);
     const invalidQuantity = items.some((_row, idx) => cols.some((c) =>
@@ -140,7 +146,7 @@ export function EditableItemsTable({
       return;
     }
     const gateId = String(getPath(parentRow, "gate_id") ?? getPath(items[0] ?? {}, "gate_id") ?? "").trim();
-    const body = buildItemsBatchBody(gateId, items, changes);
+    const body = buildItemsBatchBody(gateId, items.map((item, idx) => ({ ...item, ...stagedChanges?.[idx] })), changes);
     if (!gateId || body.items.length === 0) {
       void alertError("Nothing to save", gateId ? "No line item was changed." : "Gate ID missing.");
       return;
@@ -177,7 +183,7 @@ export function EditableItemsTable({
               <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" disabled={loading} onClick={cancel}>
                 <X className="h-3 w-3" /> Cancel
               </Button>
-              <Button variant="success" size="sm" className="h-7 gap-1.5 text-xs" disabled={loading || changedCount === 0} onClick={onSaveAll}>
+              <Button variant="success" size="sm" className="h-7 gap-1.5 text-xs" disabled={saveBlocked || loading || changedCount === 0} onClick={onSaveAll}>
                 {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
                 Save All to SAP
               </Button>
@@ -214,7 +220,7 @@ export function EditableItemsTable({
             {items.map((child, idx) => (
               <TableRow key={idx} className={cn(changes[idx] && "bg-primary/5")}>
                 {cols.map((c) => {
-                  const liveVal = getPath(child, c.path);
+                  const liveVal = getPath({ ...child, ...stagedChanges?.[idx] }, c.path);
                   const t = effectiveType(c, liveVal);
                   const isKey = KEY_COLS.has(c.path) || ["gateid", "itemno", "poitem", "ponumber"].includes(nk(c.path));
                   const isReadOnly = isReadOnlyCol(c.path);

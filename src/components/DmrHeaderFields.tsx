@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -8,8 +9,9 @@ import type { DmrHeaderBinding, DmrHeaderModel } from "@/lib/dmrHeader";
 
 const text = (value: unknown) => value === null || value === undefined || value === "" ? "—" : String(value);
 
-export function DmrHeaderFields({ model, values, onChange }: {
+export function DmrHeaderFields({ model, values, onChange, poControl }: {
   model: DmrHeaderModel;
+  poControl?: ReactNode;
   values?: Record<string, string>;
   onChange?: (key: string, value: string) => void;
 }) {
@@ -18,6 +20,7 @@ export function DmrHeaderFields({ model, values, onChange }: {
     ? values[binding.sourceKey] : binding.value;
   const renderField = (binding: DmrHeaderBinding, besideVehicle = false) => {
     const { field, sourceKey } = binding;
+    if (poControl && field.key === "po_number") return <div key={field.key} className="min-w-0 space-y-1">{poControl}</div>;
     const canEdit = Boolean(sourceKey && editable.has(sourceKey));
     const value = valueOf(binding);
     const selected = value === null || value === undefined ? "" : String(value);

@@ -1,3 +1,9 @@
+# Change DMR PO replacement
+- [x] Add adjacent Enter and safe PO-to-receipt replacement.
+- [x] Carry unsaved changes into configured header/item updates without losing source identities.
+- [x] 65 focused tests passed; signed-in intercepted desktop/phone checks verified replacement, preserved invoice/quantities, header refresh retention, atomic item save with original IDs/new Unit, keyboard Enter, missing/wrong-plant/failed reads and posted protection. Screenshots reviewed, zero runtime errors, preview build OK; no real SAP writes. Unsupported configured fields explicitly block saves.
+- [ ] Production rollout requires operator server access.
+
 # Clear OCR Plant guidance
 - [x] Remove the OCR Select Plant button and shorten the instruction.
 - [x] Pulse only the active navbar Plant border, with reduced-motion support.

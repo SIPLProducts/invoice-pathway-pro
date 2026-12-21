@@ -12,6 +12,13 @@ const createApi = { name: "Create DMR ", method: "POST", status: "Active", endpo
 const readApi = { name: "Get DMR List", rowKey: "gate_id", childKey: "_Item", proxyPath: "/api/gate/headers", responseHeaderFields: [field("gate_id")], responseItemFields: [field("Material")] } as SapApi;
 const updateApi = { name: "Update DMR Based on Gate ID", keyField: "gate_id", updateEndpoint: "/api/gate/headers/{gate_id}", requestHeaderFields: headerFields } as SapApi;
 
+vi.mock('@/integrations/supabase/client', () => {
+  const chain: Record<string, unknown> = {};
+  for (const method of ['select', 'order', 'eq', 'neq', 'upsert', 'delete', 'on', 'subscribe']) chain[method] = () => chain;
+  chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve);
+  return { supabase: { from: () => chain, channel: () => chain, removeChannel: vi.fn(), functions: { invoke: vi.fn().mockResolvedValue({ data: null, error: null }) } } };
+});
+vi.mock("@/hooks/useSapPoLookup", () => ({ useSapPoLookup: () => ({ lines: [], loading: false, ready: false, error: null, notFound: false, reset: vi.fn(), lookup: vi.fn() }) }));
 vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ apis: [createApi, readApi, updateApi], selectedApi: readApi, updateApi, itemUpdateApi: null }) }));
 vi.mock("@/hooks/useSapProxy", async () => {
   const { useState } = await import("react");

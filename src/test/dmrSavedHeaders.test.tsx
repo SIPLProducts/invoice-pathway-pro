@@ -10,7 +10,7 @@ const field = (key: string, type: FieldDef["type"] = "string"): FieldDef => ({ k
 const headerFields = [field("Remarks"), field("EntryType"), field("Plant"), field("gate_id"), field("invoice_no"), field("mode_of_transport"), field("sgst", "number"), field("vehicle_report_date", "date"), field("vehicle_report_time", "time")];
 const createApi = { name: "Create DMR ", method: "POST", status: "Active", endpoint: "/configured/GateHeader", requestHeaderFields: headerFields } as SapApi;
 const readApi = { name: "Get DMR List", rowKey: "gate_id", childKey: "_Item", proxyPath: "/api/gate/headers", responseHeaderFields: [field("gate_id")], responseItemFields: [field("Material")] } as SapApi;
-const updateApi = { name: "Update DMR Based on Gate ID", keyField: "gate_id", updateEndpoint: "/api/gate/headers/{gate_id}", requestHeaderFields: headerFields } as SapApi;
+const updateApi = { endpoint: "/sap/service/GateHeader('{gate_id}')", method: "PATCH", name: "Update DMR Based on Gate ID", keyField: "gate_id", updateEndpoint: "/api/gate/headers/{gate_id}", requestHeaderFields: headerFields } as SapApi;
 
 vi.mock('@/integrations/supabase/client', () => {
   const chain: Record<string, unknown> = {};
@@ -19,7 +19,7 @@ vi.mock('@/integrations/supabase/client', () => {
   return { supabase: { from: () => chain, channel: () => chain, removeChannel: vi.fn(), functions: { invoke: vi.fn().mockResolvedValue({ data: null, error: null }) } } };
 });
 vi.mock("@/hooks/useSapPoLookup", () => ({ useSapPoLookup: () => ({ lines: [], loading: false, ready: false, error: null, notFound: false, reset: vi.fn(), lookup: vi.fn() }) }));
-vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ apis: [createApi, readApi, updateApi], selectedApi: readApi, updateApi, itemUpdateApi: null }) }));
+vi.mock("@/hooks/useGateApis", () => ({ useGateApis: () => ({ apis: [createApi, readApi, updateApi], selectedApi: readApi, updateApi, itemUpdateApi: { endpoint: "/sap/service/$batch", method: "POST", batchItemEndpoint: "GateItem(GateId='{gate_id}',ItemNo='{item_no}')", updateEndpoint: "/api/gate/batch" } }) }));
 vi.mock("@/hooks/useSapProxy", async () => {
   const { useState } = await import("react");
   return { useSapProxy: () => {
@@ -28,6 +28,7 @@ vi.mock("@/hooks/useSapProxy", async () => {
   } };
 });
 vi.mock("@/hooks/useSapUpdate", async (original) => ({ ...await original<typeof import("@/hooks/useSapUpdate")>(), useSapUpdate: () => ({ submit: mocks.submit, loading: false, proxyConfigured: true, updateConfigured: true }) }));
+vi.mock("@/hooks/useSapItemsBatch", () => ({ useSapItemsBatch: () => ({ submit: (body: {header: Record<string, unknown>}) => mocks.submit(null, body.header), loading: false, proxyConfigured: true }) }));
 vi.mock("@/lib/alerts", () => ({ alertSuccess: vi.fn(), alertError: vi.fn() }));
 vi.mock("@/lib/receiptHistory", () => ({ recordReceiptEvent: vi.fn().mockResolvedValue(true) }));
 vi.mock("@/components/EditableItemsTable", () => ({ EditableItemsTable: ({ items }: { items: Record<string, unknown>[] }) => <div>{items.map((item, index) => <span key={index}>{String(item.Material)}</span>)}</div> }));
@@ -74,8 +75,8 @@ describe("saved DMR Change and Display", () => {
     try {
       mount(); await fetchDmr();
       fireEvent.click(screen.getByRole("button", { name: "Edit & Update in SAP" }));
-      fireEvent.change(within(screen.getByRole("dialog")).getByRole("textbox", { name: "Remarks" }), { target: { value: "Updated old configuration" } });
-      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+      fireEvent.change(screen.getByRole("textbox", { name: "Remarks" }), { target: { value: "Updated old configuration" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save to SAP" }));
       await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
       expect(mocks.submit.mock.calls[0][1]).toEqual({ Remarks: "Updated old configuration" });
       expect(mocks.rows[0].EntryType).toBe("OUT");
@@ -88,9 +89,9 @@ describe("saved DMR Change and Display", () => {
   it("saves multiline header Remarks and reads them back without changing EntryType", async () => {
     mount(); await fetchDmr();
     fireEvent.click(screen.getByRole("button", { name: "Edit & Update in SAP" }));
-    fireEvent.change(within(screen.getByRole("dialog")).getByRole("textbox", { name: "Remarks" }), { target: { value: "Checked invoice\nUnload at bay 2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    fireEvent.change(screen.getByRole("textbox", { name: "Remarks" }), { target: { value: "Checked invoice\nUnload at bay 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save to SAP" }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
     expect(mocks.submit.mock.calls[0][1]).toEqual({ Remarks: "Checked invoice\nUnload at bay 2" });
     expect(mocks.rows[0].EntryType).toBe("OUT");
     expect(screen.getByRole("textbox", { name: "Remarks" })).toHaveValue("Checked invoice\nUnload at bay 2");
@@ -109,9 +110,9 @@ describe("saved DMR Change and Display", () => {
   it("updates one configured field with its actual key and refreshes the saved display", async () => {
     mount(); await fetchDmr();
     fireEvent.click(screen.getByRole("button", { name: "Edit & Update in SAP" }));
-    fireEvent.change(within(screen.getByRole("dialog")).getByRole("textbox", { name: "DC/Invoice Number" }), { target: { value: "INV-008" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    fireEvent.change(screen.getByRole("textbox", { name: "DC/Invoice Number" }), { target: { value: "INV-008" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save to SAP" }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
     expect(mocks.submit.mock.calls[0][1]).toEqual({ InvoiceNo: "INV-008" });
     expect(screen.getByRole("textbox", { name: "DC/Invoice Number" })).toHaveValue("INV-008");
     expect(mocks.rows[0].VehicleReportTime).toBe("10:31:47");

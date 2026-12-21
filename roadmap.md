@@ -1,3 +1,9 @@
+# Inline Change DMR combined save
+- [x] Enable inline header Edit and PO lookup with visible item drafts.
+- [x] Save coordinated header/items atomically with configured target checks.
+- [x] 91 focused tests passed; signed-in simulated desktop/phone checks verified read-only initial view, inline Enter, visible replacements, preserved edits, single combined request, failure retention, successful refresh and Cancel with no real SAP writes. Screenshots reviewed; build OK.
+- [ ] Production deployment and live SAP acceptance require operator server access.
+
 # Discoverable shared Approval Hierarchy plants
 - [x] Read Create/Edit User, user filters, manual registration, shared registered reader, refresh/sync and hierarchy save paths; real preview dropdown lists match (13 active plants), with no real writes. Screenshots show a different deployed dataset.
 - [x] Add searchable bounded single-plant hierarchy selection preserving inactive/unregistered safeguards.

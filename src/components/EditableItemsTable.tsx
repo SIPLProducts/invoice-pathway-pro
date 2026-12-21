@@ -34,6 +34,8 @@ interface Props {
   stagedChanges?: Record<number, Record<string, unknown>>;
   stagedWritableKeys?: Record<number, string[]>;
   saveBlocked?: boolean;
+  onEditingChange?: (editing: boolean) => void;
+  coordinated?: { onChange: (changes: Record<number, Record<string, unknown>>) => void };
   onSaved?: (updated: Record<string, unknown>, idx: number) => void;
 }
 
@@ -91,7 +93,7 @@ export function EditableItemsTable({
   items,
   itemUpdateApi,
   onSaved,
-  stagedChanges, stagedWritableKeys, saveBlocked = false,
+  stagedChanges, stagedWritableKeys, saveBlocked = false, coordinated, onEditingChange,
 }: Props) {
   const cols = schema.childColumns ?? [];
   const { submit, loading, proxyConfigured } = useSapItemsBatch(itemUpdateApi);
@@ -100,6 +102,7 @@ export function EditableItemsTable({
   const [editing, setEditing] = useState(false);
   const [initial, setInitial] = useState<Record<string, string>[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>[]>([]);
+  const [entryChanges, setEntryChanges] = useState<Record<number, Record<string, unknown>>>({});
   const [attempted, setAttempted] = useState(false);
 
   const toDraft = (row: Record<string, unknown>) => {
@@ -110,18 +113,28 @@ export function EditableItemsTable({
 
   const startEdit = () => {
     if (!canEdit) return;
+    setEntryChanges(stagedChanges ?? {});
     const d = items.map(toDraft);
     setInitial(d);
     setDrafts(items.map((row, idx) => toDraft({ ...row, ...stagedChanges?.[idx] })));
-    setEditing(true);
+    setEditing(true); onEditingChange?.(true);
     setAttempted(false);
   };
-  const cancel = () => { setEditing(false); setDrafts([]); setInitial([]); setAttempted(false); };
+  const cancel = () => { if (coordinated) coordinated.onChange(entryChanges); setEditing(false); onEditingChange?.(false); setDrafts([]); setInitial([]); setAttempted(false); };
 
+  const updateDraft = (idx: number, path: string, value: string) => {
+    if (coordinated && saveBlocked) return;
+    if (coordinated) {
+      const draft = toDraft({ ...items[idx], ...stagedChanges?.[idx] });
+      const patch = buildChangedItemPayload(cols, toDraft(items[idx]), { ...draft, [path]: value }, items[idx], stagedWritableKeys?.[idx]);
+      coordinated.onChange({ ...stagedChanges, [idx]: patch });
+    } else setDrafts(current => current.map((draft, i) => i === idx ? { ...draft, [path]: value } : draft));
+  };
+  const shownDrafts = coordinated ? items.map((row, idx) => toDraft({ ...row, ...stagedChanges?.[idx] })) : drafts;
   const changes: Record<number, Record<string, unknown>> = {};
   if (editing) {
     items.forEach((row, idx) => {
-      const body = buildChangedItemPayload(cols, initial[idx] ?? {}, drafts[idx] ?? {}, row, stagedWritableKeys?.[idx]);
+      const body = buildChangedItemPayload(cols, initial[idx] ?? {}, shownDrafts[idx] ?? {}, row, stagedWritableKeys?.[idx]);
       if (Object.keys(body).length) changes[idx] = body;
     });
   }
@@ -129,14 +142,14 @@ export function EditableItemsTable({
   useWorkspaceEdits(changedCount > 0, loading);
 
   const isCellChanged = (idx: number, path: string) =>
-    editing && (initial[idx]?.[path] ?? "") !== (drafts[idx]?.[path] ?? "");
+    (editing || coordinated) && toInputValue(getPath(items[idx], path)) !== toInputValue(getPath({ ...items[idx], ...stagedChanges?.[idx] }, path)) || editing && !coordinated && (initial[idx]?.[path] ?? "") !== (drafts[idx]?.[path] ?? "");
 
   const onSaveAll = async () => {
-    if (!canEdit || saveBlocked) return;
+    if (!canEdit || saveBlocked || coordinated) return;
     if (!rowInScope(parentRow, getUserScope())) { await alertError("Selected plant required", "This DMR is outside the selected plant."); return; }
     setAttempted(true);
     const invalidQuantity = items.some((_row, idx) => cols.some((c) =>
-      isQuantityField(c.path) && !isReadOnlyCol(c.path) && !isValidQuantity(drafts[idx]?.[c.path]),
+      isQuantityField(c.path) && !isReadOnlyCol(c.path) && !isValidQuantity(shownDrafts[idx]?.[c.path]),
     ));
     if (invalidQuantity) {
       await alertError("Invalid quantity", "Enter a valid quantity of 0 or more before saving.");
@@ -183,10 +196,11 @@ export function EditableItemsTable({
               <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" disabled={loading} onClick={cancel}>
                 <X className="h-3 w-3" /> Cancel
               </Button>
-              <Button variant="success" size="sm" className="h-7 gap-1.5 text-xs" disabled={saveBlocked || loading || changedCount === 0} onClick={onSaveAll}>
+              {!coordinated && <Button variant="success" size="sm" className="h-7 gap-1.5 text-xs" disabled={saveBlocked || loading || changedCount === 0} onClick={onSaveAll}>
                 {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
                 Save All to SAP
-              </Button>
+              </Button>}
+              {coordinated && <span className="text-xs text-muted-foreground">Use header Save to SAP to save both sections.</span>}
             </>
           ) : (
             <Button
@@ -218,7 +232,7 @@ export function EditableItemsTable({
           </TableHeader>
           <TableBody>
             {items.map((child, idx) => (
-              <TableRow key={idx} className={cn(changes[idx] && "bg-primary/5")}>
+              <TableRow key={idx} aria-label={Object.keys(stagedChanges?.[idx] ?? {}).length ? `Item ${getPath(child, 'item_no') ?? idx + 1} — unsaved changes` : undefined} className={cn((changes[idx] || Object.keys(stagedChanges?.[idx] ?? {}).length) && "bg-primary/5")}>
                 {cols.map((c) => {
                   const liveVal = getPath({ ...child, ...stagedChanges?.[idx] }, c.path);
                   const t = effectiveType(c, liveVal);
@@ -226,14 +240,15 @@ export function EditableItemsTable({
                   const isReadOnly = isReadOnlyCol(c.path);
                   if (editing && !isKey && !isReadOnly) {
                     if (isQuantityField(c.path)) {
-                      const invalid = !isValidQuantity(drafts[idx]?.[c.path]);
+                      const invalid = !isValidQuantity(shownDrafts[idx]?.[c.path]);
                       return <TableCell key={c.path} className="whitespace-nowrap p-1">
                         <QuantityInput
+                          disabled={Boolean(coordinated && saveBlocked)}
                           aria-label={`${c.header} item ${getPath(child, "item_no") ?? idx + 1}`}
                           aria-invalid={attempted && invalid}
                           data-item-quantity-invalid={invalid || undefined}
-                          value={drafts[idx]?.[c.path] ?? ""}
-                          onValueChange={(value) => setDrafts((previous) => previous.map((draft, i) => i === idx ? { ...draft, [c.path]: value } : draft))}
+                          value={shownDrafts[idx]?.[c.path] ?? ""}
+                          onValueChange={(value) => updateDraft(idx, c.path, value)}
                           className={cn("h-8 min-w-24 text-xs", c.align === "right" && "text-right")}
                         />
                       </TableCell>;
@@ -241,20 +256,15 @@ export function EditableItemsTable({
                     return (
                       <TableCell key={c.path} className="whitespace-nowrap p-1">
                         <Input
+                          disabled={Boolean(coordinated && saveBlocked)}
                           type={t === "number" ? "number" : t === "date" ? "date" : t === "time" ? "time" : "text"}
                           step={t === "number" ? "any" : undefined}
-                          value={drafts[idx]?.[c.path] ?? ""}
-                          onChange={(e) =>
-                            setDrafts((p) => {
-                              const n = p.slice();
-                              n[idx] = { ...n[idx], [c.path]: e.target.value };
-                              return n;
-                            })
-                          }
+                          value={shownDrafts[idx]?.[c.path] ?? ""}
+                          onChange={(e) => updateDraft(idx, c.path, e.target.value)}
                           className={cn(
                             "h-8 min-w-24 text-xs",
                             c.align === "right" && "text-right",
-                            isCellChanged(idx, c.path) && "border-amber-400 bg-amber-50",
+                            isCellChanged(idx, c.path) && (coordinated ? "bg-primary/10" : "border-amber-400 bg-amber-50"),
                           )}
                         />
                       </TableCell>
@@ -267,6 +277,7 @@ export function EditableItemsTable({
                         "whitespace-nowrap text-xs",
                         c.align === "right" && "text-right font-mono",
                         editing && "text-muted-foreground",
+                        isCellChanged(idx, c.path) && "bg-primary/10 font-semibold",
                       )}
                     >
                       {formatCell(liveVal, c)}

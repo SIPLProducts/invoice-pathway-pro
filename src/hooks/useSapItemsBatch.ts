@@ -23,9 +23,9 @@ export function useSapItemsBatch(api: SapApi | null | undefined) {
   const secret = resolveProxySecret(api);
   const path = api?.updateEndpoint || "/api/gate/batch";
 
-  const submit = async (body: { gateId: string; items: ItemChange[] }): Promise<BatchResult> => {
+  const submit = async (body: { gateId: string; header?: Record<string, unknown>; items: ItemChange[] }, targetHeaders?: Record<string, string>): Promise<BatchResult> => {
     if (!proxyUrl) return { ok: false, error: "Middleware URL not set. Open SAP Settings and set the Node.js Middleware URL." };
-    if (body.items.length === 0) return { ok: false, error: "Nothing changed — no fields to send." };
+    if (body.items.length === 0 && !Object.keys(body.header ?? {}).length) return { ok: false, error: "Nothing changed — no fields to send." };
     setLoading(true);
     try {
       const headers: Record<string, string> = {
@@ -34,6 +34,7 @@ export function useSapItemsBatch(api: SapApi | null | undefined) {
         "ngrok-skip-browser-warning": "true",
         ...getSapSessionHeaders(),
         ...getSapTargetHeaders(api),
+        ...targetHeaders,
         ...logTag(api?.name),
       };
       if (secret) headers["x-proxy-secret"] = secret;

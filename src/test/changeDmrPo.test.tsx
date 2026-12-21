@@ -36,8 +36,8 @@ vi.mock('@/lib/receiptHistory', () => ({ recordReceiptEvent: vi.fn().mockResolve
 const f = (key: string, type: FieldDef['type'] = 'string'): FieldDef => ({ key, label: key, type });
 const headerFields = ['gate_id', 'plant', 'vendor', 'vendor_name', 'gst', 'po_number', 'invoice_no'].map(key => f(key));
 const itemFields = ['po_number', 'materials_code', 'materials_description', 'uom', 'po_quantity'].map(key => f(key));
-const update = { requestHeaderFields: headerFields, keyField: 'gate_id', updateEndpoint: '/api/gate/headers/{gate_id}' } as SapApi;
-const batch = { requestItemFields: itemFields, updateEndpoint: '/api/gate/batch' } as SapApi;
+const update = { endpoint: "/sap/test/0001/Receipts(ReceiptId='{gate_id}')", method: 'PATCH', requestHeaderFields: headerFields, keyField: 'gate_id', updateEndpoint: '/api/gate/headers/{gate_id}' } as SapApi;
+const batch = { endpoint: '/sap/test/0001/$batch', method: 'POST', batchItemEndpoint: "ReceiptLines(ReceiptId='{gate_id}',LineId='{item_no}')", requestItemFields: [...itemFields, f('quantity', 'number')], updateEndpoint: '/api/gate/batch' } as SapApi;
 const row = { GateId: '20070001', Plant: '2007', GateStatus: 'OPEN', PoNumber: 'OLD', Vendor: 'OLD', VendorName: 'Old name', Gst: 'OLDGST', InvoiceNo: 'KEEP', _Item: [
   { GateId: '20070001', ItemNo: '010', PoItem: '10', PoNumber: 'OLD', Material: 'OLDMAT', MaterialDesc: 'Old desc', Unit: 'EA', PoQuantity: 1, Quantity: 4 },
 ] };
@@ -45,7 +45,8 @@ const schema = { id: 'dmr', label: 'DMR', rowsPath: 'value', rowKey: 'gate_id', 
 function mount(overrides: Partial<Parameters<typeof ChangeDmrPoReceipt>[0]> = {}) {
   return render(<MemoryRouter><ChangeDmrPoReceipt row={row} schema={schema} headerFields={headerFields} keyPath="gate_id" editable updateApi={update} itemUpdateApi={batch} refresh={mocks.refresh} {...overrides} /></MemoryRouter>);
 }
-async function enter() { fireEvent.change(screen.getByRole('textbox', { name: 'PO Number' }), { target: { value: 'NEW' } }); fireEvent.click(screen.getByRole('button', { name: 'Enter' })); await screen.findByText(/PO values replaced/); }
+function edit() { fireEvent.click(screen.getByRole('button', { name: 'Edit & Update in SAP' })); }
+async function enter() { fireEvent.change(screen.getByRole('textbox', { name: 'PO Number' }), { target: { value: 'NEW' } }); fireEvent.click(screen.getByRole('button', { name: 'Enter' })); await screen.findByText(/1 items changed/); }
 beforeEach(() => {
   vi.clearAllMocks(); setUserScope(null); mocks.fail = false;
   mocks.lines = [{ PoNumber: 'NEW', PoItem: '10', Plant: '2007', Vendor: 'NEW', VendorName: 'New name', Gst: 'NEWGST', Material: 'NEWMAT', MaterialDesc: 'New desc', Unit: 'KG', PoQuantity: 30 }];
@@ -53,75 +54,103 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => { cleanup(); setUserScope(null); });
-describe('Change DMR adjacent Enter', () => {
-  it('prefills PO, replaces header/items without writing and preserves invoice/receipt quantity', async () => {
-    mount(); expect(screen.getByRole('textbox', { name: 'PO Number' })).toHaveValue('OLD'); await enter();
+describe('Change DMR inline header and combined save', () => {
+  it('keeps fetched data read-only until header Edit, without opening a popup', () => {
+    mount(); expect(screen.queryByRole('button', { name: 'Enter' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'PO / OBD Number' })).toHaveAttribute('readonly');
+    edit(); expect(screen.getByRole('textbox', { name: 'PO Number' })).toHaveValue('OLD');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  it('replaces header/items without writing and preserves unrelated inline edits and receipt quantity', async () => {
+    mount(); edit(); fireEvent.change(screen.getByRole('textbox', { name: 'DC/Invoice Number' }), { target: { value: 'TYPED' } }); await enter();
     expect(screen.getByRole('textbox', { name: 'Vendor Code' })).toHaveValue('NEW');
-    expect(screen.getByRole('textbox', { name: 'DC/Invoice Number' })).toHaveValue('KEEP');
+    expect(screen.getByRole('textbox', { name: 'DC/Invoice Number' })).toHaveValue('TYPED');
     expect(screen.getByRole('cell', { name: 'NEWMAT' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: 'Item 010 — unsaved changes' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: '4' })).toBeInTheDocument();
-    expect(mocks.headerSubmit).not.toHaveBeenCalled(); expect(mocks.itemSubmit).not.toHaveBeenCalled();
-  });
-  it('carries replaced header values into Save against the original SAP row', async () => {
-    mount(); await enter(); fireEvent.click(screen.getByRole('button', { name: 'Edit & Update in SAP' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(mocks.headerSubmit).toHaveBeenCalledTimes(1));
-    expect(mocks.headerSubmit.mock.calls[0][0]).toBe(row);
-    expect(mocks.headerSubmit.mock.calls[0][1]).toEqual({ Vendor: 'NEW', VendorName: 'New name', Gst: 'NEWGST', PoNumber: 'NEW' });
-    expect(screen.getByRole('cell', { name: 'NEWMAT' })).toBeInTheDocument();
-  });
-  it('saves configured PO item references with original receipt item ID and new Unit', async () => {
-    mount(); await enter(); fireEvent.click(screen.getByRole('button', { name: 'Edit Items' }));
-    const quantity = screen.getByRole('textbox', { name: 'Quantity item 010' });
-    fireEvent.change(quantity, { target: { value: '5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save All to SAP' }));
-    await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
-    expect(mocks.itemSubmit.mock.calls[0][0]).toEqual({ gateId: '20070001', items: [{ item_no: '010', PoNumber: 'NEW', Material: 'NEWMAT', MaterialDesc: 'New desc', Unit: 'KG', PoQuantity: 30, Quantity: 5 }] });
-  });
-  it('retains fetched changes after failed header and item saves', async () => {
-    mocks.headerSubmit.mockResolvedValue({ ok: false, error: 'Header rejected' });
-    mocks.itemSubmit.mockResolvedValue({ ok: false, error: 'Items rejected' });
-    mount(); await enter(); fireEvent.click(screen.getByRole('button', { name: 'Edit & Update in SAP' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(mocks.headerSubmit).toHaveBeenCalledTimes(1));
-    expect(within(screen.getByRole('dialog')).getByRole('textbox', { name: 'Vendor Code' })).toHaveValue('NEW');
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Items' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save All to SAP' }));
-    await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole('button', { name: 'Save All to SAP' })).toBeEnabled();
-    expect(screen.getByText(/PO values replaced/)).toBeInTheDocument();
-    expect(mocks.refresh).not.toHaveBeenCalled();
-  });
-  it('supports keyboard Enter and discard without writing', async () => {
-    mount(); const input = screen.getByRole('textbox', { name: 'PO Number' });
-    fireEvent.change(input, { target: { value: 'NEW' } }); fireEvent.keyDown(input, { key: 'Enter' }); await screen.findByText(/PO values replaced/);
-    fireEvent.click(screen.getByRole('button', { name: 'Discard PO changes' }));
-    expect(input).toHaveValue('OLD'); expect(screen.getByRole('textbox', { name: 'Vendor Code' })).toHaveValue('OLD');
     expect(mocks.itemSubmit).not.toHaveBeenCalled();
   });
-  it('blocks unsupported reference saves rather than silently omitting changes', async () => {
-    mount({ itemUpdateApi: { ...batch, requestItemFields: [] } }); await enter();
-    expect(screen.getByText('PO changes cannot be saved with the current SAP settings.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Items' })); expect(screen.getByRole('button', { name: 'Save All to SAP' })).toBeDisabled();
-    expect(mocks.itemSubmit).not.toHaveBeenCalled();
+  it('saves both sections in exactly one batch and uses original item IDs with final unit', async () => {
+    mount(); edit(); await enter(); fireEvent.click(screen.getByRole('button', { name: 'Edit Items' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Quantity item 010' }), { target: { value: '5' } });
+    expect(screen.queryByRole('button', { name: 'Save All to SAP' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' }));
+    await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
+    expect(mocks.itemSubmit.mock.calls[0][0]).toEqual({ gateId: '20070001', header: { Vendor: 'NEW', VendorName: 'New name', Gst: 'NEWGST', PoNumber: 'NEW' }, items: [{ item_no: '010', PoNumber: 'NEW', Material: 'NEWMAT', MaterialDesc: 'New desc', Unit: 'KG', PoQuantity: 30, Quantity: 5 }] });
+    expect(mocks.headerSubmit).not.toHaveBeenCalled(); await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('button', { name: 'Enter' })).not.toBeInTheDocument();
+  });
+  it('retains both drafts after combined save failure', async () => {
+    mocks.itemSubmit.mockResolvedValue({ ok: false, error: 'Rejected' }); mount(); edit(); await enter();
+    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' })); await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('textbox', { name: 'Vendor Code' })).toHaveValue('NEW');
+    expect(screen.getByRole('cell', { name: 'NEWMAT' })).toBeInTheDocument(); expect(mocks.refresh).not.toHaveBeenCalled();
+  });
+  it('supports keyboard Enter and Cancel restores both sections without writing', async () => {
+    mount(); edit(); const input = screen.getByRole('textbox', { name: 'PO Number' });
+    fireEvent.change(input, { target: { value: 'NEW' } }); fireEvent.keyDown(input, { key: 'Enter' }); await screen.findByText(/1 items changed/);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel header edit' }));
+    expect(screen.getByRole('textbox', { name: 'PO / OBD Number' })).toHaveValue('OLD'); expect(screen.getByRole('cell', { name: 'OLDMAT' })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /unsaved changes/ })).not.toBeInTheDocument(); expect(mocks.itemSubmit).not.toHaveBeenCalled();
+  });
+  it('saves header-only inline changes in one batch', async () => {
+    mount(); edit(); fireEvent.change(screen.getByRole('textbox', { name: 'DC/Invoice Number' }), { target: { value: 'EDIT' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' })); await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
+    expect(mocks.itemSubmit.mock.calls[0][0]).toEqual({ gateId: '20070001', header: { InvoiceNo: 'EDIT' }, items: [] });
+  });
+  it('retains independent item-only edit and save', async () => {
+    mount(); fireEvent.click(screen.getByRole('button', { name: 'Edit Items' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Quantity item 010' }), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save All to SAP' })); await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
+    expect(mocks.itemSubmit.mock.calls[0][0]).toEqual({ gateId: '20070001', items: [{ item_no: '010', Quantity: 5, Unit: 'EA' }] });
+  });
+  it('blocks unsupported reference changes and incompatible target services', async () => {
+    mount({ itemUpdateApi: { ...batch, requestItemFields: [] } }); edit(); await enter();
+    expect(screen.getByRole('button', { name: 'Save to SAP' })).toBeDisabled(); expect(mocks.itemSubmit).not.toHaveBeenCalled();
+  });
+  it('blocks cross-service save without splitting header and items', () => {
+    mount({ itemUpdateApi: { ...batch, endpoint: '/sap/other/0001/$batch' } }); edit();
+    fireEvent.change(screen.getByRole('textbox', { name: 'DC/Invoice Number' }), { target: { value: 'EDIT' } });
+    expect(screen.getByRole('button', { name: 'Save to SAP' })).toBeDisabled();
   });
   it.each([{ editable: false }, { row: { ...row, GateStatus: 'GR POSTED' } }])('protects read-only or posted receipts', overrides => {
-    mount(overrides); expect(screen.getByRole('button', { name: 'Enter' })).toBeDisabled();
-    expect(screen.getByRole('textbox', { name: 'PO Number' })).toHaveAttribute('readonly');
+    mount(overrides); expect(screen.queryByRole('button', { name: 'Enter' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'PO / OBD Number' })).toHaveAttribute('readonly');
   });
-  it('rejects a PO outside the selected Plant without replacing data', async () => {
+  it('rejects wrong-plant PO without changing header or items', async () => {
     setUserScope({ userId: 'u', plant: { id: 'p', code: '2007', name: 'Plant' }, role: { id: 'r', name: 'Role', is_master: false }, ready: true });
-    mocks.lines = [{ ...mocks.lines[0], Plant: 'OTHER' }]; mount();
+    mocks.lines = [{ ...mocks.lines[0], Plant: 'OTHER' }]; mount(); edit();
     fireEvent.change(screen.getByRole('textbox', { name: 'PO Number' }), { target: { value: 'NEW' } }); fireEvent.click(screen.getByRole('button', { name: 'Enter' }));
     await screen.findByText('The PO does not belong to the selected plant.'); expect(screen.getByRole('textbox', { name: 'Vendor Code' })).toHaveValue('OLD');
   });
-  it('discards stale reads when PO input changes and shows failures without erasing receipt', async () => {
-    let finish!: () => void; mocks.lookup.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; })); mount();
-    const input = screen.getByRole('textbox', { name: 'PO Number' }); fireEvent.click(screen.getByRole('button', { name: 'Enter' }));
-    expect(screen.getByText('Fetching PO details…')).toBeInTheDocument(); fireEvent.change(input, { target: { value: 'OTHER' } }); finish();
-    await waitFor(() => expect(screen.queryByText('Fetching PO details…')).not.toBeInTheDocument()); expect(screen.queryByText(/PO values replaced/)).not.toBeInTheDocument();
-    mocks.lookup.mockResolvedValue(undefined); mocks.fail = true; fireEvent.click(screen.getByRole('button', { name: 'Enter' })); await screen.findByText('SAP read failed');
-    expect(screen.getByRole('textbox', { name: 'Vendor Code' })).toHaveValue('OLD');
+  it('blocks a changed PO until Enter verifies it', async () => {
+    mount(); edit(); fireEvent.change(screen.getByRole('textbox', { name: 'PO Number' }), { target: { value: 'NEW' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' }));
+    expect(mocks.itemSubmit).not.toHaveBeenCalled();
+  });
+  it('rejects a partially matched PO without changing header or items', async () => {
+    mocks.lines = [{ ...mocks.lines[0], PoItem: '99' }]; mount(); edit();
+    fireEvent.change(screen.getByRole('textbox', { name: 'PO Number' }), { target: { value: 'NEW' } }); fireEvent.click(screen.getByRole('button', { name: 'Enter' }));
+    await screen.findByText('Receipt item 1 has no unique matching PO item.');
+    expect(screen.getByRole('textbox', { name: 'Vendor Code' })).toHaveValue('OLD'); expect(screen.getByRole('cell', { name: 'OLDMAT' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' })); expect(mocks.itemSubmit).not.toHaveBeenCalled();
+  });
+  it('blocks saving changed item quantities that are invalid', async () => {
+    mount(); edit(); await enter(); fireEvent.click(screen.getByRole('button', { name: 'Edit Items' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Quantity item 010' }), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' })); expect(mocks.itemSubmit).not.toHaveBeenCalled();
+  });
+  it('cancels manual item correction back to the staged PO result', async () => {
+    mount(); edit(); await enter(); fireEvent.click(screen.getByRole('button', { name: 'Edit Items' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Quantity item 010' }), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+    expect(screen.getByRole('cell', { name: '4' })).toBeInTheDocument(); expect(screen.getByRole('cell', { name: 'NEWMAT' })).toBeInTheDocument();
+  });
+  it('aborts pending PO reads when inline editing is cancelled', async () => {
+    let finish!: () => void; mocks.lookup.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; })); mount(); edit();
+    fireEvent.click(screen.getByRole('button', { name: 'Enter' })); expect(screen.getByText('Fetching PO details…')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel header edit' })); finish();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Vendor Code' })).toHaveValue('OLD'));
+    expect(mocks.itemSubmit).not.toHaveBeenCalled();
   });
 });

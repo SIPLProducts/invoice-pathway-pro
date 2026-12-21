@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,18 +6,23 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DmrHeaderFields } from './DmrHeaderFields';
 import { EditableItemsTable } from './EditableItemsTable';
-import { EditHeaderDialog } from './EditHeaderDialog';
+import { useSapItemsBatch } from '@/hooks/useSapItemsBatch';
+import { dmrWritableHeaderFields } from '@/lib/dmrEntryForm';
+import { buildChangedPayload } from '@/lib/changedPayload';
+import { dmrCombinedTarget, buildDmrCombinedBody } from '@/lib/dmrCombinedSave';
+import { alertError, alertSuccess } from '@/lib/alerts';
+import { recordReceiptEvent } from '@/lib/receiptHistory';
 import { MessageInfo } from './MessageInfo';
 import { ReceiptTypeCorrection } from './ReceiptTypeCorrection';
 import { useSapPoLookup } from '@/hooks/useSapPoLookup';
 import { dmrHeaderModel } from '@/lib/dmrHeader';
-import { getPath } from '@/lib/getPath';
+import { getPath, resolveKey } from '@/lib/getPath';
 import { mergeColumnsWithData, type SapApiSchema } from '@/lib/sapApiSchemas';
 import type { SapApi, FieldDef } from '@/lib/sapApisStore';
 import { receiptEditable } from '@/lib/receiptWorklist';
 import { rowInScope, scopeKey, useUserScope } from '@/lib/userScope';
 import { useWorkspaceEdits } from '@/lib/workspaceEdits';
-import { replaceDmrPo, poWritableFields, unsupportedPoFields } from '@/lib/dmrPoReplacement';
+import { replaceDmrPo, poWritableFields, poChanged } from '@/lib/dmrPoReplacement';
 
 type Row = Record<string, unknown>;
 export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editable, updateApi, itemUpdateApi, refresh }: {
@@ -26,8 +31,12 @@ export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editabl
 }) {
   const scope = useUserScope();
   const po = useSapPoLookup();
+  const batchSave = useSapItemsBatch(itemUpdateApi);
+  const saving = useRef(false);
   const [headerPatch, setHeaderPatch] = useState<Row>({});
   const [itemPatches, setItemPatches] = useState<Record<string, Row>>({});
+  const [verifiedPo, setVerifiedPo] = useState<string | null>(null);
+  const [itemEditing, setItemEditing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [revision, setRevision] = useState(0);
   const [issues, setIssues] = useState<string[]>([]);
@@ -36,25 +45,30 @@ export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editabl
   const baseModel = useMemo(() => dmrHeaderModel(headerFields, row, [], keyPath, schema.childKey), [headerFields, row, keyPath, schema.childKey]);
   const initialPo = String(baseModel.rows.flat().find(binding => binding.field.key === 'po_number')?.value ?? '');
   const [poNumber, setPoNumber] = useState(initialPo);
-  const canLookup = editable && receiptEditable(row) && rowInScope(row, scope);
-  const staged = useMemo(() => Object.fromEntries(items.map((item, index) => [index, itemPatches[String(getPath(item, 'item_no') ?? '')] ?? {}])), [items, itemPatches]);
+  const canEdit = editable && receiptEditable(row) && rowInScope(row, scope);
+  const canLookup = canEdit && editing && !batchSave.loading;
+  const staged = useMemo(() => Object.fromEntries(items.map((item, index) => [index, Object.fromEntries(Object.entries(itemPatches[String(getPath(item, 'item_no') ?? '')] ?? {}).filter(([key, value]) => poChanged(item[key], value)))])), [items, itemPatches]);
   const shownRow = { ...row, ...headerPatch };
   const shownItems = items.map((item, index) => ({ ...item, ...staged[index] }));
-  const model = dmrHeaderModel(headerFields, schema.childKey ? { ...shownRow, [schema.childKey]: shownItems } : shownRow, [], keyPath, schema.childKey);
+  const writeFields = dmrWritableHeaderFields(updateApi?.requestHeaderFields ?? [], /GateHeader/.test(updateApi?.endpoint ?? ''));
+  const model = dmrHeaderModel(headerFields, row, writeFields, keyPath, schema.childKey);
+  const initial = Object.fromEntries(model.editableFields.map(field => [field.key, String(row[field.key] ?? '')]));
+  const values = { ...initial, ...Object.fromEntries(Object.entries(headerPatch).map(([key, value]) => [key, String(value ?? '')])) };
+  const headerChanges = buildChangedPayload(model.editableFields, initial, values, row, { keyFields: [keyPath, 'gate_id'] });
+  const target = dmrCombinedTarget(updateApi, itemUpdateApi);
   const viewSchema = { ...schema, childColumns: mergeColumnsWithData(schema.childColumns ?? [], shownItems) };
-  const headerWrites = poWritableFields(updateApi?.requestHeaderFields ?? [], row, 'header');
   const itemWrites = Object.fromEntries(items.map((item, index) => [index, poWritableFields(itemUpdateApi?.requestItemFields ?? [], item, 'item').map(field => field.key)]));
-  const unsupported = [...unsupportedPoFields(headerPatch, updateApi?.requestHeaderFields ?? [], row, 'header'),
-    ...items.flatMap((item, index) => unsupportedPoFields(staged[index], itemUpdateApi?.requestItemFields ?? [], item, 'item'))];
-  const blocked = unsupported.length > 0;
-  const dirty = Object.keys(headerPatch).length > 0 || Object.values(itemPatches).some(patch => Object.keys(patch).length > 0);
-  useWorkspaceEdits(dirty, po.loading);
+  const unsupported = [...Object.keys(headerPatch).filter(key => !model.editableFields.some(field => field.key === key)),
+    ...items.flatMap((item, index) => Object.keys(staged[index]).filter(key => !itemWrites[index].includes(key) && !(itemUpdateApi?.requestItemFields ?? []).some(field => field.sendToSap !== false && resolveKey(item, field.key) === key)))];
+  const blocked = unsupported.length > 0 || Boolean(target.error);
+  const dirty = Object.keys(headerChanges).length > 0 || Object.values(staged).some(patch => Object.keys(patch).length > 0);
+  useWorkspaceEdits(dirty, po.loading || batchSave.loading);
   const workspace = scopeKey(scope);
   useEffect(() => () => po.reset(), [po.reset, workspace]);
   useEffect(() => {
-    if (dirty) return;
+    if (dirty || editing) return;
     setPoNumber(initialPo);
-  }, [initialPo, dirty]);
+  }, [initialPo, dirty, editing]);
   useEffect(() => {
     if (!po.lines.length || !canLookup) return;
     if (!rowInScope({ _items: po.lines }, scope)) {
@@ -62,14 +76,16 @@ export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editabl
       po.reset();
       return;
     }
-    const result = replaceDmrPo(row, items, po.lines, poNumber);
+    const result = replaceDmrPo(shownRow, shownItems, po.lines, poNumber);
     // A receipt keeps its original SAP item identifiers, including across refreshes.
     const ids = items.map(item => String(getPath(item, 'item_no') ?? ''));
     if (ids.some(id => !id) || new Set(ids).size !== ids.length) result.issues.push('Receipt items have missing or duplicate SAP item IDs.');
     setIssues(result.issues);
     if (result.issues.length) return;
-    setHeaderPatch(result.headerPatch);
-    setItemPatches(Object.fromEntries(items.map((_item, index) => [ids[index], result.itemPatches[index] ?? {}])));
+    setHeaderPatch(current => ({ ...current, ...result.headerPatch }));
+    setItemPatches(current => Object.fromEntries(items.map((_item, index) => [ids[index], { ...current[ids[index]], ...result.itemPatches[index] }])));
+    setVerifiedPo(poNumber.trim());
+    setItemEditing(false);
     setRevision(value => value + 1);
     // Apply only the completed lookup; source refreshes must not replay it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,15 +96,35 @@ export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editabl
     void po.lookup(poNumber);
   };
   const discard = () => {
+    setEditing(false); setItemEditing(false); setVerifiedPo(null);
     po.reset(); setHeaderPatch({}); setItemPatches({}); setIssues([]); setPoNumber(initialPo); setRevision(value => value + 1);
+  };
+  const save = async () => {
+    if (!canEdit || blocked || po.loading || saving.current || !dirty) return;
+    saving.current = true;
+    try {
+      if ((poNumber.trim() !== initialPo.trim() && verifiedPo !== poNumber.trim()) || (verifiedPo !== null && verifiedPo !== poNumber.trim())) throw new Error('Press Enter to fetch and verify the changed PO before saving.');
+      if (!rowInScope(shownRow, scope)) throw new Error('This DMR is outside the selected plant.');
+      const invalid = model.editableFields.find(field => headerPatch[field.key] !== undefined && ((field.required && !values[field.key]?.trim()) || (field.type === 'number' && !Number.isFinite(Number(values[field.key])))));
+      if (invalid) throw new Error(`Enter a valid ${invalid.label}.`);
+      const body = buildDmrCombinedBody(String(getPath(row, keyPath) ?? ''), headerChanges, items, staged);
+      if (!body.items.length && !Object.keys(body.header).length) return;
+      const result = await batchSave.submit(body, target.headers);
+      if (!result.ok) { await alertError('Update failed', result.error); return; }
+      discard(); refresh();
+      // Bookkeeping must never turn a successful SAP update into a retryable save.
+      void recordReceiptEvent(body.gateId, 'header_updated', { fields: Object.keys(body.header), lines: body.items.map(item => item.item_no) }).catch(() => undefined);
+      void alertSuccess('DMR updated', [{ label: 'DR ID', value: body.gateId }]);
+    } catch (error) { void alertError('Cannot save DMR', error instanceof Error ? error.message : String(error)); }
+    finally { saving.current = false; }
   };
   const poControl = <>
     <label htmlFor="change-dmr-po" className="block text-xs font-medium text-muted-foreground">PO / OBD Number</label>
-    <div className="grid min-w-0 grid-cols-4 items-center gap-1">
-      <Input id="change-dmr-po" aria-label="PO Number" value={poNumber} readOnly={!canLookup}
-        className="col-span-3 h-9 min-w-0 text-sm" onChange={event => { po.reset(); setIssues([]); setPoNumber(event.target.value); }}
+    <div className="flex min-w-0 items-center gap-1">
+      <Input id="change-dmr-po" aria-label="PO Number" value={poNumber} readOnly={!canLookup} disabled={batchSave.loading}
+        className="h-9 min-w-0 flex-1 text-sm" onChange={event => { po.reset(); setIssues([]); setPoNumber(event.target.value); const key = model.rows.flat().find(binding => binding.field.key === 'po_number')?.sourceKey; if (key) setHeaderPatch(current => ({ ...current, [key]: event.target.value })); }}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); lookup(); } }} />
-      <Button type="button" size="sm" variant="outline" className="h-9 min-w-0 w-full px-0 text-[11px]" disabled={!canLookup || po.loading}
+      <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 min-w-[56px] px-2 text-xs" disabled={!canLookup || po.loading}
         onClick={lookup} aria-label="Enter">{po.loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Enter'}</Button>
     </div>
     {po.loading && <p role="status" className="text-xs text-muted-foreground">Fetching PO details…</p>}
@@ -99,19 +135,20 @@ export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editabl
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle className="text-base">Receipt {String(getPath(row, keyPath) ?? '—')}</CardTitle>
-        {receiptEditable(row) ? <Button onClick={() => { if (canLookup) setEditing(true); }} disabled={!updateApi || !canLookup}>
+        {receiptEditable(row) ? <Button onClick={() => { if (canEdit) { setEditing(true); setRevision(value => value + 1); } }} disabled={!updateApi || !canEdit || editing || itemEditing}>
           <Pencil className="h-4 w-4" /> Edit & Update in SAP
         </Button> : <span className="text-xs text-muted-foreground">Locked — posted in SAP</span>}
       </CardHeader>
       <CardContent className="space-y-3">
-        <ReceiptTypeCorrection gateId={String(getPath(row, keyPath) ?? '')} editable={canLookup && !dirty} />
+        <ReceiptTypeCorrection gateId={String(getPath(row, keyPath) ?? '')} editable={canEdit && !dirty && !editing} />
         {issues.length > 0 && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">{issues.join(' ')}</div>}
-        {dirty && <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-3 text-sm">
-          <p className="flex-1">PO values replaced — unsaved. Use Edit & Update in SAP for the header and Edit Items for line items.</p>
-          <Button type="button" size="sm" variant="outline" onClick={discard}>Discard PO changes</Button>
+        {editing && <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-3 text-sm">
+          <p role="status" className="w-full sm:w-auto sm:flex-1">{Object.keys(headerChanges).length} header fields and {Object.values(staged).filter(patch => Object.keys(patch).length).length} items changed — unsaved.</p>
+          <Button type="button" variant="outline" disabled={batchSave.loading} onClick={discard}>Cancel header edit</Button>
+          <Button type="button" variant="success" disabled={blocked || !dirty || po.loading || batchSave.loading} onClick={save}>{batchSave.loading ? 'Saving…' : 'Save to SAP'}</Button>
         </div>}
-        {blocked && <MessageInfo summary="PO changes cannot be saved with the current SAP settings.">Unsupported fields: {[...new Set(unsupported)].join(', ')}. Configure these writable fields in SAP Settings or discard the PO changes.</MessageInfo>}
-        <DmrHeaderFields model={model} poControl={poControl} />
+        {blocked && editing && <MessageInfo summary="PO changes cannot be saved with the current SAP settings.">{target.error ?? `Unsupported fields: ${[...new Set(unsupported)].join(', ')}. Configure these writable fields in SAP Settings or cancel the edit.`}</MessageInfo>}
+        <DmrHeaderFields model={model} values={editing ? values : undefined} onChange={editing && !batchSave.loading ? (key, value) => setHeaderPatch(current => ({ ...current, [key]: value })) : undefined} poControl={editing ? poControl : undefined} />
         {!updateApi && <p className="text-xs text-muted-foreground">No Update Header API configured in SAP Settings.</p>}
       </CardContent>
     </Card>
@@ -119,13 +156,11 @@ export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editabl
       <CardHeader><CardTitle className="text-base">Line items</CardTitle></CardHeader>
       <CardContent>
         <EditableItemsTable key={revision} schema={viewSchema} parentRow={row} items={items}
-          itemUpdateApi={editable ? itemUpdateApi ?? undefined : undefined} stagedChanges={staged} stagedWritableKeys={itemWrites} saveBlocked={blocked}
+          itemUpdateApi={editable ? itemUpdateApi ?? undefined : undefined} stagedChanges={staged} stagedWritableKeys={itemWrites} saveBlocked={editing ? blocked || batchSave.loading : false} onEditingChange={setItemEditing}
+          coordinated={editing ? { onChange: (changes) => setItemPatches(Object.fromEntries(items.map((item, index) => [String(getPath(item, 'item_no') ?? ''), changes[index] ?? {}]))) } : undefined}
           onSaved={() => { setItemPatches({}); po.reset(); refresh(); }} />
         {!itemUpdateApi && <p className="mt-2 text-xs text-muted-foreground">No "Update Multiple DMR Line Items" API configured — set one in <Link to="/sap/settings" className="font-semibold text-primary hover:underline">SAP Settings</Link> to edit line items.</p>}
       </CardContent>
     </Card>}
-    {editable && editing && updateApi && <EditHeaderDialog api={updateApi} row={row} headerFields={headerFields}
-      initialChanges={headerPatch} extraUpdateFields={headerWrites} saveBlocked={blocked} onClose={() => setEditing(false)}
-      onSaved={() => { setHeaderPatch({}); po.reset(); refresh(); }} />}
   </>;
 }

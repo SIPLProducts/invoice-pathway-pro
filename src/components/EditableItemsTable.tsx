@@ -31,6 +31,7 @@ interface Props {
   parentRow: Record<string, unknown>;
   items: Record<string, unknown>[];
   itemUpdateApi?: SapApi;
+  previewChanges?: Record<number, Record<string, unknown>>;
   stagedChanges?: Record<number, Record<string, unknown>>;
   stagedWritableKeys?: Record<number, string[]>;
   saveBlocked?: boolean;
@@ -93,7 +94,7 @@ export function EditableItemsTable({
   items,
   itemUpdateApi,
   onSaved,
-  stagedChanges, stagedWritableKeys, saveBlocked = false, coordinated, onEditingChange,
+  previewChanges, stagedChanges, stagedWritableKeys, saveBlocked = false, coordinated, onEditingChange,
 }: Props) {
   const cols = schema.childColumns ?? [];
   const { submit, loading, proxyConfigured } = useSapItemsBatch(itemUpdateApi);
@@ -234,7 +235,7 @@ export function EditableItemsTable({
             {items.map((child, idx) => (
               <TableRow key={idx} aria-label={Object.keys(stagedChanges?.[idx] ?? {}).length ? `Item ${getPath(child, 'item_no') ?? idx + 1} — unsaved changes` : undefined} className={cn((changes[idx] || Object.keys(stagedChanges?.[idx] ?? {}).length) && "bg-primary/5")}>
                 {cols.map((c) => {
-                  const liveVal = getPath({ ...child, ...stagedChanges?.[idx] }, c.path);
+                  const liveVal = getPath({ ...child, ...previewChanges?.[idx], ...stagedChanges?.[idx] }, c.path);
                   const t = effectiveType(c, liveVal);
                   const isKey = KEY_COLS.has(c.path) || ["gateid", "itemno", "poitem", "ponumber"].includes(nk(c.path));
                   const isReadOnly = isReadOnlyCol(c.path);
@@ -281,6 +282,7 @@ export function EditableItemsTable({
                       )}
                     >
                       {formatCell(liveVal, c)}
+                      {Object.prototype.hasOwnProperty.call(previewChanges?.[idx] ?? {}, resolveKey(child, c.path)) && <span className="ml-1 text-[10px] text-muted-foreground">{" "}(preview only)</span>}
                     </TableCell>
                   );
                 })}

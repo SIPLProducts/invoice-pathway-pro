@@ -93,10 +93,10 @@ describe('Change DMR inline header and combined save', () => {
     expect(screen.getByRole('textbox', { name: 'PO / OBD Number' })).toHaveValue('OLD'); expect(screen.getByRole('cell', { name: 'OLDMAT' })).toBeInTheDocument();
     expect(screen.queryByRole('row', { name: /unsaved changes/ })).not.toBeInTheDocument(); expect(mocks.itemSubmit).not.toHaveBeenCalled();
   });
-  it('saves header-only inline changes in one batch', async () => {
-    mount(); edit(); fireEvent.change(screen.getByRole('textbox', { name: 'DC/Invoice Number' }), { target: { value: 'EDIT' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' })); await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
-    expect(mocks.itemSubmit.mock.calls[0][0]).toEqual({ gateId: '20070001', header: { InvoiceNo: 'EDIT' }, items: [] });
+  it('saves header-only inline changes without an item batch API', async () => {
+    mount({itemUpdateApi: null}); edit(); fireEvent.change(screen.getByRole('textbox', { name: 'DC/Invoice Number' }), { target: { value: 'EDIT' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' })); await waitFor(() => expect(mocks.headerSubmit).toHaveBeenCalledTimes(1));
+    expect(mocks.headerSubmit.mock.calls[0][1]).toEqual({ InvoiceNo: 'EDIT' }); expect(mocks.itemSubmit).not.toHaveBeenCalled();
   });
   it('retains independent item-only edit and save', async () => {
     mount(); fireEvent.click(screen.getByRole('button', { name: 'Edit Items' }));
@@ -104,12 +104,34 @@ describe('Change DMR inline header and combined save', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save All to SAP' })); await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
     expect(mocks.itemSubmit.mock.calls[0][0]).toEqual({ gateId: '20070001', items: [{ item_no: '010', Quantity: 5, Unit: 'EA' }] });
   });
+  it('previews unconfigured OpenQty without blocking supported changes or writing it', async () => {
+    mocks.lines[0].OpenQty = 10;
+    mount({ row: { ...row, _Item: [{ ...row._Item[0], OpenQty: 2 }] } }); edit(); await enter();
+    expect(screen.getByText(/Open Qty refreshed for preview only/)).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: '10 (preview only)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save to SAP' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' })); await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
+    expect(mocks.itemSubmit.mock.calls[0][0].items[0]).not.toHaveProperty('OpenQty');
+    expect(screen.queryByText(/Open Qty refreshed for preview only/)).not.toBeInTheDocument();
+  });
+  it('sends explicitly configured OpenQty under the actual SAP key', async () => {
+    mocks.lines[0].OpenQty = 10;
+    mount({ row: { ...row, _Item: [{ ...row._Item[0], OpenQty: 2 }] }, itemUpdateApi: { ...batch, requestItemFields: [...batch.requestItemFields!, f('open_quantity','number')] } }); edit(); await enter();
+    expect(screen.queryByText(/Open Qty refreshed for preview only/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' })); await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
+    expect(mocks.itemSubmit.mock.calls[0][0].items[0].OpenQty).toBe(10);
+  });
+  it('Cancel discards reference previews and writable drafts together', async () => {
+    mocks.lines[0].OpenQty = 10; mount({ row: { ...row, _Item: [{ ...row._Item[0], OpenQty: 2 }] } }); edit(); await enter();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel header edit' }));
+    expect(screen.queryByText(/preview only/)).not.toBeInTheDocument(); expect(screen.getByRole('cell', { name: '2' })).toBeInTheDocument(); expect(mocks.itemSubmit).not.toHaveBeenCalled();
+  });
   it('blocks unsupported reference changes and incompatible target services', async () => {
     mount({ itemUpdateApi: { ...batch, requestItemFields: [] } }); edit(); await enter();
     expect(screen.getByRole('button', { name: 'Save to SAP' })).toBeDisabled(); expect(mocks.itemSubmit).not.toHaveBeenCalled();
   });
-  it('blocks cross-service save without splitting header and items', () => {
-    mount({ itemUpdateApi: { ...batch, endpoint: '/sap/other/0001/$batch' } }); edit();
+  it('blocks cross-service save without splitting header and items', async () => {
+    mount({ itemUpdateApi: { ...batch, endpoint: '/sap/other/0001/$batch' } }); edit(); await enter();
     fireEvent.change(screen.getByRole('textbox', { name: 'DC/Invoice Number' }), { target: { value: 'EDIT' } });
     expect(screen.getByRole('button', { name: 'Save to SAP' })).toBeDisabled();
   });

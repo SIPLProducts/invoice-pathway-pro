@@ -81,7 +81,7 @@ export function replaceDmrPo(header: Row, items: Row[], lines: Row[], poNumber: 
 export function poWritableFields(fields: FieldDef[], row: Row, kind: 'header' | 'item'): FieldDef[] {
   const names = kind === 'header' ? headerNames : itemNames;
   return Object.keys(row).flatMap(key => {
-    if (!names.includes(poFieldName(key))) return [];
+    if (!names.includes(poFieldName(key)) || keyOf(row, poFieldName(key)) !== key) return [];
     const matches = fields.filter(field => field.sendToSap !== false && (kind !== 'header' || field.showInForm !== false) && poFieldName(field.key) === poFieldName(key));
     return matches.length === 1 ? [{ ...matches[0], key, type: typeof row[key] === 'number' ? 'number' as const : matches[0].type }] : [];
   });
@@ -89,4 +89,17 @@ export function poWritableFields(fields: FieldDef[], row: Row, kind: 'header' | 
 export function unsupportedPoFields(patch: Row, fields: FieldDef[], row: Row, kind: 'header' | 'item'): string[] {
   const allowed = new Set(poWritableFields(fields, row, kind).map(field => field.key));
   return Object.keys(patch).filter(key => !allowed.has(key));
+}
+
+/** Only unconfigured Open Qty is preview-only; other unsupported changes still block. */
+export function splitPoItemRefresh(patch: Row, fields: FieldDef[], row: Row) {
+  const writable = new Set(poWritableFields(fields, row, 'item').map(field => field.key));
+  const write: Row = {};
+  const preview: Row = {};
+  for (const [key, value] of Object.entries(patch)) {
+    const matches = fields.filter(field => field.sendToSap !== false && poFieldName(field.key) === poFieldName(key));
+    if (poFieldName(key) === 'openquantity' && !writable.has(key) && matches.length === 0 && Object.keys(row).filter(candidate => poFieldName(candidate) === 'openquantity').length === 1) preview[key] = value;
+    else write[key] = value;
+  }
+  return { write, preview };
 }

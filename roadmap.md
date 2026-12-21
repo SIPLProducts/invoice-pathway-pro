@@ -1,3 +1,9 @@
+# Change DMR reference-only save fix
+- [x] Reproduce OpenQty blocking with simulated SAP responses and zero writes.
+- [x] Separate reference previews and enable save-mode-specific validation.
+- [x] 98 focused tests passed. Signed-in simulated desktop/phone checks reproduced and fixed OpenQty blocking, verified excluded preview-only values, configured writable OpenQty, one combined save, failure retention, Cancel, refresh and header-only PATCH. Screenshots reviewed; build OK; no real SAP writes.
+- [ ] Production deployment and real SAP acceptance require operator access.
+
 # Inline Change DMR combined save
 - [x] Enable inline header Edit and PO lookup with visible item drafts.
 - [x] Save coordinated header/items atomically with configured target checks.

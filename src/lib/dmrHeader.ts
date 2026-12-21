@@ -60,13 +60,15 @@ export function dmrHeaderModel(configured: FieldDef[], row: Row, updateFields: F
         if (unique.length === 1 && values.every((part) => part !== undefined && part !== null && String(part).trim() !== "")) value = unique[0];
       }
     }
-    return { field, sourceKey, value };
+    return { field: norm(field.key) === "gateid" ? { ...field, label: "DR ID" } : field, sourceKey, value };
   };
   const rows = layout.rows.map((fields) => fields.map(bind));
   const extras = layout.extras.filter((field) => !isEntryTypeField(field.key)).map(bind);
   const amounts = layout.headerFields.filter((field) => GATE_AMOUNT_KEYS.some((key) => key === field.key)).map(bind);
   const totalKey = dmrHeaderKey(row, "TotalInvoiceValue");
   if (totalKey) used.add(totalKey);
+  const totalAmountKey = dmrHeaderKey(row, "TotalAmount");
+  if (totalAmountKey) used.add(totalAmountKey);
   const readonly = new Set(["gateid", norm(keyField), "createdat", "createdby", "lastchangedat", "lastchangedby", "locallastchangedat", "gatestatus"]);
   const editableFields: FieldDef[] = [];
   for (const field of updateFields) {
@@ -81,7 +83,7 @@ export function dmrHeaderModel(configured: FieldDef[], row: Row, updateFields: F
   const additional = Object.entries(row)
     .filter(([key, value]) => !isEntryTypeField(key) && !used.has(key) && !key.startsWith("@") && key !== "SAP__Messages" && (value === null || typeof value !== "object"))
     .map(([key, value]) => ({ field: { key, label: key, type: "string" as const }, sourceKey: key, value }));
-  return { rows, extras, amounts, additional, total: totalKey ? row[totalKey] : undefined, editableFields };
+  return { rows, extras, amounts, additional, total: totalKey ? row[totalKey] : undefined, totalAmount: totalAmountKey ? row[totalAmountKey] : undefined, editableFields };
 }
 
 export type DmrHeaderModel = ReturnType<typeof dmrHeaderModel>;

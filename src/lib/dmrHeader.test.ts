@@ -38,6 +38,15 @@ describe("saved DMR headers", () => {
     expect(model.rows.flat().find((part) => part.field.key === "po_number")?.value).toBeUndefined();
     expect(model.rows.flat().find((part) => part.field.key === "invoice_no")?.value).toBeUndefined();
     expect(model.total).toBeUndefined();
+    expect(model.totalAmount).toBeUndefined();
+  });
+  it.each(["TotalAmount", "total_amount"])("reads saved %s exactly, including zero, without replacing it with a calculation", (key) => {
+    const model = dmrHeaderModel(configured, { ...row, [key]: "0" });
+    expect(model.totalAmount).toBe("0");
+    expect(model.additional.some(binding => binding.sourceKey === key)).toBe(false);
+  });
+  it("does not guess ambiguous total amount fields", () => {
+    expect(dmrHeaderModel(configured, { TOTAL_AMOUNT: 17, totalamount: 19 }).totalAmount).toBeUndefined();
   });
   it("allows only existing configured update fields, excluding keys and missing properties", () => {
     const model = dmrHeaderModel(configured, row, [field("gate_id"), field("sgst", "number"), field("invoice_date"), { ...field("mode_of_transport"), sendToSap: false }]);

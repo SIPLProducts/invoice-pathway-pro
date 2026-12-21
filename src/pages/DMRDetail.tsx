@@ -38,7 +38,7 @@ export default function DMRDetail() {
     {!selectedApi ? <div className="text-sm text-muted-foreground">No Get DMR API configured. <Link to="/sap/settings" className="text-primary">SAP Settings</Link></div>
       : proxy.loading ? <div role="status" className="flex items-center gap-2 py-8 text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Loading DMR…</div>
       : proxy.error ? <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">{proxy.error.message}</div>
-      : !row ? <div role="status" className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">Gate ID "{id}" not found in SAP.</div>
+      : !row ? <div role="status" className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">DR ID "{id}" not found in SAP.</div>
       : <div className="space-y-4">
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">

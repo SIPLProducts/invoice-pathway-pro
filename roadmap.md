@@ -1,3 +1,8 @@
+# Change and Display DMR totals and identifiers
+- [x] Show saved Total Amount in both receipt screens and rename visible Gate ID/Gate No to DR ID.
+- [x] 50 focused tests passed; signed-in simulated desktop/phone checks confirmed Change/Display totals, DR ID, preserved zero/missing values, no SAP writes or runtime errors; screenshots reviewed and preview build OK. Real SAP response contents are unverified.
+- [ ] Production frontend rollout requires operator server access.
+
 # Approval Hierarchy shared plants
 - [x] Share active registered plant choices with the user popup, independent of SAP reads.
 - [x] Refresh after user-popup plant registration and preserve hierarchy/approver safeguards.

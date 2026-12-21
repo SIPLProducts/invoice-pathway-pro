@@ -5,13 +5,20 @@ import DMRUpdate from '@/pages/DMRUpdate';
 import DMRDetail from '@/pages/DMRDetail';
 import type { SapApi } from '@/lib/sapApisStore';
 vi.mock('@/components/ReceiptTypeCorrection', () => ({ ReceiptTypeCorrection: () => null }));
+vi.mock('@/integrations/supabase/client', () => {
+  const chain: Record<string, unknown> = {};
+  for (const method of ['select', 'order', 'eq', 'neq', 'upsert', 'delete', 'on', 'subscribe']) chain[method] = () => chain;
+  chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve);
+  return { supabase: { from: () => chain, channel: () => chain, removeChannel: vi.fn() } };
+});
 
 const endpoint = '/sap/opu/odata4/sap/zsb_gate_entry_o4/srvd_a2x/sap/zsd_gate_entry/0001/GateHeader?$expand=_Item';
 const api = { name: 'Get DMR List', endpoint, method: 'GET', status: 'Active', rowKey: 'GateId', childKey: '_Item', baseUrl: 'https://sap.example.test', responseHeaderFields: [{ key: 'GateId', label: 'Gate ID', type: 'string' }] } as SapApi;
 vi.mock('@/hooks/useGateApis', () => ({ useGateApis: () => ({ apis: [api], selectedApi: api, updateApi: null, itemUpdateApi: null }) }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ can: () => true }) }));
 vi.mock('@/lib/sapConnection', () => ({ ensureSapConnectionLoaded: vi.fn(), getSapConnection: () => ({ middlewareUrl: 'http://localhost:8080' }), useSapConnection: () => ({ middlewareUrl: 'http://localhost:8080' }) }));
-vi.mock('@/lib/userScope', () => ({ useUserScope: () => null, scopeKey: () => '', scopeRows: (rows: unknown[]) => rows }));
+vi.mock('@/lib/userScope', () => ({ useUserScope: () => null, rowInScope: () => true, scopeKey: () => '', scopeRows: (rows: unknown[]) => rows }));
+vi.mock('@/hooks/useSapPoLookup', () => ({ useSapPoLookup: () => ({ lines: [], loading: false, ready: false, error: null, notFound: false, reset: vi.fn(), lookup: vi.fn() }) }));
 vi.mock('@/lib/sapSession', () => ({ useSapSession: () => null, getSapSessionHeaders: () => ({}), markSapSessionActive: vi.fn(), markSapSessionExpired: vi.fn() }));
 vi.mock('@/lib/sapCallLog', () => ({ logTag: () => ({}) }));
 vi.mock('@/lib/receiptUpdates', () => ({ useReceiptUpdates: vi.fn() }));
@@ -35,7 +42,7 @@ describe('complete configured DMR screen reads', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     if (path === '/dmr/update') {
       await waitFor(() => expect(screen.getByRole('button', { name: 'Fetch' })).toBeDisabled());
-      fireEvent.change(screen.getByLabelText('Gate ID'), { target: { value: '2007260125' } });
+      fireEvent.change(screen.getByLabelText('DR ID'), { target: { value: '2007260125' } });
       await waitFor(() => expect(screen.getByRole('button', { name: 'Fetch' })).toBeEnabled());
       pages(); fireEvent.click(screen.getByRole('button', { name: 'Fetch' }));
     }

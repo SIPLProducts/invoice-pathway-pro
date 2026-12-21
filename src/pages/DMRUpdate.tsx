@@ -53,7 +53,7 @@ export default function DMRUpdate() {
 
   return (
     <>
-      <PageHeader title="Change DMR" description="Enter a Gate ID to load the DMR from SAP, then edit and update it." />
+      <PageHeader title="Change DMR" description="Enter a DR ID to load the DMR from SAP, then edit and update it." />
       {!selectedApi ? (
         <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
           No Get DMR API configured. Open <Link to="/sap/settings" className="font-semibold text-primary hover:underline">SAP Settings</Link>.
@@ -63,7 +63,7 @@ export default function DMRUpdate() {
           <Card>
             <CardContent className="flex flex-wrap items-end gap-3 pt-6">
               <div className="w-64">
-                <label className="text-sm font-medium" htmlFor="gate-id">Gate ID</label>
+                <label className="text-sm font-medium" htmlFor="gate-id">DR ID</label>
                 <Input id="gate-id" value={gateId} onChange={(e) => setGateId(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && fetchGate()} placeholder="e.g. 1000000001" />
               </div>
@@ -75,7 +75,7 @@ export default function DMRUpdate() {
 
           {proxy.error && <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">{proxy.error.message}</div>}
           {query && searched && !proxy.loading && !proxy.error && !found && (
-            <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">Gate ID "{query}" not found in SAP.</div>
+            <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">DR ID "{query}" not found in SAP.</div>
           )}
 
           {found && schema && <ChangeDmrPoReceipt key={`${query}:${fetchVersion}`} row={found} schema={schema}

@@ -82,6 +82,10 @@ export function DmrHeaderFields({ model, values, onChange, poControl }: {
           <Input aria-label="Total Invoice Value" readOnly value={text(model.total)} className="h-9 text-right font-mono" />
         </div>
         {model.amounts.map(binding => renderField(binding))}
+        <div className="space-y-1 border-t pt-3">
+          <label className="block text-xs font-medium text-muted-foreground">Total Amount</label>
+          <Input aria-label="Total Amount" readOnly value={text(model.totalAmount)} className="h-9 text-right font-mono font-semibold" />
+        </div>
       </aside>
     </div>
     {model.additional.length > 0 && <section className="space-y-3 border-t pt-4" aria-label="Additional SAP header fields">

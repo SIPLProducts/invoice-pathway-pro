@@ -38,7 +38,7 @@ function mount(path = "/dmr/update") {
   </Routes></MemoryRouter>);
 }
 async function fetchDmr() {
-  fireEvent.change(screen.getByLabelText("Gate ID"), { target: { value: "1000260001" } });
+  fireEvent.change(screen.getByLabelText("DR ID"), { target: { value: "1000260001" } });
   fireEvent.click(screen.getByRole("button", { name: "Fetch" }));
   await screen.findByRole("textbox", { name: "DC/Invoice Number" });
 }
@@ -55,6 +55,17 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("saved DMR Change and Display", () => {
+  it.each(["/dmr/update", "/dmr/1000260001"])("shows the saved Total Amount read-only on %s without writes", async (path) => {
+    mocks.rows[0] = { ...mocks.rows[0], TotalInvoiceValue: "48022.03", TotalAmount: "56666.00" };
+    mount(path);
+    if (path === "/dmr/update") await fetchDmr();
+    expect(screen.getByRole("textbox", { name: "Total Amount" })).toHaveValue("56666.00");
+    expect(screen.getByRole("textbox", { name: "Total Amount" })).toHaveAttribute("readonly");
+    expect(screen.getByRole("textbox", { name: "Total Invoice Value" })).toHaveValue("48022.03");
+    expect(screen.getAllByRole("textbox", { name: "DR ID" }).some(input => input.getAttribute("readonly") !== null)).toBe(true);
+    expect(screen.queryByLabelText("Gate No")).not.toBeInTheDocument();
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
   it("saves Remarks through a GateHeader API with separate proxy update address and older saved fields", async () => {
     const previousFields = updateApi.requestHeaderFields;
     const previousEndpoint = updateApi.endpoint;

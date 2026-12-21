@@ -23,6 +23,14 @@ export function moveColumnFirst(columns: ColumnDef[], path: string): ColumnDef[]
   return [columns[index], ...columns.slice(0, index), ...columns.slice(index + 1)];
 }
 
+export function renameDmrDisplayColumns(columns: ColumnDef[]): ColumnDef[] {
+  const labels: Record<string, string> = { gateid: "DR ID", gatestatus: "DR Status" };
+  return columns.map((column) => {
+    const header = labels[column.path.replace(/_/g, "").toLowerCase()];
+    return header ? { ...column, header } : column;
+  });
+}
+
 export interface SapApiSchema {
   id: string;
   label: string;

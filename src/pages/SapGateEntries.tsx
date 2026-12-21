@@ -33,7 +33,7 @@ import { getPath } from "@/lib/getPath";
 import { Badge } from "@/components/ui/badge";
 import { SapLiveTable } from "@/components/SapLiveTable";
 import { EditHeaderDialog } from "@/components/EditHeaderDialog";
-import { buildSchemaFromApi, moveColumnFirst } from "@/lib/sapApiSchemas";
+import { buildSchemaFromApi, moveColumnFirst, renameDmrDisplayColumns } from "@/lib/sapApiSchemas";
 import { useGateApis } from "@/hooks/useGateApis";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -94,7 +94,8 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
     () => {
       if (!selectedApi) return null;
       const schema = buildSchemaFromApi(selectedApi);
-      return { ...schema, columns: [{ header: "Type", path: "receipt_type" }, ...moveColumnFirst(schema.columns.filter(dmrColumnVisible), "gate_status")] };
+      const columns = renameDmrDisplayColumns(moveColumnFirst(schema.columns.filter(dmrColumnVisible), "gate_status"));
+      return { ...schema, columns: [{ header: "Type", path: "receipt_type" }, ...columns] };
     },
     [selectedApi, dmrColumnVisible],
   );

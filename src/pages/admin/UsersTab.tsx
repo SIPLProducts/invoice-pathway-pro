@@ -32,7 +32,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { callAdmin, type PlantRow, type RoleRow, type UserRow } from "@/lib/rbac";
 import { useDmrPlants } from '@/hooks/useDmrPlants';
-import { dmrPlantOptions } from '@/lib/dmrPlants';
+import { adminPlantOptions, mergeRegisteredPlants } from '@/lib/dmrPlants';
 import { collectPlantRoles, retainPlantRoles, retainSelectedRoles, selectedPlantRolePairs, userPlantLabel, type RolesByPlant } from "@/lib/userPlantRoles";
 import { DmrPlantSourceStatus } from '@/components/DmrPlantSourceStatus';
 import { ManualUserPlantEntry } from '@/components/ManualUserPlantEntry';
@@ -94,10 +94,10 @@ export function UsersTab({ users, plants, roles, loading, reload }: Props) {
   const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
   const [manualPlants, setManualPlants] = useState<PlantRow[]>([]);
   const [plantBusy, setPlantBusy] = useState(false);
-  const registeredPlants = [...new Map([...manualPlants, ...plants, ...(source.data?.plants ?? [])].map(p => [p.id, p])).values()];
-  const availableCodes = [...new Set([...(source.sourceError ? [] : source.data?.codes ?? []), ...registeredPlants.filter(p => p.status === 'active' && !p.deleted_at).map(p => p.code)])];
-  const plantOptions = dmrPlantOptions(availableCodes, registeredPlants, form.plant_ids);
-  const plantFilterOptions = dmrPlantOptions(availableCodes, registeredPlants, users.flatMap(u => u.plants.map(p => p.plant_id)));
+  const registeredPlants = mergeRegisteredPlants(plants, manualPlants);
+  const availableCodes = source.sourceError ? [] : source.data?.codes ?? [];
+  const plantOptions = adminPlantOptions(availableCodes, registeredPlants, form.plant_ids);
+  const plantFilterOptions = adminPlantOptions(availableCodes, registeredPlants, users.flatMap(u => u.plants.map(p => p.plant_id)));
 
   const changeField = (key: keyof FormState, value: string) => {
     setForm((previous) => ({ ...previous, [key]: value }));

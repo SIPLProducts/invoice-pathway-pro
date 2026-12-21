@@ -10,7 +10,7 @@ import type { PlantRow, RoleRow } from '@/lib/rbac';
 import { toast } from 'sonner';
 import { ArrowUp, ArrowDown, Plus, Trash2, RefreshCw } from 'lucide-react';
 import { useDmrPlants } from '@/hooks/useDmrPlants';
-import { dmrPlantOptions } from '@/lib/dmrPlants';
+import { adminPlantOptions } from '@/lib/dmrPlants';
 import { DmrPlantSourceStatus } from '@/components/DmrPlantSourceStatus';
 import { MessageInfo } from '@/components/MessageInfo';
 import { loadApprovalPostingConfigs, saveApprovalPostingConfigs, postingRouteChoices, setPostingRoute } from '@/lib/approvalPostingConfig';
@@ -19,12 +19,12 @@ import { receiptPostingTargetOptions } from '@/lib/receiptPostingTarget';
 import { confirmAction } from '@/lib/alerts';
 import { loadPlantApprovalPeople, type PlantApprovalPeople } from '@/lib/approvalPeople';
 import { approvalUserChoices, assignmentValue, assignmentsFromSnapshot, canSaveApprovalAssignments, type ApprovalAssignment } from '@/lib/approvalAssignments';
-export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:RoleRow[]}) {
+export function ApprovalHierarchyTab({plants,roles,plantsLoading=false,plantsError=''}:{plants:PlantRow[];roles:RoleRow[];plantsLoading?:boolean;plantsError?:string}) {
  const {can}=useAuth();
  const source=useDmrPlants();
  const [existingPlantIds,setExistingPlantIds]=useState<string[]>([]);
  useEffect(()=>{let cancelled=false;supabase.from('approval_hierarchies').select('plant_id').then(({data,error})=>{if(!cancelled&&!error)setExistingPlantIds((data??[]).map(x=>x.plant_id));});return()=>{cancelled=true;};},[]);
- const options=source.sourceError?[]:dmrPlantOptions(source.data?.codes??[],source.data?.plants??plants,existingPlantIds);
+ const options=adminPlantOptions(source.sourceError?[]:source.data?.codes??[],plants,existingPlantIds);
  const [plant,setPlant]=useState('');const [type,setType]=useState('DMR');const [steps,setSteps]=useState<ApprovalAssignment[]>([]);
  const [savedHierarchy,setSavedHierarchy]=useState(false);
  const [hierarchyVersion,setHierarchyVersion]=useState(0);
@@ -63,8 +63,8 @@ export function ApprovalHierarchyTab({plants,roles}:{plants:PlantRow[];roles:Rol
  async function removeLevel(i:number){setBusy(true);try{if(await confirmAction('Are you sure you want to delete this level?',`Level ${i+1} will be removed from this form. Save hierarchy to apply the change.`,'Yes, delete','danger'))setSteps(old=>old.filter((_,j)=>j!==i));}finally{setBusy(false);}}
  const postingSelectionError=postingRows.some(row=>{const choices=postingRouteChoices(row);return !choices.manual_enabled&&!choices.automatic_enabled;});
  const choices=approvalUserChoices(roles,people);
- const locked=loading||busy||source.loading||!!source.sourceError||!options.some(p=>p.id===plant&&!p.disabled)||!can('approval_hierarchies','edit');
- return <div className="max-w-3xl space-y-4"><DmrPlantSourceStatus loading={source.loading} error={source.sourceError} refresh={source.refresh} allowSync/><div className="flex flex-wrap gap-3"><Select value={plant} onValueChange={setPlant} disabled={busy||source.loading||!!source.sourceError}><SelectTrigger aria-label="Hierarchy plant" className="w-64 max-w-full"><SelectValue placeholder="Select plant"/></SelectTrigger><SelectContent>{options.map(p=><SelectItem key={p.value} value={p.value} disabled={p.disabled&&!p.historical}>{p.label}</SelectItem>)}</SelectContent></Select><Select value={type} onValueChange={setType} disabled={busy}><SelectTrigger aria-label="Hierarchy receipt type" className="w-32"><SelectValue/></SelectTrigger><SelectContent>{['DMR','DSR','DER'].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
+ const locked=loading||busy||plantsLoading||!!plantsError||!options.some(p=>p.id===plant&&!p.disabled)||!can('approval_hierarchies','edit');
+ return <div className="max-w-3xl space-y-4"><DmrPlantSourceStatus loading={source.loading} error={source.sourceError} refresh={source.refresh} allowSync/><div className="flex flex-wrap gap-3"><Select value={plant} onValueChange={setPlant} disabled={busy||plantsLoading||!!plantsError}><SelectTrigger aria-label="Hierarchy plant" className="w-64 max-w-full"><SelectValue placeholder="Select plant"/></SelectTrigger><SelectContent>{options.map(p=><SelectItem key={p.value} value={p.value} disabled={p.disabled&&!p.historical}>{p.label}</SelectItem>)}</SelectContent></Select><Select value={type} onValueChange={setType} disabled={busy}><SelectTrigger aria-label="Hierarchy receipt type" className="w-32"><SelectValue/></SelectTrigger><SelectContent>{['DMR','DSR','DER'].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
  {plant&&<div className="flex flex-wrap items-center gap-2">{peopleError&&<p role="alert" className="text-sm text-destructive">{peopleError}</p>}<Button size="icon" variant="outline" title="Refresh approver details" aria-label="Refresh approver details" disabled={peopleLoading||busy} onClick={()=>setPeopleVersion(v=>v+1)}><RefreshCw className="h-4 w-4"/></Button></div>}
  {loading?<p role="status">Loading hierarchy…</p>:error?<p role="alert">{error}</p>:<ol className="space-y-4">{steps.map((step,i)=>{
   const selected=choices.find(x=>x.roleId===step.roleId&&x.userId===step.userId);

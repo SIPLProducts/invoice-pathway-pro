@@ -1,3 +1,9 @@
+# Approval Hierarchy shared plants
+- [x] Share active registered plant choices with the user popup, independent of SAP reads.
+- [x] Refresh after user-popup plant registration and preserve hierarchy/approver safeguards.
+- [x] 85 focused tests passed; signed-in simulated desktop/phone flow verified user-popup registration → hierarchy without reload, eligible chain/exact saved IDs, SAP failure availability, registered-read failure blocking and retry. Screenshots reviewed, zero runtime errors or real writes; preview build OK. Admin membership was simulated; real account permissions remain unchanged.
+- [ ] Production frontend rollout requires operator server access.
+
 # Change DMR PO replacement
 - [x] Add adjacent Enter and safe PO-to-receipt replacement.
 - [x] Carry unsaved changes into configured header/item updates without losing source identities.

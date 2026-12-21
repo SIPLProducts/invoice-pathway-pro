@@ -10,14 +10,13 @@ import { UsersTab } from "@/pages/admin/UsersTab";
 import { RolesTab } from "@/pages/admin/RolesTab";
 import { PermissionsTab } from "@/pages/admin/PermissionsTab";
 import { ApprovalHierarchyTab } from "@/pages/admin/ApprovalHierarchyTab";
+import { useRegisteredAdminPlants } from '@/hooks/useRegisteredAdminPlants';
 import {
   fetchPermissions,
-  fetchPlants,
   fetchRoles,
   fetchScreens,
   fetchUsers,
   type PermissionRow,
-  type PlantRow,
   type RoleRow,
   type ScreenRow,
   type UserRow,
@@ -29,7 +28,6 @@ export default function Admin() {
   const requestedTab = params.get("tab");
 
   const [users, setUsers] = useState<UserRow[]>([]);
-  const [plants, setPlants] = useState<PlantRow[]>([]);
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [screens, setScreens] = useState<ScreenRow[]>([]);
   const [permissions, setPermissions] = useState<PermissionRow[]>([]);
@@ -39,23 +37,23 @@ export default function Admin() {
   const canRoles = can("role_management");
   const canPermissions = can("screen_permissions");
   const canHierarchies = can("approval_hierarchies");
+  const registered = useRegisteredAdminPlants(!authLoading && (canUsers || canRoles || canPermissions || canHierarchies));
+  const plants = registered.plants;
   const allowedTabs = {users:canUsers,roles:canRoles,permissions:canPermissions,approvals:canHierarchies};
   const tab = requestedTab ?? Object.entries(allowedTabs).find(([,allowed]) => allowed)?.[0] ?? 'users';
   const tabAllowed = allowedTabs[tab as keyof typeof allowedTabs] ?? false;
-  useBrandLoading(tabAllowed && loading, "Loading user management…");
+  useBrandLoading(tabAllowed && (loading || registered.loading), "Loading user management…");
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [u, p, r, s, perms] = await Promise.all([
+      const [u, r, s, perms] = await Promise.all([
         canUsers ? fetchUsers(true) : Promise.resolve([]),
-        fetchPlants(),
         fetchRoles(),
         fetchScreens(),
         fetchPermissions(),
       ]);
       setUsers(u);
-      setPlants(p);
       setRoles(r);
       setScreens(s);
       setPermissions(perms);
@@ -90,7 +88,7 @@ export default function Admin() {
 
         {canUsers && (
           <TabsContent value="users" className="mt-5">
-            <UsersTab users={users} plants={plants} roles={roles} loading={loading} reload={load} />
+            <UsersTab users={users} plants={plants} roles={roles} loading={loading || registered.loading} reload={() => { registered.refresh(); void load(); }} />
           </TabsContent>
         )}
         {canRoles && (
@@ -109,7 +107,8 @@ export default function Admin() {
             />
           </TabsContent>
         )}
-        {canHierarchies && <TabsContent value="approvals" className="mt-5"><ApprovalHierarchyTab plants={plants} roles={roles} /></TabsContent>}
+        {registered.error && <p role="alert" className="mt-4 text-sm text-destructive">Registered plants unavailable: {registered.error} <button type="button" className="underline" onClick={registered.refresh}>Retry registered plants</button></p>}
+        {canHierarchies && <TabsContent value="approvals" className="mt-5"><ApprovalHierarchyTab plants={plants} roles={roles} plantsLoading={registered.loading} plantsError={registered.error} /></TabsContent>}
       </Tabs>
     </>
   );

@@ -14,6 +14,15 @@ export function extractDmrPlants(rows: Record<string, unknown>[], path: string):
   return [...new Set(rows.map(row => plantCode(getPath(row, path))).filter(Boolean))].sort((a,b) => a.localeCompare(b));
 }
 export type DmrPlantOption = { value: string; id?: string; code: string; label: string; disabled: boolean; historical: boolean };
+/** Later groups are fresher; preserve distinct IDs so duplicate codes remain ambiguous. */
+export function mergeRegisteredPlants(...groups: PlantRow[][]): PlantRow[] {
+  return [...new Map(groups.flat().map(p => [p.id, p])).values()];
+}
+/** Admin choices include registered plants before their first SAP receipt exists. */
+export function adminPlantOptions(codes: string[], plants: PlantRow[], retainedIds: string[] = []): DmrPlantOption[] {
+  const available = [...new Set([...codes, ...plants.filter(p => p.status === 'active' && !p.deleted_at).map(p => p.code.trim())])];
+  return dmrPlantOptions(available, plants, retainedIds);
+}
 export function dmrPlantOptions(codes: string[], plants: PlantRow[], retainedIds: string[] = []): DmrPlantOption[] {
   const retained = new Set(retainedIds);
   const allCodes = [...new Set([...codes, ...plants.filter(p => retained.has(p.id)).map(p => p.code)])].sort((a,b) => a.localeCompare(b));

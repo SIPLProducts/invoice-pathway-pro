@@ -1,3 +1,9 @@
+# Discoverable shared Approval Hierarchy plants
+- [x] Read Create/Edit User, user filters, manual registration, shared registered reader, refresh/sync and hierarchy save paths; real preview dropdown lists match (13 active plants), with no real writes. Screenshots show a different deployed dataset.
+- [x] Add searchable bounded single-plant hierarchy selection preserving inactive/unregistered safeguards.
+- [x] 55 focused tests passed. Signed-in simulated checks verified 2019/2020/2022 search and keyboard selection, registration-to-hierarchy without reload, exact saved IDs, failed reads and phone layout; no real writes or runtime errors. Real preview lists match and real 2018 search/select verified read-only; screenshots reviewed and preview build OK.
+- [ ] Production installation and dataset comparison require operator server access.
+
 # Change and Display DMR totals and identifiers
 - [x] Show saved Total Amount in both receipt screens and rename visible Gate ID/Gate No to DR ID.
 - [x] 50 focused tests passed; signed-in simulated desktop/phone checks confirmed Change/Display totals, DR ID, preserved zero/missing values, no SAP writes or runtime errors; screenshots reviewed and preview build OK. Real SAP response contents are unverified.

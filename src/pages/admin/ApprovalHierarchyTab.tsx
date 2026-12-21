@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { ArrowUp, ArrowDown, Plus, Trash2, RefreshCw } from 'lucide-react';
 import { useDmrPlants } from '@/hooks/useDmrPlants';
 import { adminPlantOptions } from '@/lib/dmrPlants';
+import { HierarchyPlantSelect } from '@/components/HierarchyPlantSelect';
 import { DmrPlantSourceStatus } from '@/components/DmrPlantSourceStatus';
 import { MessageInfo } from '@/components/MessageInfo';
 import { loadApprovalPostingConfigs, saveApprovalPostingConfigs, postingRouteChoices, setPostingRoute } from '@/lib/approvalPostingConfig';
@@ -64,7 +65,7 @@ export function ApprovalHierarchyTab({plants,roles,plantsLoading=false,plantsErr
  const postingSelectionError=postingRows.some(row=>{const choices=postingRouteChoices(row);return !choices.manual_enabled&&!choices.automatic_enabled;});
  const choices=approvalUserChoices(roles,people);
  const locked=loading||busy||plantsLoading||!!plantsError||!options.some(p=>p.id===plant&&!p.disabled)||!can('approval_hierarchies','edit');
- return <div className="max-w-3xl space-y-4"><DmrPlantSourceStatus loading={source.loading} error={source.sourceError} refresh={source.refresh} allowSync/><div className="flex flex-wrap gap-3"><Select value={plant} onValueChange={setPlant} disabled={busy||plantsLoading||!!plantsError}><SelectTrigger aria-label="Hierarchy plant" className="w-64 max-w-full"><SelectValue placeholder="Select plant"/></SelectTrigger><SelectContent>{options.map(p=><SelectItem key={p.value} value={p.value} disabled={p.disabled&&!p.historical}>{p.label}</SelectItem>)}</SelectContent></Select><Select value={type} onValueChange={setType} disabled={busy}><SelectTrigger aria-label="Hierarchy receipt type" className="w-32"><SelectValue/></SelectTrigger><SelectContent>{['DMR','DSR','DER'].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
+ return <div className="max-w-3xl space-y-4"><DmrPlantSourceStatus loading={source.loading} error={source.sourceError} refresh={source.refresh} allowSync/><div className="flex flex-wrap gap-3"><HierarchyPlantSelect options={options} value={plant} onChange={setPlant} disabled={busy||plantsLoading||!!plantsError}/><Select value={type} onValueChange={setType} disabled={busy}><SelectTrigger aria-label="Hierarchy receipt type" className="w-32"><SelectValue/></SelectTrigger><SelectContent>{['DMR','DSR','DER'].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
  {plant&&<div className="flex flex-wrap items-center gap-2">{peopleError&&<p role="alert" className="text-sm text-destructive">{peopleError}</p>}<Button size="icon" variant="outline" title="Refresh approver details" aria-label="Refresh approver details" disabled={peopleLoading||busy} onClick={()=>setPeopleVersion(v=>v+1)}><RefreshCw className="h-4 w-4"/></Button></div>}
  {loading?<p role="status">Loading hierarchy…</p>:error?<p role="alert">{error}</p>:<ol className="space-y-4">{steps.map((step,i)=>{
   const selected=choices.find(x=>x.roleId===step.roleId&&x.userId===step.userId);

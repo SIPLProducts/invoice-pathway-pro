@@ -12,7 +12,8 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc, from: () => 
 const registered = [{ id: 'one', code: '2007', name: '2007', status: 'active', deleted_at: null }, { id: 'new', code: '0056', name: '0056', status: 'active', deleted_at: null }] as PlantRow[];
 const roles = [{ id: 'role', name: 'Approver', status: 'active', deleted_at: null }] as RoleRow[];
 beforeEach(() => { vi.clearAllMocks(); source.loading = false; source.sourceError = ''; people.mockResolvedValue([{ role_id: 'role', people: [{ user_id: 'person', name: 'Test Approver', sap_user_id: '0056' }] }]); rpc.mockResolvedValue({ error: null }); HTMLElement.prototype.scrollIntoView = vi.fn(); });
-afterEach(cleanup);
+beforeEach(() => { vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it.each(['', 'SAP unavailable'])('offers new registered plant and saves its eligible chain with source error %s', async error => {
   source.sourceError = error;
   render(<ApprovalHierarchyTab plants={registered} roles={roles} />);
@@ -47,4 +48,25 @@ it('does not allow configuration without an eligible assigned approver', async (
   fireEvent.click(screen.getByRole('button', { name: /Add level/ }));
   expect(screen.getByRole('button', { name: /^Save hierarchy$/ })).toBeDisabled();
   expect(rpc).not.toHaveBeenCalled();
+});
+it.each(['2019', '2020', '2022'])('finds and selects late registered plant %s without SAP receipts or writes', async code => {
+  const plants = [...registered, ...['2019', '2020', '2022'].map(code => ({ ...registered[0], id: `id-${code}`, code, name: code }))];
+  render(<ApprovalHierarchyTab plants={plants} roles={roles} />);
+  fireEvent.click(screen.getByRole('combobox', { name: 'Hierarchy plant' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Search hierarchy plants' }), { target: { value: code } });
+  await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+  fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${code}$`) }));
+  await waitFor(() => expect(people).toHaveBeenCalledWith(`id-${code}`));
+  expect(screen.getByRole('combobox', { name: 'Hierarchy plant' })).toHaveTextContent(code);
+  expect(rpc).not.toHaveBeenCalled();
+});
+it('does not make inactive historical or unregistered plants newly selectable', async () => {
+  source.data.codes = ['2007', '9999', '2008'];
+  try {
+    render(<ApprovalHierarchyTab plants={[...registered, { ...registered[0], id: 'inactive', code: '2008', name: '2008', status: 'inactive' }]} roles={roles} />);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Hierarchy plant' }));
+    expect(await screen.findByRole('option', { name: /^2008 — Inactive$/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('option', { name: /^9999 — Not registered$/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(rpc).not.toHaveBeenCalled();
+  } finally { source.data.codes = ['2007']; }
 });

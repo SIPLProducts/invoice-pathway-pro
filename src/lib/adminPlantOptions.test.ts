@@ -4,6 +4,13 @@ import type { PlantRow } from './rbac';
 
 const plant = (id: string, code: string, status = 'active', deleted_at: string | null = null): PlantRow => ({ id, code, name: code, status, deleted_at });
 describe('shared user-popup and hierarchy plants', () => {
+  it('includes every later registered plant in both screens even without SAP receipts', () => {
+    const plants = ['2019', '2020', '2022'].map(code => plant(`id-${code}`, code));
+    const userChoices = adminPlantOptions(['2007'], plants, ['id-2019']).filter(p => !p.disabled);
+    const hierarchyChoices = adminPlantOptions(['2007'], plants).filter(p => !p.disabled);
+    expect(hierarchyChoices).toEqual(userChoices);
+    expect(hierarchyChoices.map(p => p.code)).toEqual(['2019', '2020', '2022']);
+  });
   it('offers registered new plants before they have SAP receipts, including leading zeros', () => {
     expect(adminPlantOptions(['2007'], [plant('one', '2007'), plant('new', '0056')]).find(p => p.id === 'new'))
       .toMatchObject({ code: '0056', disabled: false, historical: false });

@@ -176,3 +176,40 @@ describe('Change DMR inline header and combined save', () => {
     expect(mocks.itemSubmit).not.toHaveBeenCalled();
   });
 });
+
+
+it.each(['DMR', 'DSR', 'DER'])('replaces repeated unique PO references across all %s receipt lines in one save', async receiptType => {
+  const receipt = { ...row, EntryType: receiptType, _Item: [1, 2, 3].map(n => ({ ...row._Item[0], ItemNo: String(n), Quantity: n })) };
+  mount({ row: receipt }); edit();
+  fireEvent.change(screen.getByRole('textbox', { name: 'PO Number' }), { target: { value: 'NEW' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enter' }));
+  await screen.findByText(/3 items changed/);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(mocks.itemSubmit).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' }));
+  await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
+  expect(mocks.itemSubmit.mock.calls[0][0].items.map((i: {item_no: string}) => i.item_no)).toEqual(['1', '2', '3']);
+  expect(mocks.itemSubmit.mock.calls[0][0].header.PoNumber).toBe('NEW');
+});
+it('requires explicit new PO mapping, saves configured reference changes and replaces a prior mapping cleanly', async () => {
+  mocks.lines = [{ ...mocks.lines[0], PoItem: '99' }, { ...mocks.lines[0], PoItem: '88', Material: 'OLDMAT', MaterialDesc: 'Old desc', Unit: 'EA', PoQuantity: 1 }];
+  mount({ itemUpdateApi: { ...batch, requestItemFields: [...batch.requestItemFields!, f('po_item')] } }); edit();
+  fireEvent.change(screen.getByRole('textbox', { name: 'PO Number' }), { target: { value: 'NEW' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enter' }));
+  await screen.findByText('Receipt item 1 has no unique matching PO item.');
+  expect(screen.getByRole('button', { name: 'Save to SAP' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('combobox', { name: 'Replacement PO line for item 010' }));
+  fireEvent.click(screen.getByRole('option', { name: /PO line 1/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply PO replacement' }));
+  expect(screen.getByRole('textbox', { name: 'Vendor Code' })).toHaveValue('NEW');
+  expect(screen.getByRole('cell', { name: 'NEWMAT' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('combobox', { name: 'Replacement PO line for item 010' }));
+  fireEvent.click(screen.getByRole('option', { name: /PO line 2/ }));
+  expect(screen.getByRole('button', { name: 'Save to SAP' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Apply PO replacement' }));
+  expect(screen.getByRole('cell', { name: 'OLDMAT' })).toBeInTheDocument();
+  expect(screen.queryByRole('cell', { name: 'NEWMAT' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' }));
+  await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
+  expect(mocks.itemSubmit.mock.calls[0][0].items).toEqual([{item_no:'010', PoItem:'88', PoNumber:'NEW'}]);
+});

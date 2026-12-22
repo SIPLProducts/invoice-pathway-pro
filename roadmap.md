@@ -1,3 +1,9 @@
+# DSR new PO replacement
+- [x] Confirm shared repeated-reference guard and PATCH-only existing-line transport.
+- [x] Allow unique repeated PO references and explicit line replacement review.
+- [x] Focused tests cover repeated references, explicit PO/service mappings, missing and ambiguous matches, stale-draft replacement, DMR/DSR/DER, Open Qty, combined saves and Cancel. Signed-in simulated desktop/phone checks verified 3 replaced DSR lines, one atomic request, original IDs, apply-before-save and Cancel with no live SAP writes. Screenshots reviewed and build OK. Production DR responses were not accessible from the assigned preview plants; full SAP line insertion/deletion is not assumed.
+- [ ] Production DR 2019260091 and SAP acceptance require operator responses/server access.
+
 # Invoice previews and approval attachments
 - [x] Use private local previews and exclude storage navigation from app fallback.
 - [x] Add attachments to each approval receipt and its review panel.

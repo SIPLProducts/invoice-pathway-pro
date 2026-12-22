@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replaceDmrPo, poWritableFields, unsupportedPoFields } from './dmrPoReplacement';
+import { replaceDmrPo, poWritableFields, unsupportedPoFields, matchingPoLine, mergePoDraft } from './dmrPoReplacement';
 import { buildChangedItemPayload } from '@/components/EditableItemsTable';
 import { buildItemsBatchBody } from './itemsBatch';
 import type { FieldDef } from './sapApisStore';
@@ -70,4 +70,47 @@ describe('Change DMR PO replacement', () => {
     expect(buildItemsBatchBody('0001', [{ ...row, ...patch }], { 0: changes }).items).toEqual([{ item_no: '020', Material: 'NEW', Unit: 'KG', Quantity: 8 }]);
     expect(buildChangedItemPayload(cols, initial, draft, row)).toEqual({ Quantity: 8 });
   });
+});
+
+
+describe('DSR PO line replacement', () => {
+  it('replaces all distinct receipt lines referencing one unique PO item without changing IDs or quantities', () => {
+    const receipt = [1, 2, 3].map(n => ({ ...items[0], ItemNo: String(n), Quantity: n }));
+    const result = replaceDmrPo(header, receipt, [lines[1]], 'NEWPO');
+    expect(result.issues).toEqual([]);
+    expect(Object.values(result.itemPatches).map(patch => patch.Material)).toEqual(['M2', 'M2', 'M2']);
+    expect(receipt.map((r, i) => ({ ...r, ...result.itemPatches[i] })).map(r => [r.ItemNo, r.Quantity])).toEqual([['1', 1], ['2', 2], ['3', 3]]);
+  });
+  it('matches service identity independent of returned ordering and rejects ambiguity', () => {
+    const fetched = [{ ...lines[1], ServiceLineNumber: 'B', Material: 'B' }, { ...lines[1], ServiceLineNumber: 'A', Material: 'A' }];
+    expect(matchingPoLine({ ...items[0], ServiceLine: 'A' }, fetched)).toBe(1);
+    expect(matchingPoLine(items[0], fetched)).toBeUndefined();
+    expect(matchingPoLine({ ...items[0], ServiceLine: 'MISSING' }, fetched)).toBeUndefined();
+  });
+  it('requires explicit remapping for new PO-item numbers and updates actual reference keys', () => {
+    const fetched = [{ ...lines[0], PoItem: '99' }];
+    expect(replaceDmrPo(header, [items[0]], fetched, 'NEWPO').issues.length).toBeGreaterThan(0);
+    const result = replaceDmrPo(header, [items[0]], fetched, 'NEWPO', { 0: 0 });
+    expect(result.issues).toEqual([]);
+    expect(result.itemPatches[0]).toMatchObject({ PoItem: '99', Material: 'M1', PoNumber: 'NEWPO' });
+    expect(result.itemPatches[0]).not.toHaveProperty('ItemNo');
+    expect(poWritableFields([field('po_item')], items[0], 'item').map(f => f.key)).toEqual(['PoItem']);
+  });
+  it('keeps missing mappings and invalid selections blocked without partial changes', () => {
+    expect(replaceDmrPo(header, items, [lines[0]], 'NEWPO', { 0: 9 }).headerPatch).toEqual({});
+    expect(replaceDmrPo(header, items, [lines[0]], 'NEWPO', { 0: 0 }).issues).toEqual([]);
+  });
+  it('replaces old PO drafts rather than retaining stale mapped values, preserving manual receipt edits', () => {
+    expect(mergePoDraft({ Material: 'STALE', Unit: 'STALE', PoItem: '99', Quantity: 8, Remarks: 'Keep' }, { Material: 'LATEST' }, 'item')).toEqual({ Material: 'LATEST', Quantity: 8, Remarks: 'Keep' });
+    expect(mergePoDraft({ Vendor: 'STALE', InvoiceNo: 'Edited' }, { PoNumber: 'LATEST' }, 'header')).toEqual({ PoNumber: 'LATEST', InvoiceNo: 'Edited' });
+  });
+});
+
+it('updates an explicitly selected service reference only under configured writable keys', () => {
+  const receipt = { ...items[0], ServiceLineNumber: 'OLD' };
+  const result = replaceDmrPo(header, [receipt], [{ ...lines[1], ServiceLineNumber: 'NEW' }], 'NEWPO', {0:0});
+  expect(result.issues).toEqual([]);
+  expect(result.itemPatches[0].ServiceLineNumber).toBe('NEW');
+  expect(unsupportedPoFields(result.itemPatches[0], [field('po_number'),field('material'),field('material_desc'),field('unit'),field('po_quantity'),field('open_quantity')], receipt, 'item')).toContain('ServiceLineNumber');
+  expect(poWritableFields([field('ServiceLineNumber')], receipt, 'item').map(f=>f.key)).toEqual(['ServiceLineNumber']);
 });

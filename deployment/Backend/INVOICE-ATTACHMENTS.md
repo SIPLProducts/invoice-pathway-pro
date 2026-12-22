@@ -31,11 +31,17 @@ If the bucket already exists, inspect it through the same API and update that bu
 
 ## Behavior and recovery
 
+### Screen-access viewing update
+
+For an existing installation verified through migration 0038, back up the database and apply only `migrations/incremental/0039_invoice_screen_access.sql` using the existing deployment procedure. It allows active users with Approvals or DMR screen access to read finalized invoices without requiring an Approver role or approval-action permission. It does not grant another screen, expose private staging, change approval eligibility, or allow evidence edits/deletion.
+
+Deploy the updated frontend `dist` as well. Change DMR and Display DMR now offer a paperclip for the exact loaded DR, using the same private attachment viewer as All DMR and Approvals. This update needs no middleware or function changes and no new bucket. Unlike the earlier icon-only update, **dist alone is not enough for this permission correction** on Quality/Production. Verify with a screen-view-only account, a user without relevant screen access and an inactive account, using the same attached DR across the screens.
+
 - A selected invoice uploads before Save DMR, Save DSR or Save DER sends anything to SAP. Upload failure prevents that SAP attempt.
 - Original OCR files are retained when moving into Create DMR and when switching among its DMR/DSR/DER tabs. The Create screen shows those originals read-only.
 - After SAP success the private upload links to the exact returned ID and matching receipt type. If linking fails, **receipt saved; attachment pending** blocks another SAP save and **Retry attachment** retries only application bookkeeping. Recovery stores only attachment/receipt IDs in separate signed-in-user storage for each type.
 - Files are optional. Browser drafts remain form-only; unsaved local files must be selected again after a full reload. Old invoices that were never stored cannot be recovered automatically.
-- Finalized invoices are read-only evidence. Users with DMR view permission can view/download them through the History three-dot menu, using expiring signed access. Staged invoices are private to their uploader; only unlinked staging can be removed by that uploader.
+- Finalized invoices are read-only evidence. Active users with DMR or Approvals screen access can view/download them through the paperclip actions using authenticated private downloads and local previews. Staged invoices are private to their uploader; only unlinked staging can be removed by that uploader.
 - Retain staged-upload metadata alongside its object for recoverable incomplete saves. Administrators should review abandoned stages under their normal retention policy; do not delete them blindly or remove linked evidence. There is no automatic retention schedule in this update.
 
 ## Changed deployment and application files

@@ -1,3 +1,9 @@
+# Invoice viewing by screen access
+- [x] Apply private saved-invoice read access for Approvals or DMR viewers; preserve creator-only staging and evidence write protections.
+- [x] Add paperclip viewing to loaded Change and Display receipts.
+- [x] Isolated PostgreSQL verified DMR/DSR/DER reads for Approvals-only viewers, private staging, revoked/inactive/anonymous denial and unchanged evidence deletion protections. Focused receipt/attachment/posting tests passed; desktop/phone private preview and approval closure checks passed with simulated files and zero SAP writes. Cloud read policy verified and deployment parity passed; native PDF rendering and Production files remain operator-verified.
+- [ ] Quality/Production rollout needs operator server access: updated frontend plus migration 0039.
+
 # DSR new PO replacement
 - [x] Confirm shared repeated-reference guard and PATCH-only existing-line transport.
 - [x] Allow unique repeated PO references and explicit line replacement review.

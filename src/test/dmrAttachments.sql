@@ -21,6 +21,7 @@ INSERT INTO public.screens VALUES ('70000000-0000-4000-8000-000000000020','dmr')
 \ir ../../drizzle/migrations/0024_dmr_invoice_attachments.sql
 \ir ../../drizzle/migrations/0025_serialize_dmr_invoice_cleanup.sql
 \ir ../../drizzle/migrations/0031_receipt_invoice_attachment_types.sql
+\ir ../../drizzle/migrations/0039_invoice_screen_access.sql
 BEGIN;
 INSERT INTO public.profiles(id,user_code,sap_user_id,name,email) VALUES
  ('70000000-0000-4000-8000-000000000001','ATTACH-TEST-1','ATTACH-TEST-1','Attachment test','attachment-test@example.invalid');
@@ -117,5 +118,31 @@ DO $$ BEGIN
   PERFORM public.finalize_dmr_invoice_attachment('70000000-0000-4000-8000-000000000010','AT-ATTACHMENT-SQL');
   RAISE EXCEPTION 'Anonymous finalization allowed';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+INSERT INTO public.screens VALUES ('70000000-0000-4000-8000-000000000021','approvals');
+INSERT INTO public.screen_permissions(id,role_id,screen_id,can_view,can_create) VALUES
+ ('70000000-0000-4000-8000-000000000022','70000000-0000-4000-8000-000000000002','70000000-0000-4000-8000-000000000021',true,false);
+UPDATE public.screen_permissions SET can_create=false WHERE screen_id='70000000-0000-4000-8000-000000000020';
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+ IF (SELECT count(*) FROM public.dmr_invoice_attachments WHERE gate_id IS NOT NULL)<>3 THEN RAISE EXCEPTION 'Approvals screen viewer cannot read DMR/DSR/DER invoices'; END IF;
+ IF (SELECT count(*) FROM storage.objects WHERE bucket_id='dmr-invoices')<>3 THEN RAISE EXCEPTION 'Approvals screen viewer cannot read invoice bytes'; END IF;
+ IF EXISTS(SELECT 1 FROM public.dmr_invoice_attachments WHERE gate_id IS NULL) THEN RAISE EXCEPTION 'Approvals access leaked private staging'; END IF;
+ DELETE FROM storage.objects WHERE bucket_id='dmr-invoices';
+ IF (SELECT count(*) FROM storage.objects WHERE bucket_id='dmr-invoices')<>3 THEN RAISE EXCEPTION 'Approvals viewer deleted invoice evidence'; END IF;
+END $$;
+RESET ROLE;
+UPDATE public.screen_permissions SET can_view=false WHERE screen_id='70000000-0000-4000-8000-000000000021';
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM public.dmr_invoice_attachments) OR EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='dmr-invoices') THEN RAISE EXCEPTION 'Revoked screen access leaked invoices'; END IF;
+END $$;
+RESET ROLE;
+UPDATE public.screen_permissions SET can_view=true WHERE screen_id='70000000-0000-4000-8000-000000000021';
+UPDATE public.profiles SET status='inactive';
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM public.dmr_invoice_attachments) OR EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='dmr-invoices') THEN RAISE EXCEPTION 'Inactive account read invoices'; END IF;
 END $$;
 ROLLBACK;

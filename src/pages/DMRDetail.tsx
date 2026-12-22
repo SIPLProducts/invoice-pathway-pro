@@ -11,6 +11,7 @@ import { useSapProxy } from "@/hooks/useSapProxy";
 import { buildSchemaFromApi, mergeColumnsWithData } from "@/lib/sapApiSchemas";
 import { dmrCreateApi, dmrHeaderModel } from "@/lib/dmrHeader";
 import { getPath } from "@/lib/getPath";
+import { InvoiceAttachmentsAction } from "@/components/InvoiceAttachmentsAction";
 
 type Row = Record<string, unknown>;
 const norm = (value: unknown) => String(value ?? "").trim().replace(/^0+(?=.)/, "").toLowerCase();
@@ -32,9 +33,11 @@ export default function DMRDetail() {
     <Link to="/dmr/sap-gate-entries" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
       <ArrowLeft className="h-4 w-4" /> Back to DMR list
     </Link>
-    <PageHeader title={`Display DMR${id ? ` — ${id}` : ""}`} actions={<Button variant="outline" onClick={proxy.refresh} disabled={!selectedApi || proxy.loading}>
+    <PageHeader title={`Display DMR${id ? ` — ${id}` : ""}`} actions={<>
+      {row && !proxy.error && !proxy.loading && <InvoiceAttachmentsAction key={String(getPath(row, keyPath))} gateId={String(getPath(row, keyPath))} />}
+      <Button variant="outline" onClick={proxy.refresh} disabled={!selectedApi || proxy.loading}>
       <RefreshCw className="h-4 w-4" /> Refresh
-    </Button>} />
+    </Button></>} />
     {!selectedApi ? <div className="text-sm text-muted-foreground">No Get DMR API configured. <Link to="/sap/settings" className="text-primary">SAP Settings</Link></div>
       : proxy.loading ? <div role="status" className="flex items-center gap-2 py-8 text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Loading DMR…</div>
       : proxy.error ? <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">{proxy.error.message}</div>

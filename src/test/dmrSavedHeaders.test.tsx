@@ -32,6 +32,7 @@ vi.mock("@/hooks/useSapItemsBatch", () => ({ useSapItemsBatch: () => ({ submit: 
 vi.mock("@/lib/alerts", () => ({ alertSuccess: vi.fn(), alertError: vi.fn() }));
 vi.mock("@/lib/receiptHistory", () => ({ recordReceiptEvent: vi.fn().mockResolvedValue(true) }));
 vi.mock("@/components/EditableItemsTable", () => ({ EditableItemsTable: ({ items }: { items: Record<string, unknown>[] }) => <div>{items.map((item, index) => <span key={index}>{String(item.Material)}</span>)}</div> }));
+vi.mock("@/components/DmrAttachmentsDialog", () => ({ DmrAttachmentsDialog: ({ gateId, onClose }: { gateId: string; onClose: () => void }) => <div role="dialog" aria-label={`Invoice attachments — ${gateId}`}><button onClick={onClose}>Close attachments</button></div> }));
 
 function mount(path = "/dmr/update") {
   return render(<MemoryRouter initialEntries={[path]}><Routes>
@@ -56,6 +57,18 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("saved DMR Change and Display", () => {
+  it.each(["/dmr/update", "/dmr/1000260001"])("opens the exact loaded receipt's attachments on %s without SAP writes", async (path) => {
+    mount(path);
+    if (path === "/dmr/update") await fetchDmr();
+    const action = screen.getByRole("button", { name: "Invoice attachments for 1000260001" });
+    expect(action).toHaveTextContent("");
+    fireEvent.click(action);
+    const dialog = screen.getByRole("dialog", { name: "Invoice attachments — 1000260001" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close attachments" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "DC/Invoice Number" })).toHaveValue("INV-007");
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
   it.each(["/dmr/update", "/dmr/1000260001"])("shows the saved Total Amount read-only on %s without writes", async (path) => {
     mocks.rows[0] = { ...mocks.rows[0], TotalInvoiceValue: "48022.03", TotalAmount: "56666.00" };
     mount(path);
@@ -130,6 +143,7 @@ describe("saved DMR Change and Display", () => {
     mount("/dmr/999");
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "DC/Invoice Number" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Invoice attachments for/ })).not.toBeInTheDocument();
     expect(mocks.submit).not.toHaveBeenCalled();
   });
   it("preserves posted-record edit restrictions", async () => {

@@ -12,6 +12,7 @@ import { useSapProxy } from "@/hooks/useSapProxy";
 import { buildSchemaFromApi } from "@/lib/sapApiSchemas";
 import { getPath } from "@/lib/getPath";
 import { dmrCreateApi } from "@/lib/dmrHeader";
+import { InvoiceAttachmentsAction } from "@/components/InvoiceAttachmentsAction";
 
 type Row = Record<string, unknown>;
 const norm = (v: unknown) => String(v ?? "").trim().replace(/^0+(?=.)/, "").toLowerCase();
@@ -78,9 +79,12 @@ export default function DMRUpdate() {
             <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">DR ID "{query}" not found in SAP.</div>
           )}
 
-          {found && schema && <ChangeDmrPoReceipt key={`${query}:${fetchVersion}`} row={found} schema={schema}
+          {found && schema && <>
+            <div className="flex justify-end"><InvoiceAttachmentsAction key={String(getPath(found, keyPath))} gateId={String(getPath(found, keyPath))} /></div>
+            <ChangeDmrPoReceipt key={`${query}:${fetchVersion}`} row={found} schema={schema}
             headerFields={createHeaderFields} keyPath={keyPath} editable={editable} updateApi={updateApi}
-            itemUpdateApi={itemUpdateApi} refresh={() => proxy.refresh()} />}
+            itemUpdateApi={itemUpdateApi} refresh={() => proxy.refresh()} />
+          </>}
 
         </div>
       )}

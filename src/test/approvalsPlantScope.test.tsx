@@ -17,6 +17,7 @@ vi.mock('@/components/DmrPlantSourceStatus', () => ({ DmrPlantSourceStatus: () =
 vi.mock('@/components/ReceiptApprovalPanel', () => ({ ReceiptApprovalPanel: () => null }));
 vi.mock('@/components/ApproverMatrixDialog', () => ({ ApproverMatrixDialog: () => null }));
 vi.mock('@/components/ApprovalCommentsDialog', () => ({ ApprovalCommentsDialog: () => null }));
+vi.mock('@/components/DmrAttachmentsDialog', () => ({ DmrAttachmentsDialog: ({ gateId, onClose }: { gateId: string; onClose: () => void }) => <div role="dialog" aria-label="Invoice attachments">{gateId}<button onClick={onClose}>Close attachments</button></div> }));
 vi.mock('@/components/ApprovalReceiptViewDialog', () => ({ ApprovalReceiptViewDialog: ({ gateId, onClose }: { gateId: string; onClose: () => void }) => <div role="dialog" aria-label="Receipt view">{gateId}<button onClick={onClose}>Close view</button></div> }));
 
 beforeEach(() => {
@@ -52,6 +53,19 @@ it('opens the selected receipt and preserves inbox search on closing without rel
   fireEvent.click(screen.getByRole('button', { name: 'View receipt 2007260141' }));
   expect(screen.getByRole('dialog')).toHaveTextContent('2007260141');
   fireEvent.click(screen.getByRole('button', { name: 'Close view' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Search approval receipts')).toHaveValue('2007260141');
+  expect(load).toHaveBeenCalledTimes(1);
+});
+
+it.each(['DMR', 'DSR', 'DER'])('opens attachments for the exact %s receipt and preserves inbox state', async receiptType => {
+  load.mockResolvedValue([{ id: 'a1', gate_id: '2007260141', plant_id: 'p1', receipt_type: receiptType, status: 'Pending', current_level: 1, role_ids: ['r1'], round: 1, submitted_by: 'u' }]);
+  render(<MemoryRouter><TooltipProvider><Approvals /></TooltipProvider></MemoryRouter>);
+  await screen.findByText('2007260141');
+  fireEvent.change(screen.getByLabelText('Search approval receipts'), { target: { value: '2007260141' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Invoice attachments for 2007260141' }));
+  expect(screen.getByRole('dialog', { name: 'Invoice attachments' })).toHaveTextContent('2007260141');
+  fireEvent.click(screen.getByRole('button', { name: 'Close attachments' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByLabelText('Search approval receipts')).toHaveValue('2007260141');
   expect(load).toHaveBeenCalledTimes(1);

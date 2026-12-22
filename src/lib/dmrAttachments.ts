@@ -95,9 +95,13 @@ export async function loadInvoiceAttachments(gateId: string) {
   }
 }
 export async function invoiceViewUrl(attachment: InvoiceAttachment) {
-  const result = await supabase.storage.from(INVOICE_BUCKET).createSignedUrl(attachment.object_path, 300);
+  // Fetch privately rather than navigating to a same-origin storage route.
+  const result = await supabase.storage.from(INVOICE_BUCKET).download(attachment.object_path);
   if (result.error) throw result.error;
-  return result.data.signedUrl;
+  if (!result.data) throw new Error('Invoice file was not returned.');
+  const problem = invoiceFileError({ name: attachment.file_name, size: result.data.size, type: result.data.type });
+  if (problem) throw new Error(problem);
+  return URL.createObjectURL(result.data);
 }
 export async function downloadInvoice(attachment: InvoiceAttachment) {
   const result = await supabase.storage.from(INVOICE_BUCKET).download(attachment.object_path);

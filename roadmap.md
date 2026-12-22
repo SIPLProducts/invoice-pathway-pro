@@ -1,3 +1,9 @@
+# Invoice previews and approval attachments
+- [x] Use private local previews and exclude storage navigation from app fallback.
+- [x] Add attachments to each approval receipt and its review panel.
+- [x] 40 focused tests passed; signed-in desktop/phone checks opened local PDF preview URLs from real approval rows using simulated attachment files, with no app 404 or approval writes. Review attachment closure preserved the approval panel. Screenshots reviewed; build OK. Native PDF rendering and Production files remain operator-verified.
+- [ ] Production frontend deployment requires operator server access.
+
 # Change DMR reference-only save fix
 - [x] Reproduce OpenQty blocking with simulated SAP responses and zero writes.
 - [x] Separate reference previews and enable save-mode-specific validation.

@@ -61,7 +61,7 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         // Don't try to serve cached HTML for OAuth or backend / proxy routes
-        navigateFallbackDenylist: [/^\/~oauth/, /^\/api/, /^\/functions\//],
+        navigateFallbackDenylist: [/^\/~oauth/, /^\/api/, /^\/functions\//, /^\/(?:auth|rest|functions|storage)\/v1(?:\/|$)/],
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
         // A new build must take over immediately, otherwise published clients
         // keep running an older bundle from cache.

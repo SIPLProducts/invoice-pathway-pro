@@ -5,7 +5,7 @@
 - The current OCR-to-PO merge preserves every nonempty invoice field, including the unit. This lets an OCR unit such as `MT` or a misread `TM` override a returned PO unit such as `TON`.
 - The Sagar invoice prints taxable value ₹173,213.41, tax ₹31,178.42, round-off ₹0.17 and final invoice value ₹204,392.00. The screenshot shows Total Invoice Value ₹0 and Total Amount approximately ₹31,178. The exact Production OCR response and line state are needed to determine whether extraction missed the value or the PO refresh displaced its row.
 - Current screen totals are calculated only from editable item rows. Unmatched OCR invoice rows remain in the reference area but do not contribute to those totals; the PO-table helper deliberately leaves invoice amount fields blank on unassigned PO rows.
-- Multiple uploaded files are currently combined as ordered pages of one document and extracted into one header. Whether the reported issue concerns multiple PO items or separate invoice files is awaiting clarification.
+- The user confirmed the missing-value case is one uploaded invoice with multiple returned PO items. Separate-invoice processing is outside this change.
 
 ## Changes
 1. After OCR capture and a successful PO lookup, use each returned PO item's nonblank unit in its displayed row, even when OCR supplied a different unit.
@@ -15,11 +15,11 @@
 5. Retain the original invoice values in the OCR reference area for comparison. No changes to SAP identifiers, posting contracts, existing receipts or attachments.
 
 ## Missing invoice value
-1. Confirm the affected case from the user's answer: one invoice with multiple PO items, multiple separate invoices uploaded together, or both.
+1. Handle one uploaded invoice with multiple returned PO items; keep its invoice-level values visible after the table expands into PO rows.
 2. Trace the actual extracted amount through OCR transfer, PO refresh and the displayed total. Distinguish an absent OCR value from a retained value omitted by the current row-based calculation.
 3. For one invoice with multiple PO items, retain and display its extracted document amounts independently of PO-line assignment. Show unassigned amounts clearly without copying them to every PO item, double-counting matched values or silently treating a tax-only total as the invoice total.
 4. Keep receipt submission amounts governed by reviewed entries and the existing SAP contract. Do not silently submit unassigned reference amounts.
-5. If separate invoices are involved, define their per-invoice grouping and header handling before changing the current one-document extraction flow. Do not merge different invoice numbers, PO numbers or totals into a single invented invoice.
+5. Leave multiple-file composition and separate-invoice processing unchanged.
 6. Verify missing extraction values against the supplied PDFs; change extraction instructions only if the actual OCR response confirms that need. Preserve the distinction between taxable value, tax, other charges, round-off and final payable value.
 
 ## Verification

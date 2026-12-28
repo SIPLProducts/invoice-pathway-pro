@@ -1,3 +1,9 @@
+# Create DMR line-item sheet
+- [x] Apply the supplied 30-column sequence to the built-in Create DMR/DSR/DER Gate item table, with display-only SI.No and the six required sheet fields.
+- [x] Validate only ACCEPTED QTY against matched SAP Open Qty, preserving Invoice Quantity, OCR values, custom schemas and the existing SAP payload contract.
+- [x] 147 focused tests passed. Signed-in preview verified the same column sequence and generated SI.No on DMR, DSR and DER, with ACCEPTED QTY present and zero SAP writes; frontend build OK.
+- [ ] Quality/Production rollout requires operator deployment of the updated frontend.
+
 # OCR PO units and invoice values
 - [x] Prefer each returned PO item UOM without converting invoice quantities.
 - [x] Retain extracted document amounts when one invoice expands into multiple PO items; keep reference amounts separate from SAP submission.

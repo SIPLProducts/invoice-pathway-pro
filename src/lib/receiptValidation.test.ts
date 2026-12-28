@@ -122,6 +122,13 @@ describe("M3 SAP reference validation", () => {
     expect(result("Quantity", checks([{ ...row, quantity: "6" }, { ...row, quantity: "4" }]))).toBe("pass");
     expect(result("Quantity", checks([{ ...row, quantity: "6" }, { ...row, quantity: "4.01" }]))).toBe("fail");
   });
+  it("checks ACCEPTED QTY against Open Qty without limiting Invoice Quantity", () => {
+    const acceptedRow = { po_number: line.PoNumber, po_item: "10", materials_code: "M1", uom: "EA", goods_receipt_quantity: "10", invoice_quantity: "100" };
+    expect(result("Quantity", checks([acceptedRow]))).toBe("pass");
+    expect(result("Quantity", checks([{ ...acceptedRow, goods_receipt_quantity: "10.01" }]))).toBe("fail");
+    expect(result("Quantity", checks([{ ...acceptedRow, goods_receipt_quantity: "6" }, { ...acceptedRow, goods_receipt_quantity: "4.01" }]))).toBe("fail");
+    expect(result("Quantity", checks([{ ...acceptedRow, goods_receipt_quantity: "" }]))).toBe("unverified");
+  });
   it("keeps decimal aggregation within an exact 0.3 limit", () => {
     expect(result("Quantity", checks([{ ...row, quantity: "0.1" }, { ...row, quantity: "0.2" }], [{ ...line, OpenQuantity: "0.3" }]))).toBe("pass");
   });

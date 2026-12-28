@@ -38,6 +38,7 @@ import { lowConfidenceKeys } from "@/lib/llmSettings";
 import { Textarea } from "@/components/ui/textarea";
 import { QuantityInput } from "@/components/ui/quantity-input";
 import { invalidQuantityFields, isQuantityField, isValidQuantity } from "@/lib/quantity";
+import { createDmrLineItemSheet, isCreateDmrLineNumberField } from "@/lib/createDmrLineItemSheet";
 
 
 
@@ -48,6 +49,7 @@ type Row = Record<string, string | number | boolean>;
 function emptyRowFromFields(fields: FieldDef[]): Row {
   const row: Row = {};
   for (const f of fields) {
+    if (isCreateDmrLineNumberField(f.key)) continue;
     if (f.type === "number") row[f.key] = 0;
     else if (f.type === "boolean") row[f.key] = false;
     else row[f.key] = f.defaultValue ?? "";
@@ -220,7 +222,11 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   // Retain hidden contract values separately from visible fields.
   const formFields = dmrEntryFields(headerFieldsRaw, GATE_AMOUNT_KEYS, true);
   const headerFields = formFields.headerFields;
-  const itemFields = itemFieldsRaw.filter((field) => !isDmrHeaderWeight(field.key));
+  const configuredItemFields = itemFieldsRaw.filter((field) => !isDmrHeaderWeight(field.key));
+  const gateCreate = isGateCreate(api?.endpoint, api?.childKey);
+  // The supplied sheet governs the built-in Gate item schema; custom Gate schemas keep their own fields.
+  const useLineItemSheet = gateCreate && configuredItemFields.some((field) => ["goods_receipt_quantity", "materials_code"].includes(field.key));
+  const itemFields = useLineItemSheet ? createDmrLineItemSheet(configuredItemFields) : configuredItemFields;
 
   const scope = useUserScope();
   const plantKey = plantProperty({ ...api, requestHeaderFields: headerFields } as SapApi);
@@ -252,6 +258,12 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const [items, setItems] = useState<Row[]>(() =>
     itemFields.length ? [emptyRowFromFields(itemFields)] : [],
   );
+  useEffect(() => {
+    if (!useLineItemSheet || !itemFields.length || items.length) return;
+    setItems([emptyRowFromFields(itemFields)]);
+    // The built-in field list can arrive after the first render; initialize only an empty table.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [useLineItemSheet, itemFields.length, items.length]);
 
   const amountKeys = new Set<string>(GATE_AMOUNT_KEYS as readonly string[]);
   const amountFields = headerFields.filter((f) => amountKeys.has(f.key));
@@ -289,7 +301,8 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     setDerivedHeaderFields(hf);
     setDerivedItemFields(itf);
     setHeader(initialHeader(hf));
-    setItems(itf.length ? [emptyRowFromFields(itf)] : []);
+    const displayFields = useLineItemSheet ? createDmrLineItemSheet(itf) : itf;
+    setItems(displayFields.length ? [emptyRowFromFields(displayFields)] : []);
     toast.success(
       `Generated ${hf.length} header + ${itf.length} item field(s) from response schema`,
     );
@@ -312,7 +325,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     if (!hasReqItem && hasRespItem) {
       const itf = (api.responseItemFields ?? []).map((f) => ({ ...f, showInForm: true }));
       setDerivedItemFields(itf);
-      setItems([emptyRowFromFields(itf)]);
+      setItems([emptyRowFromFields(useLineItemSheet ? createDmrLineItemSheet(itf) : itf)]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api?.name]);
@@ -403,9 +416,12 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     try {
       const id = newUuid();
       const keys = new Set(headerFields.map((field) => field.key));
+      const itemKeys = new Set([...configuredItemFields, ...itemFields]
+        .filter((field) => !isCreateDmrLineNumberField(field.key))
+        .map((field) => field.key));
       draftStore.save({ version: 1, id, apiName: api.name, savedAt: new Date().toISOString(),
         header: Object.fromEntries(Object.entries(header).filter(([key]) => keys.has(key))),
-        items: items.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => ["po_item", "open_quantity"].includes(key) || itemFields.some((field) => field.key === key)))),
+        items: items.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => ["po_item", "open_quantity"].includes(key) || itemKeys.has(key)))),
         lowConfidence, ocrApplied });
       setActiveDraftId(id);
       toast.success(`${receiptType} draft saved in this browser.`);
@@ -864,19 +880,23 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                         <tr key={idx} className="border-b last:border-0">
                           {itemFields.map((f) => (
                             <td key={f.key} className="py-1.5 pr-2" style={{ minWidth: itemColWidth(f) }}>
-                              <FieldInput
-                                field={f}
-                                attempted={attempted}
-                                lowConfidence={lowConfidence.includes(f.key)}
-                                compact
-                                value={row[f.key] as string | number | boolean}
-                                onChange={(v) => {
-                                  markReviewed(f.key);
-                                  setItems((arr) =>
-                                    arr.map((r, i) => (i === idx ? { ...r, [f.key]: v } : r)),
-                                  );
-                                }}
-                              />
+                              {isCreateDmrLineNumberField(f.key) ? (
+                                <span className="block px-2.5 text-right font-mono text-sm" aria-label={`SI.No ${idx + 1}`}>{idx + 1}</span>
+                              ) : (
+                                <FieldInput
+                                  field={f}
+                                  attempted={attempted}
+                                  lowConfidence={lowConfidence.includes(f.key)}
+                                  compact
+                                  value={row[f.key] as string | number | boolean}
+                                  onChange={(v) => {
+                                    markReviewed(f.key);
+                                    setItems((arr) =>
+                                      arr.map((r, i) => (i === idx ? { ...r, [f.key]: v } : r)),
+                                    );
+                                  }}
+                                />
+                              )}
                             </td>
                           ))}
                           <td className="py-1.5">
@@ -916,6 +936,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
 }
 
 function itemColWidth(f: FieldDef): number {
+  if (isCreateDmrLineNumberField(f.key)) return 64;
   if (isRemarksField(f.key)) return 160;
   if (/desc|name|text|remark/i.test(f.key)) return 260;
   if (f.type === "number") return 120;

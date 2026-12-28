@@ -23,7 +23,7 @@ import { buildGateCreatePayload, isGateCreate } from "@/lib/gateCreatePayload";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 import { RECEIPT_TYPES, receiptEntryDirty, receiptSwitchNeedsConfirmation, receiptTypeFromState, type ReceiptType } from "@/lib/receiptEntry";
-import { receiptPoTable, validateReceiptPo, receiptReference } from "@/lib/receiptValidation";
+import { receiptInvoiceReference, receiptPoTable, validateReceiptPo, receiptReference } from "@/lib/receiptValidation";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -332,6 +332,8 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const attachment = useDmrAttachment(receiptType, invoiceToken);
   const [ocrApplied, setOcrApplied] = useState(false);
   const [ocrInvoiceItems, setOcrInvoiceItems] = useState<Row[]>([]);
+  const [ocrInvoiceHeader, setOcrInvoiceHeader] = useState<Row>({});
+  const poLookup = useSapPoLookup();
   const [ocrPoToFetch, setOcrPoToFetch] = useState<string>();
   const [lowConfidence, setLowConfidence] = useState<string[]>([]);
   const draftStore = useDmrDraft(true, receiptType);
@@ -342,8 +344,18 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const formVersion = useRef("");
   formVersion.current = JSON.stringify([header, items]);
   const markReviewed = (key: string) => setLowConfidence((keys) => keys.filter((keyName) => keyName !== key));
+  const invoiceReference = receiptInvoiceReference(ocrInvoiceHeader, ocrInvoiceItems);
+  const unassignedInvoice = ocrApplied && poLookup.lines.length > 0
+    && receiptPoTable(ocrInvoiceItems, poLookup.lines, String(header.po_number ?? ""),
+      (line) => mapPoLine(line as Row, itemFields)).unmatched.length > 0;
+  const referenceTotals = unassignedInvoice && invoiceReference.invoiceValue !== undefined;
+  const displayedInvoiceValue = referenceTotals ? invoiceReference.invoiceValue! : totalInvoiceValue;
+  const displayedTotalAmount = referenceTotals
+    ? invoiceReference.payableValue ?? displayedInvoiceValue + amountFields.reduce((sum, field) => sum + num(header[field.key]), 0)
+    : totalAmount;
   useEffect(() => {
     if (!ocr || ocrApplied || !api) return;
+    setOcrInvoiceHeader(ocr.header ?? {});
     setHeader((prev) => {
       const next = { ...prev };
       for (const [k, v] of Object.entries(dmrOcrHeader(ocr.header ?? {}, ocr.items ?? [], headerFields))) {
@@ -373,7 +385,6 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const canSave = can("dmr_create", "create");
   const { submit, loading, proxyConfigured } = useSapCreate(api ?? null);
   const invoiceCheck = useDmrInvoiceCheck(receiptType === "DMR", apis, header, headerFields);
-  const poLookup = useSapPoLookup();
   useEffect(() => {
     if (!ocrPoToFetch || !poLookup.ready || !proxyConfigured || attachment.pending) return;
     setOcrPoToFetch(undefined);
@@ -410,6 +421,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     setHeader({ ...initialHeader(headerFields), ...dmrOcrHeader(draft.header, draft.items, headerFields) });
     setItems(draft.items.map((row) => ({ ...emptyRowFromFields(itemFields), ...row })));
     setOcrInvoiceItems([]);
+    setOcrInvoiceHeader({});
     setLowConfidence(draft.lowConfidence);
     setOcrApplied(draft.ocrApplied);
     setActiveDraftId(draft.id);
@@ -517,7 +529,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     const gate = isGateCreate(api.endpoint, childKey);
     // GateHeader uses verified SAP keys, including entered header values and totals.
     // Other APIs retain their configured request contract.
-    const hasInvoiceAmounts = amountFields.length > 0 || itemFields.some((field) => ["invoice_value", "amount", "rate"].includes(field.key));
+    const hasInvoiceAmounts = referenceTotals || amountFields.length > 0 || itemFields.some((field) => ["invoice_value", "amount", "rate"].includes(field.key));
     const body: Record<string, unknown> = gate
       ? buildGateCreatePayload(hasInvoiceAmounts ? { ...header, TotalInvoiceValue: totalInvoiceValue, TotalAmount: totalAmount } : header, items, childKey)
       : pickConfigured(dmrHeaderDefaults(header, headerFieldsRaw, receiptType), headerFieldsRaw);
@@ -543,6 +555,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       setHeader(initialHeader(headerFields));
       setItems(itemFields.length ? [emptyRowFromFields(itemFields)] : []);
       setOcrInvoiceItems([]);
+      setOcrInvoiceHeader({});
       setAttempted(false);
       return;
     }
@@ -775,9 +788,10 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                   ))}
                 </Grid>}
                 </div>
-                {amountFields.length > 0 && (
+                {(amountFields.length > 0 || ocrApplied) && (
                   <div data-dmr-totals className="min-w-0 space-y-3">
-                    <AmountBox label="Total Invoice Value" value={inr(totalInvoiceValue)} readOnly />
+                    <AmountBox label="Total Invoice Value" value={inr(displayedInvoiceValue)} readOnly />
+                    {referenceTotals && <p className="text-xs text-muted-foreground">Original invoice reference; assign and review item amounts before saving. Reviewed item value: {inr(totalInvoiceValue)}. Reference amounts are not submitted to SAP.</p>}
                     {amountFields.map((f) => (
                       <AmountBox
                         key={f.key}
@@ -797,7 +811,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                         }
                       />
                     ))}
-                    <AmountBox label="Total Amount" value={inr(totalAmount)} readOnly emphasis />
+                    <AmountBox label="Total Amount" value={inr(displayedTotalAmount)} readOnly emphasis />
                   </div>
                 )}
               </div>
@@ -809,6 +823,9 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                 {ocrApplied && poLookup.lines.length > 0 && (
                   <div className="mb-3 rounded-md border bg-muted/30 p-3 text-sm">
                     <p>{poLookup.lines.length} PO items displayed. Review and enter receipt quantities for the correct PO items. Invoice quantities are not repeated across rows.</p>
+                    <p className="mt-2 font-medium">Original OCR invoice value: {invoiceReference.invoiceValue === undefined ? "Not extracted" : inr(invoiceReference.invoiceValue)}</p>
+                    {invoiceReference.payableValue !== undefined && <p>Original OCR payable value: {inr(invoiceReference.payableValue)}</p>}
+                    {invoiceReference.invoiceValue === undefined && <p className="mt-1 text-muted-foreground">Review the invoice and enter its item amounts. Tax alone is not the invoice value.</p>}
                     {ocrInvoiceItems.length > 0 && (
                       <details className="mt-2">
                         <summary className="cursor-pointer font-medium">Original OCR invoice lines (reference only)</summary>

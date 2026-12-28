@@ -1,3 +1,9 @@
+# OCR PO units and invoice values
+- [x] Prefer each returned PO item UOM without converting invoice quantities.
+- [x] Retain extracted document amounts when one invoice expands into multiple PO items; keep reference amounts separate from SAP submission.
+- [x] 135 focused tests passed, including reviewed-only SAP amounts, missing extraction, distinct PO units and repeated lookup. Signed-in browser checks verified all three tabs retain one invoice value and payable value across ten PO rows and repeated Enter with zero SAP writes; totals screenshot reviewed. Build clean. OCR/SAP responses were simulated, with preview Plant 2007; Production extraction is not assumed.
+- [ ] Production verification needs operator deployment and the actual OCR response if extraction omitted amounts.
+
 # All PO items after OCR capture
 - [x] Display every returned PO item, with distinct identities and fresh SAP limits; retain original OCR lines separately without duplicating quantities.
 - [x] Preserve exact edited item quantities on repeated Enter and prevent old-PO quantity transfer.

@@ -79,6 +79,39 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M2 receipt forms", () => {
+  it("sends reviewed amounts, never the unmatched invoice reference total", async () => {
+    mocks.lookup.mockResolvedValue([{ PoNumber: "410024555", PoItem: "30", Material: "M1", Unit: "TON", Plant: "1000" }, { PoNumber: "410024555", PoItem: "40", Material: "M1", Unit: "TON", Plant: "1000" }]);
+    mount({ header: { Plant: "1000", PoNumber: "410024555", TotalAmount: "204392" }, items: [{ Quantity: "35.24", invoice_value: "173213.41" }] });
+    fireEvent.click(screen.getByRole("button", { name: /^Enter$/ }));
+    await waitFor(() => expect(screen.getAllByRole("textbox", { name: /^Material$/ })).toHaveLength(2));
+    for (const input of screen.getAllByRole("textbox", { name: /^Quantity$/ })) fireEvent.change(input, { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Save DMR$/ }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toMatchObject({ TotalInvoiceValue: 0, TotalAmount: 0 });
+    expect(mocks.submit.mock.calls[0][0]._Item).toHaveLength(2);
+    expect(mocks.submit.mock.calls[0][0]._Item.every((item: Record<string, unknown>) => !Object.prototype.hasOwnProperty.call(item, "invoice_value"))).toBe(true);
+  });
+  it("clearly identifies a missing extracted invoice value rather than treating tax as its value", async () => {
+    mocks.lookup.mockResolvedValue([{ PoNumber: "410024555", PoItem: "30", Material: "M1", Unit: "TON", Plant: "1000" }, { PoNumber: "410024555", PoItem: "40", Material: "M1", Unit: "TON", Plant: "1000" }]);
+    mount({ header: { Plant: "1000", PoNumber: "410024555", sgst: "15589.21" }, items: [{ Quantity: "35.24" }] });
+    fireEvent.click(screen.getByRole("button", { name: /^Enter$/ }));
+    await waitFor(() => expect(screen.getByText("Original OCR invoice value: Not extracted")).toBeInTheDocument());
+    expect(screen.getByText(/Tax alone is not the invoice value/)).toBeInTheDocument();
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+  it.each(["DMR", "DSR", "DER"] as const)("%s keeps invoice totals visible after multiple PO items and repeated Enter", async type => {
+    mocks.lookup.mockResolvedValue(Array.from({ length: 10 }, (_, index) => ({ PoNumber: "410024555", PoItem: String(30 + index * 10), Material: "13000026", Unit: "TON", Plant: "1000" })));
+    render(<MemoryRouter initialEntries={[{ pathname: "/dmr/new", state: { receiptType: type, ocr: { header: { Plant: "1000", PoNumber: "410024555", TotalAmount: "204392" }, items: [{ Material: "", Quantity: "35.24", Unit: "TM", invoice_value: "173213.41" }] } } }]}><DMRNew /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: /^Enter$/ }));
+    await waitFor(() => expect(screen.getAllByRole("textbox", { name: /^Material$/ })).toHaveLength(10));
+    expect(screen.getByText(/Original OCR invoice value: ₹1,73,213/)).toBeInTheDocument();
+    expect(screen.getByText(/Reference amounts are not submitted to SAP/)).toBeInTheDocument();
+    expect(screen.getAllByRole("textbox", { name: /^Unit$/ }).every(input => (input as HTMLInputElement).value === "TON")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /^Enter$/ }));
+    await waitFor(() => expect(mocks.lookup).toHaveBeenCalledTimes(2));
+    expect(screen.getByText(/Original OCR payable value: ₹2,04,392/)).toBeInTheDocument();
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
   it.each(["DMR", "DSR", "DER"] as const)("%s displays all fetched PO items and retains unmatched OCR quantity for review", async type => {
     const lines = Array.from({ length: 10 }, (_, index) => ({ PoNumber: "410024555", PoItem: String(30 + index * 10), Material: "13000026", Unit: "TON", Plant: "1000", OpenQuantity: String(index + 50) }));
     mocks.lookup.mockResolvedValue(lines);

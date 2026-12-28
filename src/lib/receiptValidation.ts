@@ -41,7 +41,26 @@ export function matchReceiptPoLine(row: Row, lines: Row[], po: string): Row | un
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-/** Preserve invoice values; a lone unidentified invoice line may use a lone PO line. */
+/** Invoice-level reference amounts never become allocated SAP item amounts. */
+export function receiptInvoiceReference(header: Row, items: Row[]) {
+  const number = (value: string | undefined) => {
+    if (value === undefined) return undefined;
+    const parsed = Number(value.replace(/,/g, ""));
+    return Number.isFinite(parsed) ? parsed : undefined;
+  };
+  const value = (row: Row, names: string[]) => number(receiptReference(row, names));
+  const lineValues = items.map(row => {
+    const explicit = value(row, ["InvoiceValue"]) ?? value(row, ["Amount"]);
+    if (explicit !== undefined) return explicit;
+    const quantity = value(row, ["Quantity"]), rate = value(row, ["Rate"]);
+    return quantity !== undefined && rate !== undefined ? quantity * rate : undefined;
+  });
+  const invoiceValue = value(header, ["TotalInvoiceValue"]) ?? value(header, ["InvoiceValue"])
+    ?? (lineValues.some(amount => amount !== undefined) ? lineValues.reduce<number>((sum, amount) => sum + (amount ?? 0), 0) : undefined);
+  return { invoiceValue, payableValue: value(header, ["TotalAmount"]) };
+}
+
+/** Preserve invoice values except UOM, which follows the matched PO without conversion. */
 export function mergeReceiptPoItems<T extends Record<string, string | number | boolean>>(
   items: T[], lines: Row[], po: string, map: (line: Row) => T,
 ): T[] {
@@ -58,8 +77,9 @@ export function mergeReceiptPoItems<T extends Record<string, string | number | b
       // Invoice quantities/amounts must not be replaced by PO defaults, even if missing.
       if (/quantity|qty|amount|value|rate|tax/i.test(normalize(key)) && !/^open|^poquantity/i.test(normalize(key))) continue;
       const defaultReference = /^(openqty|openquantity|poquantity)$/.test(normalize(key)) && next[key] === 0;
+      const poUnit = /^(unit|uom)$/.test(normalize(key)) && receiptReference(match, aliases.unit) !== undefined;
       if (value !== undefined && value !== null && String(value).trim() !== ""
-        && (defaultReference || next[key] === undefined || next[key] === null || String(next[key]).trim() === "")) Object.assign(next, { [key]: value });
+        && (poUnit || defaultReference || next[key] === undefined || next[key] === null || String(next[key]).trim() === "")) Object.assign(next, { [key]: value });
     }
     return next;
   });

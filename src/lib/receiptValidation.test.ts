@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchReceiptPoLine, mergeReceiptPoItems, receiptPoTable, receiptReference, validateReceiptPo } from "./receiptValidation";
+import { matchReceiptPoLine, mergeReceiptPoItems, receiptInvoiceReference, receiptPoTable, receiptReference, validateReceiptPo } from "./receiptValidation";
 import { receiptTypeFromState } from "./receiptEntry";
 
 const line = { PoNumber: "00410000810", PoItem: "10", Material: "M1", Unit: "EA", OpenQuantity: "10", Vendor: "V1", GstNumber: "27AAACU0042B1Z5" };
@@ -9,6 +9,47 @@ const checks = (items: Record<string, unknown>[] = [row], lines: Record<string, 
 const result = (label: string, results = checks()) => results.find((check) => check.label === label)?.state;
 
 describe("M3 SAP reference validation", () => {
+  it.each(["MT", "TM"])("uses PO TON instead of OCR %s without converting quantity or amount", unit => {
+    const invoice = { Material: "M1", Quantity: "35.09", Unit: unit, invoice_value: "173213.41" };
+    const sap = { ...line, Unit: "TON" };
+    const map = () => ({ Material: "M1", Unit: "TON" });
+    expect(mergeReceiptPoItems([invoice], [sap], line.PoNumber, map)[0]).toEqual({ ...invoice, Unit: "TON" });
+    const first = receiptPoTable([invoice], [sap], line.PoNumber, map).rows;
+    expect(receiptPoTable([invoice], [sap], line.PoNumber, map, first).rows[0]).toEqual({ ...invoice, Unit: "TON" });
+  });
+  it("keeps OCR unit when PO unit is missing or conflicting", () => {
+    const invoice = { Material: "M1", Unit: "MT" };
+    for (const sap of [{ ...line, Unit: "" }, { ...line, Unit: "TON", Uom: "KG" }]) {
+      expect(mergeReceiptPoItems([invoice], [sap], line.PoNumber, () => ({ Material: "M1", Unit: "" }))[0].Unit).toBe("MT");
+    }
+  });
+  it("applies each distinct PO unit to its own invoice line", () => {
+    const lines = [{ ...line, Unit: "TON" }, { ...line, PoItem: "20", Unit: "KG" }];
+    const invoice = [{ Material: "M1", PoItem: "10", Unit: "MT", Quantity: "35.09" }, { Material: "M1", PoItem: "20", Unit: "TM", Quantity: "2" }];
+    const result = receiptPoTable<Record<string, string | number | boolean>>(invoice, lines, line.PoNumber, sap => ({ Material: "M1", PoItem: String(sap.PoItem), Unit: String(sap.Unit) }));
+    expect(result.rows.map(row => [row.Unit, row.Quantity])).toEqual([["TON", "35.09"], ["KG", "2"]]);
+  });
+  it("retains one invoice value independently of ten PO items and repeated lookup", () => {
+    const invoice = [{ Quantity: "35.24", invoice_value: "173213.41", Unit: "MT" }];
+    const originalHeader = { TotalAmount: "204,392.00", sgst: "15589.21", cgst: "15589.21" };
+    const first = receiptPoTable<Record<string, string | number | boolean>>(invoice, multiPo, "410024555", mapTable);
+    const second = receiptPoTable<Record<string, string | number | boolean>>(invoice, multiPo, "410024555", mapTable, first.rows);
+    expect(receiptInvoiceReference(originalHeader, invoice)).toEqual({ invoiceValue: 173213.41, payableValue: 204392 });
+    expect(second.unmatched).toEqual(invoice);
+    expect(receiptInvoiceReference({}, second.rows).invoiceValue).toBeUndefined();
+  });
+  it("distinguishes missing invoice value from taxes and preserves exact zero", () => {
+    expect(receiptInvoiceReference({ sgst: "15589.21", cgst: "15589.21" }, [{ Quantity: "35.24" }]).invoiceValue).toBeUndefined();
+    expect(receiptInvoiceReference({ TotalInvoiceValue: 0 }, [{ amount: 42 }]).invoiceValue).toBe(0);
+    expect(receiptInvoiceReference({}, [{ quantity: "35.09", rate: "10" }]).invoiceValue).toBeCloseTo(350.9, 10);
+  });
+  it("counts matched and unmatched original lines once, not the PO rows", () => {
+    const invoice = [{ PoItem: "30", invoice_value: "100" }, { invoice_value: "200" }];
+    const table = receiptPoTable<Record<string, string | number | boolean>>(invoice, multiPo, "410024555", mapTable);
+    expect(receiptInvoiceReference({}, invoice).invoiceValue).toBe(300);
+    expect(receiptInvoiceReference({}, table.rows).invoiceValue).toBe(100);
+    expect(table.unmatched).toEqual([invoice[1]]);
+  });
   const multiPo = Array.from({ length: 10 }, (_, i) => ({ PoNumber: "410024555", PoItem: String(30 + i * 10), Material: "13000026", OpenQuantity: [56, 629, 35, 166, 66, 56, 39, 87, 1500, 366][i], Unit: "TON" }));
   const mapTable = (line: Record<string, unknown>) => ({ Material: String(line.Material), PoItem: String(line.PoItem), PoNumber: String(line.PoNumber), OpenQuantity: Number(line.OpenQuantity), Quantity: "0", Unit: String(line.Unit) });
   it("shows all ten distinct PO items without allocating unidentified invoice quantity", () => {

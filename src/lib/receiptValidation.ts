@@ -41,19 +41,25 @@ export function matchReceiptPoLine(row: Row, lines: Row[], po: string): Row | un
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-/** Preserve all invoice entries; merge only missing SAP references for unique matches. */
+/** Preserve invoice values; a lone unidentified invoice line may use a lone PO line. */
 export function mergeReceiptPoItems<T extends Record<string, string | number | boolean>>(
   items: T[], lines: Row[], po: string, map: (line: Row) => T,
 ): T[] {
   return items.map((row) => {
-    const match = matchReceiptPoLine(row, lines, po);
+    const unidentified = !receiptReference(row, aliases.item) && !receiptReference(row, aliases.material);
+    const rowPo = receiptReference(row, aliases.po);
+    const linePo = lines.length === 1 ? receiptReference(lines[0], aliases.po) : undefined;
+    const singleFallback = items.length === 1 && lines.length === 1 && unidentified && po.trim() !== ""
+      && (!rowPo || rowPo === po.trim()) && (!linePo || linePo === po.trim());
+    const match = matchReceiptPoLine(row, lines, po) ?? (singleFallback ? lines[0] : undefined);
     if (!match) return row;
     const next = { ...row };
     for (const [key, value] of Object.entries(map(match))) {
       // Invoice quantities/amounts must not be replaced by PO defaults, even if missing.
       if (/quantity|qty|amount|value|rate|tax/i.test(normalize(key)) && !/^open|^poquantity/i.test(normalize(key))) continue;
       const defaultReference = /^(openqty|openquantity|poquantity)$/.test(normalize(key)) && next[key] === 0;
-      if (defaultReference || next[key] === undefined || String(next[key]).trim() === "") Object.assign(next, { [key]: value });
+      if (value !== undefined && value !== null && String(value).trim() !== ""
+        && (defaultReference || next[key] === undefined || next[key] === null || String(next[key]).trim() === "")) Object.assign(next, { [key]: value });
     }
     return next;
   });

@@ -79,6 +79,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M2 receipt forms", () => {
+  it.each(["DMR", "DSR", "DER"] as const)("%s fills empty OCR Material from PO Enter without changing invoice quantity or writing SAP", async type => {
+    mocks.lookup.mockResolvedValue([{ PoNumber: "410024705", PoItem: "10", Material: "12005260", Plant: "1000", Unit: "EA", OpenQuantity: "500" }]);
+    render(<MemoryRouter initialEntries={[{ pathname: "/dmr/new", state: { receiptType: type, ocr: { header: { Plant: "1000", PoNumber: "410024705" }, items: [{ Material: "", Quantity: "35.09", Unit: "" }] } } }]}><DMRNew /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: /^Enter$/ }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Material" })).toHaveValue("12005260"));
+    expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("35.09");
+    expect(screen.getByRole("textbox", { name: "Unit" })).toHaveValue("EA");
+    expect(mocks.lookup).toHaveBeenCalledWith("410024705");
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
   it.each(['DMR', 'DSR', 'DER'] as const)('%s discard creates nothing and clears unsaved entries', async type => {
     mount(); await choose(type); fill();
     mocks.confirm.mockResolvedValueOnce(false);

@@ -1,3 +1,9 @@
+# Empty OCR fields from PO
+- [x] Fill unidentified single OCR lines from a single PO line; preserve nonempty invoice values and reject ambiguous/conflicting references.
+- [x] Treat null/whitespace header fields as empty while preserving plant scope and explicit Save.
+- [x] 68 focused tests passed, including DMR/DSR/DER PO Enter filling missing Material/Unit while retaining Quantity with zero SAP writes; null references, ambiguity and conflicting identities covered. Frontend check clean. Live Production OCR/SAP responses remain operator-verified.
+- [ ] Production rollout requires the operator's updated frontend deployment.
+
 # Invoice viewing by screen access
 - [x] Apply private saved-invoice read access for Approvals or DMR viewers; preserve creator-only staging and evidence write protections.
 - [x] Add paperclip viewing to loaded Change and Display receipts.

@@ -443,7 +443,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
         const v = unique.length === 1 && values.every((value) => value !== undefined) ? unique[0] : undefined;
         if (v === undefined || v === "") continue;
         // Plant always follows the PO; other fields only fill when empty.
-        if (f.key.toLowerCase() === "plant" || next[f.key] === "" || next[f.key] === undefined) next[f.key] = v;
+        if (f.key.toLowerCase() === "plant" || isBlank(next[f.key])) next[f.key] = v;
       }
       return next;
     });

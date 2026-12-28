@@ -81,4 +81,27 @@ describe("M3 SAP reference validation", () => {
     expect(mergeReceiptPoItems([{ Material: "M1", Quantity: "2.75", OpenQty: 0 }], [line], line.PoNumber,
       () => ({ Material: "M1", Quantity: "10", OpenQty: 10 }))[0]).toEqual({ Material: "M1", Quantity: "2.75", OpenQty: 10 });
   });
+  it("fills missing OCR references from a single PO line while retaining invoice values", () => {
+    const invoice = { po_number: "410024705", materials_code: "", po_item: "", profit_center_plant: "", uom: "", storage_location: "", open_qty: 0, quantity: "35.09", materials_description: "Indonesian steam coal (5,000 GAR)" };
+    const sap = { PoNumber: "410024705", PoItem: "10", Material: "12005260", Plant: "2019", Unit: "TON", StorageLocation: "ST00", OpenQuantity: "500" };
+    const mapped = { ...invoice, materials_code: "12005260", po_item: "10", profit_center_plant: "2019", uom: "TON", storage_location: "ST00", open_qty: 500, quantity: "500", materials_description: "IMPORTED COAL" };
+    expect(mergeReceiptPoItems([invoice], [sap], sap.PoNumber, () => mapped)[0]).toEqual({ ...mapped, quantity: "35.09", materials_description: invoice.materials_description });
+  });
+  it("fills actual null OCR references without copying missing invoice quantities or amounts", () => {
+    const invoice = { Material: null, Unit: null, Quantity: null, amount: "", rate: "" };
+    const merged = mergeReceiptPoItems([invoice], [line], line.PoNumber, () => ({ Material: "M1", Unit: "EA", Quantity: "10", amount: "99", rate: "9" }));
+    expect(merged[0]).toEqual({ ...invoice, Material: "M1", Unit: "EA" });
+  });
+  it("does not guess unidentified OCR rows against multiple PO lines or multiple invoice rows", () => {
+    const invoice = { Material: "", Quantity: "2" };
+    const map = () => ({ Material: "M1", Quantity: "10" });
+    expect(mergeReceiptPoItems([invoice], [line, { ...line, PoItem: "20" }], line.PoNumber, map)).toEqual([invoice]);
+    expect(mergeReceiptPoItems([invoice, invoice], [line], line.PoNumber, map)).toEqual([invoice, invoice]);
+  });
+  it("never falls back over conflicting PO or material/item identifiers", () => {
+    for (const invoice of [{ Material: "OTHER" }, { PoItem: "20" }, { PoNumber: "OTHER" }]) {
+      expect(mergeReceiptPoItems([invoice], [line], line.PoNumber, () => ({ Material: "M1" }))).toEqual([invoice]);
+    }
+    expect(mergeReceiptPoItems([{ Material: "" }], [{ ...line, PoNumber: "OTHER" }], line.PoNumber, () => ({ Material: "M1" }))).toEqual([{ Material: "" }]);
+  });
 });

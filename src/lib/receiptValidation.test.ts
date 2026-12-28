@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchReceiptPoLine, mergeReceiptPoItems, receiptReference, validateReceiptPo } from "./receiptValidation";
+import { matchReceiptPoLine, mergeReceiptPoItems, receiptPoTable, receiptReference, validateReceiptPo } from "./receiptValidation";
 import { receiptTypeFromState } from "./receiptEntry";
 
 const line = { PoNumber: "00410000810", PoItem: "10", Material: "M1", Unit: "EA", OpenQuantity: "10", Vendor: "V1", GstNumber: "27AAACU0042B1Z5" };
@@ -9,6 +9,40 @@ const checks = (items: Record<string, unknown>[] = [row], lines: Record<string, 
 const result = (label: string, results = checks()) => results.find((check) => check.label === label)?.state;
 
 describe("M3 SAP reference validation", () => {
+  const multiPo = Array.from({ length: 10 }, (_, i) => ({ PoNumber: "410024555", PoItem: String(30 + i * 10), Material: "13000026", OpenQuantity: [56, 629, 35, 166, 66, 56, 39, 87, 1500, 366][i], Unit: "TON" }));
+  const mapTable = (line: Record<string, unknown>) => ({ Material: String(line.Material), PoItem: String(line.PoItem), PoNumber: String(line.PoNumber), OpenQuantity: Number(line.OpenQuantity), Quantity: "0", Unit: String(line.Unit) });
+  it("shows all ten distinct PO items without allocating unidentified invoice quantity", () => {
+    const invoice = { Material: "", Quantity: "35.24", PoNumber: "410024555" };
+    const result = receiptPoTable<Record<string, string | number | boolean>>([invoice], multiPo, "410024555", mapTable);
+    expect(result.rows.map(row => row.PoItem)).toEqual(multiPo.map(line => line.PoItem));
+    expect(result.rows.map(row => row.OpenQuantity)).toEqual([56, 629, 35, 166, 66, 56, 39, 87, 1500, 366]);
+    expect(result.rows.every(row => row.Material === "13000026" && row.Quantity === "")).toBe(true);
+    expect(result.unmatched).toEqual([invoice]);
+  });
+  it("assigns uniquely identified invoice values only to their matching item", () => {
+    const invoice = { Material: "13000026", PoItem: "40", Quantity: "35.24", PoNumber: "410024555", amount: "123" };
+    const result = receiptPoTable<Record<string, string | number | boolean>>([invoice], multiPo, "410024555", mapTable);
+    expect(result.rows[1]).toMatchObject({ Quantity: "35.24", amount: "123", OpenQuantity: 629 });
+    expect(result.rows.filter(row => row.Quantity !== "")).toHaveLength(1);
+    expect(result.unmatched).toEqual([]);
+  });
+  it("retains exact edited rows on repeated Enter and refreshes SAP limits", () => {
+    const first = receiptPoTable<Record<string, string | number | boolean>>([], multiPo, "410024555", mapTable).rows;
+    first[2].Quantity = "20";
+    const second = receiptPoTable<Record<string, string | number | boolean>>([], multiPo.map(line => ({ ...line, OpenQuantity: 100 })), "410024555", mapTable, first);
+    expect(second.rows).toHaveLength(10);
+    expect(second.rows[2]).toMatchObject({ Quantity: "20", OpenQuantity: 100 });
+  });
+  it("never carries old PO quantities to another PO with the same item numbers", () => {
+    const previous = receiptPoTable<Record<string, string | number | boolean>>([{ Material: "13000026", PoItem: "40", PoNumber: "410024555", Quantity: "35.24" }], multiPo, "410024555", mapTable).rows;
+    const changed = multiPo.map(line => ({ ...line, PoNumber: "NEW" }));
+    expect(receiptPoTable<Record<string, string | number | boolean>>([], changed, "NEW", mapTable, previous).rows.every(row => row.Quantity === "")).toBe(true);
+  });
+  it("keeps the single-line OCR fallback without using SAP receipt quantities", () => {
+    const result = receiptPoTable<Record<string, string | number | boolean>>([{ Material: "", Quantity: "35.24" }], [multiPo[0]], "410024555", mapTable);
+    expect(result.rows[0]).toMatchObject({ Material: "13000026", Quantity: "35.24", PoItem: "30" });
+    expect(result.unmatched).toEqual([]);
+  });
   it("defaults old OCR links to DMR and accepts DSR/DER only", () => {
     expect(receiptTypeFromState(null)).toBe("DMR");
     expect(receiptTypeFromState({ receiptType: "DSR" })).toBe("DSR");

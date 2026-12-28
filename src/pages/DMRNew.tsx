@@ -23,7 +23,7 @@ import { buildGateCreatePayload, isGateCreate } from "@/lib/gateCreatePayload";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 import { RECEIPT_TYPES, receiptEntryDirty, receiptSwitchNeedsConfirmation, receiptTypeFromState, type ReceiptType } from "@/lib/receiptEntry";
-import { mergeReceiptPoItems, validateReceiptPo, receiptReference } from "@/lib/receiptValidation";
+import { receiptPoTable, validateReceiptPo, receiptReference } from "@/lib/receiptValidation";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -331,6 +331,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const invoiceToken = (location.state as { invoiceToken?: string } | null)?.invoiceToken;
   const attachment = useDmrAttachment(receiptType, invoiceToken);
   const [ocrApplied, setOcrApplied] = useState(false);
+  const [ocrInvoiceItems, setOcrInvoiceItems] = useState<Row[]>([]);
   const [ocrPoToFetch, setOcrPoToFetch] = useState<string>();
   const [lowConfidence, setLowConfidence] = useState<string[]>([]);
   const draftStore = useDmrDraft(true, receiptType);
@@ -351,6 +352,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       return next;
     });
     if (ocr.items?.length) {
+      setOcrInvoiceItems(dmrEntryItems(ocr.items));
       setItems(dmrEntryItems(ocr.items).map((row) => ({ ...emptyRowFromFields(itemFields), ...row })));
     }
     setLowConfidence(lowConfidenceKeys(
@@ -407,6 +409,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     poLookup.reset();
     setHeader({ ...initialHeader(headerFields), ...dmrOcrHeader(draft.header, draft.items, headerFields) });
     setItems(draft.items.map((row) => ({ ...emptyRowFromFields(itemFields), ...row })));
+    setOcrInvoiceItems([]);
     setLowConfidence(draft.lowConfidence);
     setOcrApplied(draft.ocrApplied);
     setActiveDraftId(draft.id);
@@ -432,7 +435,8 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     }
     const lines = poLookup.lines.map((l) => mapPoLine(l as Row, itemFields));
     setItems((current) => ocrApplied
-      ? mergeReceiptPoItems(current, poLookup.lines, String(header.po_number ?? ""), (line) => mapPoLine(line as Row, itemFields))
+      ? receiptPoTable(ocrInvoiceItems, poLookup.lines, String(header.po_number ?? ""),
+        (line) => ({ ...emptyRowFromFields(itemFields), ...mapPoLine(line as Row, itemFields) }), current).rows
       : lines.map((r) => ({ ...emptyRowFromFields(itemFields), ...r })));
     setHeader((h) => {
       const next = { ...h };
@@ -447,7 +451,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       }
       return next;
     });
-    toast.success(ocrApplied ? "Invoice values retained; SAP PO references checked" : `${lines.length} line item(s) filled from PO`);
+    toast.success(`${lines.length} line item(s) filled from PO${ocrApplied ? "; review receipt quantities" : ""}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poLookup.lines]);
   const [attempted, setAttempted] = useState(false);
@@ -538,6 +542,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       poLookup.reset();
       setHeader(initialHeader(headerFields));
       setItems(itemFields.length ? [emptyRowFromFields(itemFields)] : []);
+      setOcrInvoiceItems([]);
       setAttempted(false);
       return;
     }
@@ -801,6 +806,25 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
             {itemFields.length === 0 && <MessageInfo destructive={false} summary="Line item fields are not configured."><p>Configure the Create DMR request item fields or response item schema in SAP API Settings. No SAP fields or values will be invented.</p></MessageInfo>}
             {itemFields.length > 0 && (
               <Section title="Line Items (_Item)">
+                {ocrApplied && poLookup.lines.length > 0 && (
+                  <div className="mb-3 rounded-md border bg-muted/30 p-3 text-sm">
+                    <p>{poLookup.lines.length} PO items displayed. Review and enter receipt quantities for the correct PO items. Invoice quantities are not repeated across rows.</p>
+                    {ocrInvoiceItems.length > 0 && (
+                      <details className="mt-2">
+                        <summary className="cursor-pointer font-medium">Original OCR invoice lines (reference only)</summary>
+                        <p className="mt-2 text-muted-foreground">These original values are retained for review, not submitted separately to SAP.</p>
+                        {ocrInvoiceItems.map((row, index) => (
+                          <div key={index} className="mt-2 border-t pt-2">
+                            <span className="font-medium">Invoice line {index + 1}: </span>
+                            {Object.entries(row).filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== "").map(([key, value]) => (
+                              <span key={key} className="mr-3 inline-block">{itemFields.find(field => field.key === key)?.label || key}: {String(value)}</span>
+                            ))}
+                          </div>
+                        ))}
+                      </details>
+                    )}
+                  </div>
+                )}
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>

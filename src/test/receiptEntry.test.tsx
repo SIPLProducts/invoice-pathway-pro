@@ -79,6 +79,23 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M2 receipt forms", () => {
+  it.each(["DMR", "DSR", "DER"] as const)("%s displays all fetched PO items and retains unmatched OCR quantity for review", async type => {
+    const lines = Array.from({ length: 10 }, (_, index) => ({ PoNumber: "410024555", PoItem: String(30 + index * 10), Material: "13000026", Unit: "TON", Plant: "1000", OpenQuantity: String(index + 50) }));
+    mocks.lookup.mockResolvedValue(lines);
+    render(<MemoryRouter initialEntries={[{ pathname: "/dmr/new", state: { receiptType: type, ocr: { header: { Plant: "1000", PoNumber: "410024555" }, items: [{ Material: "", Quantity: "35.24" }] } } }]}><DMRNew /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: /^Enter$/ }));
+    await waitFor(() => expect(screen.getAllByRole("textbox", { name: /^Material$/ })).toHaveLength(10));
+    expect(screen.getAllByRole("textbox", { name: /^Material$/ }).every(input => (input as HTMLInputElement).value === "13000026")).toBe(true);
+    expect(screen.getAllByRole("textbox", { name: /^Quantity$/ }).every(input => (input as HTMLInputElement).value === "")).toBe(true);
+    expect(screen.getByText(/Quantity: 35.24/)).toBeInTheDocument();
+    expect(screen.getByText(/10 PO items displayed/)).toBeInTheDocument();
+    fireEvent.change(screen.getAllByRole("textbox", { name: /^Quantity$/ })[2], { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Enter$/ }));
+    await waitFor(() => expect(mocks.lookup).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByRole("textbox", { name: /^Material$/ })).toHaveLength(10);
+    expect(screen.getAllByRole("textbox", { name: /^Quantity$/ })[2]).toHaveValue("20");
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
   it.each(["DMR", "DSR", "DER"] as const)("%s fills empty OCR Material from PO Enter without changing invoice quantity or writing SAP", async type => {
     mocks.lookup.mockResolvedValue([{ PoNumber: "410024705", PoItem: "10", Material: "12005260", Plant: "1000", Unit: "EA", OpenQuantity: "500" }]);
     render(<MemoryRouter initialEntries={[{ pathname: "/dmr/new", state: { receiptType: type, ocr: { header: { Plant: "1000", PoNumber: "410024705" }, items: [{ Material: "", Quantity: "35.09", Unit: "" }] } } }]}><DMRNew /></MemoryRouter>);

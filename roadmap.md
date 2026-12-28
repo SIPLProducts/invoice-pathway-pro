@@ -1,3 +1,9 @@
+# All PO items after OCR capture
+- [x] Display every returned PO item, with distinct identities and fresh SAP limits; retain original OCR lines separately without duplicating quantities.
+- [x] Preserve exact edited item quantities on repeated Enter and prevent old-PO quantity transfer.
+- [x] 76 focused tests passed for DMR/DSR/DER, exact identity, fresh limits, single-item fallback and changed-PO isolation. Signed-in browser verified the supplied ten-item response (scoped to permitted preview Plant 2007), automatic OCR fetch, original quantity 35.24 retained for review, repeated Enter preserving edits, and zero SAP writes. Screenshot reviewed; frontend check clean. Live Production remains operator-verified.
+- [ ] Production verification requires operator deployment of updated dist.
+
 # Empty OCR fields from PO
 - [x] Fill unidentified single OCR lines from a single PO line; preserve nonempty invoice values and reject ambiguous/conflicting references.
 - [x] Treat null/whitespace header fields as empty while preserving plant scope and explicit Save.

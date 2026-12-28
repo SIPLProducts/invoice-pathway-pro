@@ -65,6 +65,45 @@ export function mergeReceiptPoItems<T extends Record<string, string | number | b
   });
 }
 
+/** Build one editable row per SAP item without allocating unmatched invoice quantities. */
+export function receiptPoTable<T extends Record<string, string | number | boolean>>(
+  invoice: T[], lines: Row[], po: string, map: (line: Row) => T, previous: T[] = [],
+): { rows: T[]; unmatched: T[] } {
+  const matches = (rows: T[]) => rows.map(row => {
+    const exact = matchReceiptPoLine(row, lines, po);
+    const unidentified = !receiptReference(row, aliases.item) && !receiptReference(row, aliases.material);
+    const rowPo = receiptReference(row, aliases.po);
+    const linePo = lines.length === 1 ? receiptReference(lines[0], aliases.po) : undefined;
+    return exact ?? (rows.length === 1 && lines.length === 1 && unidentified && po.trim()
+      && (!rowPo || rowPo === po.trim()) && (!linePo || linePo === po.trim()) ? lines[0] : undefined);
+  });
+  const invoiceMatches = matches(invoice);
+  // Previously displayed rows must have an exact identity, never a position-based fallback.
+  const previousMatches = previous.map(row => matchReceiptPoLine(row, lines, po));
+  const assigned = new Set<number>();
+  const rows = lines.map(line => {
+    const base = { ...map(line) };
+    for (const key of Object.keys(base)) {
+      if (/quantity|qty|amount|value|rate|tax/i.test(normalize(key)) && !/^open|^poquantity/i.test(normalize(key))) {
+        Object.assign(base, { [key]: "" });
+      }
+    }
+    const indexes = invoiceMatches.flatMap((match, index) => match === line ? [index] : []);
+    const oldIndexes = previousMatches.flatMap((match, index) => match === line ? [index] : []);
+    const source = oldIndexes.length === 1 ? previous[oldIndexes[0]] : indexes.length === 1 ? invoice[indexes[0]] : undefined;
+    if (indexes.length === 1) assigned.add(indexes[0]);
+    if (!source) return base;
+    const merged = mergeReceiptPoItems([source], [line], po, () => base)[0];
+    const next = { ...base, ...merged };
+    // Limits always reflect this fresh SAP response, not an older lookup.
+    for (const key of Object.keys(base)) {
+      if (/^(openqty|openquantity|poquantity)$/.test(normalize(key))) Object.assign(next, { [key]: base[key] });
+    }
+    return next;
+  });
+  return { rows, unmatched: invoice.filter((_, index) => !assigned.has(index)) };
+}
+
 /** Compare decimal strings exactly so repeated fractions neither exceed nor hide a SAP limit. */
 function exceedsOpenQuantity(quantities: string[], limit: string): boolean {
   const values = [...quantities, limit];

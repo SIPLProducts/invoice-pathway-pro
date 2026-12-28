@@ -22,6 +22,7 @@ export const screenDefinitions: ScreenDefinition[] = [
   {key:'grn_po_list', name:'All Po List', route:'/grn/po-list', module:'grn', legacy:'grn', entryAction:'view', actions:[]},
   {key:'grn_list', name:'GRN', route:'/grn', module:'grn', legacy:'grn', entryAction:'view', actions:[]},
   {key:'ses_create', name:'Create SES', route:'/ses/new', module:'ses', legacy:'grn', entryAction:'view', actions:['create']},
+  {key:'dmr2grn', name:'DMR2GRN', route:'/dmr2grn', module:'dmr2grn', legacy:'dmr2grn', entryAction:'view', actions:[]},
   {key:'approvals', name:'Approvals', route:'/approvals', module:'approvals', legacy:'approvals', entryAction:'view', actions:['approve']},
   {key:'documents', name:'Documents', route:'/documents', module:'documents', legacy:'documents', entryAction:'view', actions:[]},
   {key:'reports', name:'Reports', route:'/reports', module:'reports', legacy:'reports', entryAction:'view', actions:[]},
@@ -36,7 +37,7 @@ export const screenDefinitions: ScreenDefinition[] = [
 ];
 export const screenModules = [
   {key:'dashboard', name:'Dashboard'}, {key:'dmr', name:'DMR'}, {key:'grn', name:'GRN'},
-  {key:'ses', name:'Service Entry Sheet'}, {key:'approvals', name:'Approvals'},
+  {key:'ses', name:'Service Entry Sheet'}, {key:'dmr2grn', name:'DMR2GRN'}, {key:'approvals', name:'Approvals'},
   {key:'documents', name:'Documents'}, {key:'reports', name:'Reports'},
   {key:'tracker', name:'SAP Tracker'}, {key:'admin', name:'Admin Module'},
 ];

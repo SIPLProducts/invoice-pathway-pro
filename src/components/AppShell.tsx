@@ -99,6 +99,7 @@ const nav: NavItem[] = [
     prefixes: ["/ses"],
     children: [{ to: "/ses/new", label: "Create SES", icon: ClipboardList, end: true, screen: "ses_create" }],
   },
+  { to: "/dmr2grn", label: "DMR2GRN", icon: ListTree, end: true, screen: "dmr2grn" },
   { to: "/tracker", label: "SAP Tracker", icon: Database, screen: "sap_tracker" },
   { to: "/approvals", label: "Approvals", icon: CheckSquare, screen: "approvals" },
   { to: "/documents", label: "Documents", icon: FolderOpen, screen: "documents" },

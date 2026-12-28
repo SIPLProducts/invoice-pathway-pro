@@ -52,4 +52,5 @@
 - Persist approval posting routes as independent Manual/Automatic flags per hierarchy target and dispatch an explicit route through server-authorized preparation/claims; verify unsubmitted receipt plants server-side and preserve legacy access on backfill, because editable choices must govern real posting without bypassing approvals or uncertainty locks.
 - Delete hierarchies through an authorized locked server operation; show manual navigation only for verified unsubmitted receipts with no hierarchy, because clearing configuration must preserve history and posting safeguards.
 - Treat receipt navigation as a one-shot selection hint resolved through scoped SAP reads, never as payload or authorization.
+- Read DMR2GRN through the cancellable configured SAP reader with PlantCode scope and independent read-only screen access; why: next-page records and exports must stay complete without widening write permissions.
 <!-- LOVABLE:END -->

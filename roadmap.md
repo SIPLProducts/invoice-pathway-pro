@@ -1,3 +1,9 @@
+# DMR2GRN module
+- [x] Add configured DmrTracker GET, independent screen access and navigation below Service Entry Sheet; insert-only Cloud screen/API registration verified.
+- [x] Display all 22 fields with complete pagination, plant scope, search/sort, Refresh and full-match Excel.
+- [x] 54 focused tests passed; signed-in simulated 201-record/three-page preview verified 200 scoped records, later-page search, full Excel, Refresh, failed-page export block and Retry with zero SAP writes. New-screen Access was simulated; real role grants unchanged. Build OK.
+- [ ] Quality/Production deployment requires operator installation of frontend and screen registration SQL.
+
 # Create DMR line-item sheet
 - [x] Apply the supplied 30-column sequence to the built-in Create DMR/DSR/DER Gate item table, with display-only SI.No and the six required sheet fields.
 - [x] Validate only ACCEPTED QTY against matched SAP Open Qty, preserving Invoice Quantity, OCR values, custom schemas and the existing SAP payload contract.

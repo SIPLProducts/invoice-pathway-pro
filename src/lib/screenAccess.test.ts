@@ -37,7 +37,7 @@ describe('independent screen access', () => {
   it('retains original Create and Change DMR entry requirements for migration', () => {
     expect(screenDefinitions.find(s=>s.key==='dmr_create')?.entryAction).toBe('create');
     expect(screenDefinitions.find(s=>s.key==='dmr_change')?.entryAction).toBe('edit');
-    expect(new Set(screenDefinitions.map(s=>s.key)).size).toBe(22);
+    expect(new Set(screenDefinitions.map(s=>s.key)).size).toBe(screenDefinitions.length);
   });
 });
 

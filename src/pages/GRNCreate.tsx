@@ -18,7 +18,8 @@ import { ChevronLeft, ChevronRight, Plus, Printer, RotateCcw, Save, Search, Tras
 import { GateSearch } from "@/components/GateSearch";
 import { useSapGrnPost } from "@/hooks/useSapGrnPost";
 import { type GrnInputIssue } from "@/lib/grnPostPayload";
-import { countGrnItemLines, grnRequestPreflight, usesLineCountGrnRequest } from "@/lib/grnRequest";
+import { countGrnItemLines, usesLineCountGrnRequest } from "@/lib/grnRequest";
+import { checkedGrnRows, grnCheckedRequestPreflight, grnCheckAllState, setAllGrnItemsChecked } from "@/lib/grnItemSelection";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 import { grnResultDetails, sapResponseDetails } from "@/lib/grnPostResult";
 import { GRN_ACTIONS, canWriteGrn, isGrnDisplay, grnMovementForAction } from "@/lib/grnActions";
@@ -39,7 +40,6 @@ type Row = Record<string, string | boolean>;
 const COLUMNS: { key: string; label: string; type?: "check" | "select"; options?: string[]; w?: string }[] = [
   { key: "matText", label: "Mat. Short Text", w: "min-w-[200px]" },
   { key: "wa", label: "WA", type: "check" },
-  { key: "ok", label: "OK", type: "check" },
   { key: "qty", label: "Qty in UnE" },
   { key: "openQty", label: "Open Qty" },
   { key: "eun", label: "EUn" },
@@ -92,7 +92,7 @@ const initialHeader = () => ({
   slipNo: "", headerText: "", supplier: "", vendor: "", vendorName: "", postalCode: "", city: "",
   purchasingGroup: "", orderedBy: "", receivedBy: "",
 });
-const emptyRow = (): Row => ({ movementType: "101", direction: "+", stockType: "Unrestricted-Use", delComplInd: "1 Set automatically", currency: "INR" });
+const emptyRow = (): Row => ({ ok: true, movementType: "101", direction: "+", stockType: "Unrestricted-Use", delComplInd: "1 Set automatically", currency: "INR" });
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -212,7 +212,7 @@ export default function GRNCreate() {
     if (onlyGate) await pickGate(onlyGate);
   };
   const onCheck = async () => {
-    const issues = checkGrnSelection({ gateId, action: h.action, postApi, cancelApi, date: h.postDate, rows, header: h });
+    const issues = checkGrnSelection({ gateId, action: h.action, postApi, cancelApi, date: h.postDate, rows, header: h, checkedOnly: true });
     if (issues.length) { await alertError("Check found issues", issues.join("\n")); return; }
     await alertSuccess("Check completed", isDisplay ? "Display is read-only. No SAP write was sent." : "No errors found. No SAP write was sent.");
   };
@@ -236,8 +236,8 @@ export default function GRNCreate() {
       await alertSuccess("GRN cancelled", [...sapResponseDetails(r, grnResultDetails(r.documents ?? (r.data ? [r.data] : []), id, true)), ...(verificationWarning ? [{ label: 'Reposting remains blocked until verification', value: verificationWarning }] : [])]);
       return;
     }
-    const itemCount = countGrnItemLines(rows);
-    const preflight = grnRequestPreflight(postApi, h.postDate, rows, h);
+    const itemCount = countGrnItemLines(checkedGrnRows(rows));
+    const preflight = grnCheckedRequestPreflight(postApi, h.postDate, rows, h);
     setMissingInputs(preflight.fields);
     setMissingHeaders(preflight.headers);
     setMissingPostDate(preflight.headers.includes("postDate"));
@@ -247,7 +247,8 @@ export default function GRNCreate() {
     }
     let body = preflight.body;
     if (!(await confirmAction(prepareOnly ? "Prepare GRN posting?" : "Post GRN?", [{ label: "DMR No", value: id }, { label: "Line item count", value: String(itemCount) }], "Yes", "success", "No"))) return;
-    const fresh = grnRequestPreflight(postApi, h.postDate, rows, h);
+    const freshRows = checkedGrnRows(rows);
+    const fresh = grnCheckedRequestPreflight(postApi, h.postDate, rows, h);
     if (fresh.issues.length || !fresh.body) { await alertError("Posting details required", fresh.issues.join("\n")); return; }
     body = fresh.body;
     const r = prepareOnly ? await grnPost.prepare(id, body) : await grnPost.post(id, body);
@@ -257,7 +258,7 @@ export default function GRNCreate() {
     const documents = r.documents ?? (r.data ? [r.data] : []);
     await recordReceiptEvent(id, "grn_posted", receiptDocumentSummary(documents));
     const printed = canPreviewGrnReceipt(r.ok, h.action, documents)
-      ? buildGrnReceipt({ gateId: id, dmr: selectedDmr, childKey: schema?.childKey, header: h, rows, request: body, documents,
+      ? buildGrnReceipt({ gateId: id, dmr: selectedDmr, childKey: schema?.childKey, header: h, rows: freshRows, request: body, documents,
         itemPrefixes: usesLineCountGrnRequest(postApi) ? String(body.StorageLocations).split(",").map((entry) => entry.split(":")[0] ?? "") : undefined,
       }) : null;
     resetAfterSuccess();
@@ -279,7 +280,27 @@ export default function GRNCreate() {
   const setCell = (i: number, k: string, v: string | boolean) => {
     if (isDisplay) return;
     setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v, ...(k === "sloc" ? { storageLocation: v } : k === "storageLocation" ? { sloc: v } : {}) } : x)));
-    setMissingInputs((issues) => issues.filter((issue) => issue.row !== i || (issue.field !== k && !(issue.field === "sloc" && k === "storageLocation"))));
+    setMissingInputs((issues) => issues.filter((issue) => {
+      if (issue.row !== i) return true;
+      if (k === "ok") return v !== false;
+      return issue.field !== k && !(issue.field === "sloc" && k === "storageLocation");
+    }));
+  };
+  const deleteRow = (index: number) => {
+    if (isDisplay) return;
+    setRows((current) => current.filter((_, i) => i !== index));
+    setSelected((current) => {
+      if (current === null) return null;
+      if (current === index) return rows.length > 1 ? Math.min(index, rows.length - 2) : null;
+      return current > index ? current - 1 : current;
+    });
+    setMissingInputs((issues) => issues.flatMap((issue) => issue.row === index ? [] : [{ ...issue, row: issue.row > index ? issue.row - 1 : issue.row }]));
+  };
+  const checkAllState = grnCheckAllState(rows);
+  const toggleAllItems = () => {
+    if (isDisplay || !rows.length) return;
+    setRows((current) => setAllGrnItemsChecked(current, checkAllState !== true));
+    setMissingInputs([]);
   };
 
   return (
@@ -419,10 +440,6 @@ export default function GRNCreate() {
           <label className="flex items-center gap-2 text-xs"><Checkbox checked={fullDetails} onCheckedChange={value => setFullDetails(value === true)} aria-label="Full item details" />Full item details</label>
           {!isDisplay && <div className="flex gap-2">
             <Button variant="secondary" size="sm" className="h-7" onClick={() => setRows((r) => [...r, emptyRow()])}><Plus className="h-4 w-4" />Add Line</Button>
-            <Button variant="destructiveOutline" size="sm" className="h-7" disabled={selected === null}
-              onClick={() => { setRows((r) => r.filter((_, i) => i !== selected)); setSelected(null); }}>
-              <Trash2 className="h-4 w-4" />Delete
-            </Button>
           </div>}
         </div>
         <div ref={itemScrollRef} className="overflow-x-auto scrollbar-thin">
@@ -430,6 +447,14 @@ export default function GRNCreate() {
             <thead>
               <tr className="border-b bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
                 <th className="sticky left-0 z-10 bg-muted px-3 py-2 font-medium">Line</th>
+                <th className="whitespace-nowrap px-2 py-2 font-medium">
+                  <div className="flex items-center gap-2">
+                    <Checkbox checked={checkAllState} disabled={isDisplay || !rows.length} onCheckedChange={toggleAllItems}
+                      aria-label={checkAllState === true ? "Uncheck all items" : "Check all items"}
+                      title={checkAllState === true ? "Uncheck all items" : "Check all items"} />
+                    <span>Item OK</span>
+                  </div>
+                </th>
                 {reviewColumns.map((c) => <th key={c.key} className={`whitespace-nowrap px-2 py-2 font-medium ${c.w ?? ""}`}>{c.label}</th>)}
               </tr>
             </thead>
@@ -440,6 +465,12 @@ export default function GRNCreate() {
                     <button type="button" onClick={() => setSelected(selected === i ? null : i)}
                       aria-label={`Select line ${i + 1}`} aria-pressed={selected === i} title={`Select line ${i + 1}`}
                       className={`h-7 w-9 rounded-md border text-xs font-semibold ${selected === i ? "border-primary text-primary" : ""}`}>{i + 1}</button>
+                  </td>
+                  <td className="px-2 py-1">
+                    <div className="flex items-center justify-center gap-2">
+                      <Checkbox disabled={isDisplay} checked={r.ok === true} onCheckedChange={(value) => setCell(i, "ok", value === true)} aria-label={`Item OK for line ${i + 1}`} />
+                      {!isDisplay && <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive" aria-label={`Delete line ${i + 1}`} title={`Delete line ${i + 1}`} onClick={() => deleteRow(i)}><Trash2 className="h-4 w-4" /></Button>}
+                    </div>
                   </td>
                   {reviewColumns.map((c) => (
                     <td key={c.key} className="px-1 py-1">

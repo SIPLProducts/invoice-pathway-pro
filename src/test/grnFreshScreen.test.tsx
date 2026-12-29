@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import GRNCreate from "@/pages/GRNCreate";
 import { useGrnPoSearch } from "@/hooks/useGrnPoSearch";
@@ -264,6 +264,48 @@ describe("updated screen GRN posting", () => {
     expect(check).toContain("Received By is required."); expect(check).toContain("Valid positive Quantity — line 3.");
     expect(mocks.post).not.toHaveBeenCalled(); expect(mocks.prepare).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Received By")).toHaveAttribute("aria-invalid", "true");
+  });
+  it("checks all rows by default, posts only checked rows and supports check all", async () => {
+    await fillUpdated();
+    const table = screen.getByRole("table");
+    expect(within(table).getByRole("checkbox", { name: "Uncheck all items" })).toBeChecked();
+    for (let line = 1; line <= 3; line++) expect(within(table).getByRole("checkbox", { name: `Item OK for line ${line}` })).toBeChecked();
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Item OK for line 2" }));
+    expect(within(table).getByRole("checkbox", { name: "Check all items" })).toHaveAttribute("data-state", "indeterminate");
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(mocks.post).toHaveBeenCalledExactlyOnceWith("2008260015", expect.objectContaining({
+      StorageLocations: "10:ST00,30:ST00", UnloadingPoints: "10:GATE1,30:GATE2", Quantities: "10:50,30:12.5",
+    })));
+  });
+  it("unchecks and rechecks every row from the Item OK header", async () => {
+    await fillUpdated();
+    const table = screen.getByRole("table");
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Uncheck all items" }));
+    for (let line = 1; line <= 3; line++) expect(within(table).getByRole("checkbox", { name: `Item OK for line ${line}` })).not.toBeChecked();
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Check all items" }));
+    for (let line = 1; line <= 3; line++) expect(within(table).getByRole("checkbox", { name: `Item OK for line ${line}` })).toBeChecked();
+  });
+  it.each(["Check", "Prepare posting", "Post"])("%s blocks when no Item OK row is checked", async (command) => {
+    await fillUpdated();
+    const table = screen.getByRole("table");
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Uncheck all items" }));
+    fireEvent.click(screen.getByRole("button", { name: command }));
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith(command === "Check" ? "Check found issues" : "Posting details required", "Check at least one Item OK row before posting."));
+    expect(mocks.post).not.toHaveBeenCalled(); expect(mocks.prepare).not.toHaveBeenCalled();
+  });
+  it("deletes only the chosen local row and removes the card-header Delete button", async () => {
+    await fillUpdated();
+    const table = screen.getByRole("table");
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    fireEvent.click(within(table).getByRole("button", { name: "Delete line 2" }));
+    expect(screen.getByRole("heading", { name: /Items/ })).toHaveTextContent("Items (2)");
+    expect(within(table).getByRole("textbox", { name: "Qty in UnE for line 2" })).toHaveValue("12.5");
+    expect(within(table).queryByRole("textbox", { name: "Qty in UnE for line 3" })).not.toBeInTheDocument();
+    expect(mocks.post).not.toHaveBeenCalled(); expect(mocks.prepare).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(mocks.post).toHaveBeenCalledExactlyOnceWith("2008260015", expect.objectContaining({
+      StorageLocations: "10:ST00,30:ST00", Quantities: "10:50,30:12.5",
+    })));
   });
   it("keeps DMR ReceivedDate after midnight while confirmation is open", async () => {
     await fillUpdated();

@@ -1,3 +1,9 @@
+# Create GRN Item OK row selection
+- [x] Add a dedicated Item OK column after Line with default-checked rows, check all/uncheck all, and per-row local deletion; the Items card-header Delete button is removed.
+- [x] Send only checked rows through Create GRN Check, Prepare and Post, with validation and receipt snapshots using the same selection; exact explicit JSON and other posting paths remain unchanged.
+- [x] 217 GRN/approval tests passed. Signed-in preview verified default selection, all/none, partial prepared requests, local deletion and final mocked posting with zero real SAP writes; build OK.
+- [ ] Quality/Production rollout requires operator deployment of the updated frontend.
+
 # PO quantities and storage from matched PO response
 - [x] Added regression coverage for the supplied 68-row PO response shape and 47 invoice rows, including exact `PoQuantity`, `OpenQuantity` and `StorageLocation` mapping.
 - [x] Existing application logic required no change: signed-in preview with simulated OCR and PO responses displayed all 47 invoice rows, including duplicate-material PO-item matches and the 6/6/ST00 example, with no SAP writes.

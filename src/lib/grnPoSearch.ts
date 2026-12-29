@@ -3,6 +3,7 @@ import { getPath } from "./getPath";
 import { fillSapPath } from "./sapTarget";
 import { canWriteGrn, isGrnDisplay } from "./grnActions";
 import { grnRequestPreflight } from "./grnRequest";
+import { grnCheckedRequestPreflight } from "./grnItemSelection";
 import type { GrnPostHeader } from "./grnPostPayload";
 
 export const GRN_PO_GATE_API = "Get GRN Gate IDs By PO Number";
@@ -33,7 +34,7 @@ export function singleGrnGate(ids: string[]): string | undefined {
   return ids.length === 1 ? ids[0] : undefined;
 }
 
-export function checkGrnSelection(input: { gateId: string; action: string; postApi: SapApi | null; cancelApi: SapApi | null; date: string; rows: Record<string, string | boolean>[]; header?: GrnPostHeader }): string[] {
+export function checkGrnSelection(input: { gateId: string; action: string; postApi: SapApi | null; cancelApi: SapApi | null; date: string; rows: Record<string, string | boolean>[]; header?: GrnPostHeader; checkedOnly?: boolean }): string[] {
   const issues: string[] = [];
   if (!input.gateId.trim()) issues.push("Select a DMR No first.");
   if (!isGrnDisplay(input.action) && !canWriteGrn(input.action)) issues.push("Select an Action first.");
@@ -41,7 +42,8 @@ export function checkGrnSelection(input: { gateId: string; action: string; postA
   const api = input.action === "A04 Cancel" ? input.cancelApi : input.postApi;
   if (canWriteGrn(input.action) && (!api || api.status !== "Active" || api.method !== "POST" || !api.endpoint.includes("{gate_id}"))) issues.push("Configure an active POST API with a DMR No placeholder for the selected action.");
   if (input.action === "A01 Goods Receipt") {
-    issues.push(...grnRequestPreflight(api, input.date, input.rows, input.header).issues);
+    const preflight = input.checkedOnly ? grnCheckedRequestPreflight(api, input.date, input.rows, input.header) : grnRequestPreflight(api, input.date, input.rows, input.header);
+    issues.push(...preflight.issues);
   }
   return [...new Set(issues)];
 }

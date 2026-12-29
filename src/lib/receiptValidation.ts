@@ -127,18 +127,66 @@ export function receiptPoTable<T extends Record<string, string | number | boolea
   return { rows, unmatched: invoice.filter((_, index) => !assigned.has(index)) };
 }
 
-/** Invoice order and multiplicity own the table; SAP only enriches unique matches. */
+const sameCode = (a: string | undefined, b: string | undefined) => !!a && !!b
+  && (a.toUpperCase() === b.toUpperCase() || (/^\d+$/.test(a) && /^\d+$/.test(b) && BigInt(a) === BigInt(b)));
+
+/**
+ * One PO line per invoice row: an exact identity first, then Material code and
+ * description. Rows repeating one material pair with its PO items in order only
+ * when both sides have the same count, so nothing is guessed.
+ */
+export function matchInvoicePoLines(rows: Row[], lines: Row[], po: string): { line: Row | undefined; exact: boolean }[] {
+  const scoped = lines.filter((line) => {
+    const linePo = receiptReference(line, aliases.po);
+    return !linePo || sameCode(linePo, po.trim());
+  });
+  const result = rows.map((row) => ({ line: matchReceiptPoLine(row, lines, po), exact: true }));
+  const taken = new Set(result.map((entry) => entry.line).filter(Boolean));
+  const groups = new Map<string, { indexes: number[]; candidates: Row[] }>();
+  rows.forEach((row, index) => {
+    if (result[index].line) return;
+    const rowPo = receiptReference(row, aliases.po);
+    if (rowPo && !sameCode(rowPo, po.trim())) return;
+    const material = receiptReference(row, aliases.material);
+    const description = normalize(receiptReference(row, aliases.description) ?? "");
+    const byDescription = (line: Row) => normalize(receiptReference(line, aliases.description) ?? "") === description;
+    let candidates = material ? scoped.filter((line) => sameCode(receiptReference(line, aliases.material), material))
+      : description ? scoped.filter(byDescription) : [];
+    if (material && description && candidates.length > 1 && candidates.some(byDescription)) candidates = candidates.filter(byDescription);
+    const item = receiptReference(row, aliases.item);
+    const byItem = candidates.filter((line) => sameCode(receiptReference(line, aliases.item), item));
+    if (byItem.length) candidates = byItem;
+    if (candidates.length === 1) { result[index] = { line: candidates[0], exact: false }; taken.add(candidates[0]); return; }
+    if (!candidates.length) return;
+    const key = candidates.map((line) => scoped.indexOf(line)).join(",");
+    const group = groups.get(key) ?? { indexes: [], candidates };
+    group.indexes.push(index);
+    groups.set(key, group);
+  });
+  for (const group of groups.values()) {
+    const free = group.candidates.filter((line) => !taken.has(line));
+    if (free.length !== group.indexes.length) continue;
+    group.indexes.forEach((index, position) => { result[index] = { line: free[position], exact: false }; });
+  }
+  return result;
+}
+
+/** Invoice order and multiplicity own the table; SAP only enriches matched rows. */
 export function receiptInvoicePoTable<T extends Record<string, string | number | boolean>>(
   invoice: T[], lines: Row[], po: string, map: (line: Row) => T, previous: T[] = [],
 ): { rows: T[]; unmatched: T[] } {
   const unmatched: T[] = [];
-  const rows = invoice.map((original, index) => {
+  const sources = invoice.map((original, index) => {
     const old = previous.length === invoice.length ? previous[index] : undefined;
     const sameIdentity = old && [aliases.material, aliases.description].every(names =>
       !receiptReference(original, names) || receiptReference(original, names) === receiptReference(old, names));
     const oldPo = old && receiptReference(old, aliases.po);
-    const source = sameIdentity && (!oldPo || oldPo === po.trim()) ? { ...original, ...old } : { ...original };
-    const match = matchReceiptPoLine(source, lines, po)
+    return (sameIdentity && (!oldPo || oldPo === po.trim()) ? { ...original, ...old } : { ...original }) as T;
+  });
+  const matches = matchInvoicePoLines(sources, lines, po);
+  const rows = sources.map((source, index) => {
+    const exact = matches[index].exact;
+    const match = matches[index].line
       ?? (invoice.length === 1 && lines.length === 1 && !receiptReference(source, aliases.material)
         && !receiptReference(source, aliases.item) && !receiptReference(source, aliases.description)
         && (!receiptReference(source, aliases.po) || receiptReference(source, aliases.po) === po.trim())
@@ -149,11 +197,15 @@ export function receiptInvoicePoTable<T extends Record<string, string | number |
     // A successful single-line fallback may have no identity yet.
     const next = enriched === source ? { ...source } : enriched;
     for (const [key, value] of Object.entries(mapped)) {
-      const freshReference = /^(openqty|openquantity|poquantity)$/.test(normalize(key));
-      const poUnit = /^(unit|uom)$/.test(normalize(key)) && receiptReference(match, aliases.unit) !== undefined;
+      const name = normalize(key);
+      const filled = value !== undefined && value !== null && String(value).trim() !== "";
+      const freshReference = /^(openqty|openquantity|poquantity)$/.test(name);
+      const poUnit = /^(unit|uom)$/.test(name) && receiptReference(match, aliases.unit) !== undefined;
+      // The PO owns its storage location, and the item number of a row matched by material.
+      const poOwned = filled && (name === "storagelocation" || (!exact && /^(poitem|purchaseorderitem)$/.test(name)));
       const missing = next[key] === undefined || next[key] === null || String(next[key]).trim() === "";
-      const receiptValue = /quantity|qty|amount|value|rate|tax/i.test(normalize(key)) && !freshReference;
-      if (freshReference || poUnit || (missing && !receiptValue)) Object.assign(next, { [key]: value });
+      const receiptValue = /quantity|qty|amount|value|rate|tax/i.test(name) && !freshReference;
+      if (freshReference || poUnit || poOwned || (missing && !receiptValue)) Object.assign(next, { [key]: value });
     }
     return next;
   });

@@ -934,3 +934,7 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 - [x] Show the live result and "Open Approvals to post this receipt." in the view-only popup.
 - 115 focused tests passed; the database update is applied in Lovable Cloud and confirmed present. Not exercised against a real SAP posting or in a signed-in browser. Production (192.168.1.40) needs the updated screens and database update 0036; until then a rejection keeps the previous lock.
 - Open: receipts posted from Create GRN / Service Entry without an approval record have no popup to release an unconfirmed attempt.
+
+# Create DMR PO values by material
+- [x] Match invoice rows to Get PO Details by Material code and description; fill PO Quantity, Open Qty and Storage Location, pairing repeated materials with their PO items in order when counts are equal.
+- Production (192.168.1.40) needs the updated screens deployed; no database change.

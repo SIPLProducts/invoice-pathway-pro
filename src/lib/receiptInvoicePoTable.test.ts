@@ -75,4 +75,45 @@ describe("Invoice-led PO enrichment", () => {
       invoice_quantity: i + 1, invoice_value: (i + 1) * 10, goods_receipt_quantity: 2,
     }));
   });
+  describe("owner's PO 410000964 response", () => {
+    const sap = [["10", "13000470", "INTER COMP. TEST MATERIAL", 20], ["20", "13000470", "INTER COMP. TEST MATERIAL", 10],
+      ["30", "13000427", "COMPNENT MATERAIL 4 (SUB CON PO)", 5], ["40", "13000471", "INTER COMP. TEST MATERIAL 2.O", 3],
+      ["50", "13000471", "INTER COMP. TEST MATERIAL 2.O", 2]].map(([item, material, desc, qty]) => ({
+      GrQuantity: 0, Material: material, MaterialDesc: desc, OpenQuantity: qty, Plant: "2007", PoItem: item,
+      PoNumber: "410000964", PoQuantity: qty, StorageLocation: "ST00", Unit: "TON" }));
+    const sapMap = (line: Record<string, unknown>): Row => ({
+      materials_code: String(line.Material), materials_description: String(line.MaterialDesc), po_number: String(line.PoNumber),
+      po_item: String(line.PoItem), uom: String(line.Unit), open_quantity: Number(line.OpenQuantity),
+      po_quantity: Number(line.PoQuantity), storage_location: String(line.StorageLocation) });
+    const blank = { po_quantity: 0, open_quantity: 0, storage_location: "", po_item: "", uom: "TON" };
+    const invoice = (): Row[] => sap.map((line, i) => ({ ...blank, materials_code: String(line.Material),
+      materials_description: String(line.MaterialDesc), invoice_quantity: i + 1, invoice_value: 100 + i }));
+    it("maps PO Quantity, Open Qty and Storage Location by material code and description", () => {
+      const result = receiptInvoicePoTable(invoice(), sap, "410000964", sapMap);
+      expect(result.unmatched).toEqual([]);
+      expect(result.rows.map(row => [row.po_item, row.po_quantity, row.open_quantity, row.storage_location])).toEqual([
+        ["10", 20, 20, "ST00"], ["20", 10, 10, "ST00"], ["30", 5, 5, "ST00"], ["40", 3, 3, "ST00"], ["50", 2, 2, "ST00"]]);
+      expect(result.rows.map(row => [row.invoice_quantity, row.invoice_value])).toEqual([[1, 100], [2, 101], [3, 102], [4, 103], [5, 104]]);
+      // The enriched rows keep their PO items on a later refresh.
+      expect(receiptInvoicePoTable(result.rows, [...sap].reverse(), "410000964", sapMap).rows).toEqual(result.rows);
+    });
+    it("replaces a captured PO Item or storage location that the PO does not have", () => {
+      const rows = invoice();
+      rows[2] = { ...rows[2], po_item: "3", storage_location: "MAIN" };
+      const result = receiptInvoicePoTable(rows, sap, "410000964", sapMap);
+      expect(result.rows[2]).toMatchObject({ po_item: "30", po_quantity: 5, open_quantity: 5, storage_location: "ST00", invoice_quantity: 3 });
+    });
+    it("respects a PO Item the user already chose and pairs the other row with the remaining item", () => {
+      const rows = invoice();
+      rows[0] = { ...rows[0], po_item: "20" };
+      const result = receiptInvoicePoTable(rows, sap, "410000964", sapMap);
+      expect(result.rows.slice(0, 2).map(row => [row.po_item, row.open_quantity])).toEqual([["20", 10], ["10", 20]]);
+    });
+    it("leaves a repeated material for review when the invoice and PO counts differ", () => {
+      const rows = invoice().slice(0, 1);
+      const result = receiptInvoicePoTable(rows, sap, "410000964", sapMap);
+      expect(result.rows).toEqual(rows);
+      expect(result.unmatched).toEqual(rows);
+    });
+  });
 });

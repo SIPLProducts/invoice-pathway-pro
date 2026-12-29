@@ -145,6 +145,24 @@ describe("M3 OCR and validation flows", () => {
     expect(screen.getByRole("button", { name: "Save DMR" })).toBeDisabled();
     expect(mocks.submit).not.toHaveBeenCalled();
   });
+  it("maps PO Quantity, Open Quantity and Storage Location for repeated materials by code and description", async () => {
+    mocks.apis[0].requestItemFields.push(
+      { key: "OpenQty", label: "Open Quantity", type: "number" }, { key: "PoQuantity", label: "PO Quantity", type: "number" },
+      { key: "MaterialDesc", label: "Material Description", type: "string" }, { key: "StorageLocation", label: "Storage Location", type: "string" });
+    const lines = [["10", "13000470", "INTER COMP. TEST MATERIAL", 20], ["20", "13000470", "INTER COMP. TEST MATERIAL", 10],
+      ["30", "13000427", "COMPNENT MATERAIL 4 (SUB CON PO)", 5], ["40", "13000471", "INTER COMP. TEST MATERIAL 2.O", 3],
+      ["50", "13000471", "INTER COMP. TEST MATERIAL 2.O", 2]].map(([item, material, desc, qty]) => ({ ...sapLine, PoItem: item,
+      Material: material, MaterialDesc: desc, OpenQuantity: qty, PoQuantity: qty, StorageLocation: "ST00", Unit: "TON" }));
+    mocks.lookup.mockResolvedValue(lines);
+    mount("/dmr/new", { ocr: { ...extracted, items: lines.map((line) => ({ Material: line.Material, MaterialDesc: line.MaterialDesc, Quantity: "1", Unit: "MT" })) } });
+    const values = (name: string) => screen.getAllByRole("textbox", { name }).map((input) => (input as HTMLInputElement).value);
+    await waitFor(() => expect(values("Open Quantity")).toEqual(["20", "10", "5", "3", "2"]), { timeout: 5000 });
+    expect(values("PO Quantity")).toEqual(["20", "10", "5", "3", "2"]);
+    expect(values("Storage Location")).toEqual(["ST00", "ST00", "ST00", "ST00", "ST00"]);
+    expect(values("Quantity")).toEqual(["1", "1", "1", "1", "1"]);
+    expect(screen.queryByText(/need a unique PO match/)).not.toBeInTheDocument();
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
   it.each(["DMR", "DSR", "DER"])("%s automatically fetches the OCR PO and maps the supplied PO references without replacing invoice quantity", async (type) => {
     mocks.apis[0].requestHeaderFields.push({ key: "vendor_name", label: "Vendor Name", type: "string" });
     mocks.apis[0].requestItemFields.push(

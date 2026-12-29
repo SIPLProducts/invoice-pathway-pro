@@ -19,6 +19,7 @@ Keep the actual invoice lines in Create DMR, DSR and DER, supplement them with r
 
 ## 2. Keep invoice rows as the editable table
 - For OCR flows, use one editable row per extracted invoice line in the original order. Do not append unrelated PO rows.
+- For the owner's example of 96 PO rows and 47 invoice rows for the same PO, display the 47 invoice rows with their matching PO details, not all 96 PO rows. The displayed count follows the actual invoice, not a fixed number.
 - Preserve invoice descriptions, invoice quantities and line values, including repeated invoice lines.
 - Match by explicit PO number/item and material identity first. When identifiers are absent, allow a unique normalized exact description match within the selected PO. Do not use fuzzy similarity to silently assign a different material.
 - Fill missing supporting fields from the uniquely matched PO row. Use its UOM, PO Quantity and Open Qty without converting invoice quantities.
@@ -41,6 +42,7 @@ Keep the actual invoice lines in Create DMR, DSR and DER, supplement them with r
 
 ## 5. Verification
 - Unit tests: 10 invoice materials versus a larger PO returns exactly the 10 invoice rows; unrelated materials excluded; exact description fallback; ambiguous duplicate descriptions; repeated invoice rows; missing matches; reordered PO responses; repeated lookup preserving edits; UOM and quantity rules; invoice totals and payload isolation.
+- Add the specific 47-invoice-row versus 96-PO-row case, with matches by material code and unique description, verifying invoice order, quantities and values remain intact and unrelated PO rows are excluded.
 - OCR tests: malformed JSON, missing output, output-limit states, provider/transport errors, safe user messages, and successful long responses.
 - Signed-in preview checks for DMR/DSR/DER with simulated OCR and PO responses, including failed extraction followed by successful retry, with no SAP writes.
 - Verify the actual 47-row extraction and descriptions once the complete original PDF is supplied. Obtain permission before sending that file to the configured AI provider for testing.

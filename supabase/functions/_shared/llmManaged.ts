@@ -3,7 +3,9 @@ import type {} from "./ai-gateway/models.d.ts";
 import {
   extractionSchema,
   MANAGED_OCR_MODELS,
-  normalizeExtractionResult,
+  parseOcrOutput,
+  requireOcrCompletion,
+  OcrOutputError,
   type ExtractionResult,
   type FieldHint,
   type ModelOption,
@@ -59,14 +61,17 @@ export async function extractWithManagedModel(
   }];
   const toolChoice = { type: "function" as const, function: { name: "extract_invoice" } };
   const stream = model === "google/gemini-3.8-flash"
-    ? await streamChatCompletion({ model, messages, tools, tool_choice: toolChoice })
-    : await streamChatCompletion({ model, messages, tools, tool_choice: toolChoice });
+    ? await streamChatCompletion({ model, messages, tools, tool_choice: toolChoice, max_tokens: 32768 })
+    : await streamChatCompletion({ model, messages, tools, tool_choice: toolChoice, max_completion_tokens: 32768 });
 
   const calls = new Map<number, { name: string; arguments: string }>();
   let content = "";
+  let completed = false;
   for await (const event of stream) {
     if (!("choices" in event)) continue;
     for (const choice of event.choices ?? []) {
+      requireOcrCompletion(choice.finish_reason);
+      if (["stop", "tool_calls", "function_call"].includes(choice.finish_reason ?? "")) completed = true;
       const delta = choice.delta;
       if (delta?.content) content += delta.content;
       for (const call of delta?.tool_calls ?? []) {
@@ -78,8 +83,9 @@ export async function extractWithManagedModel(
       }
     }
   }
+  if (!completed) throw new OcrOutputError("incomplete_output", "AI ended without confirming a complete invoice response. No partial extraction was applied.");
   const call = [...calls.values()].find((candidate) => candidate.name === "extract_invoice") ?? calls.values().next().value;
   const args = call?.arguments || content;
   if (!args) throw new Error("AI returned no structured output");
-  return normalizeExtractionResult(JSON.parse(args));
+  return parseOcrOutput(args);
 }

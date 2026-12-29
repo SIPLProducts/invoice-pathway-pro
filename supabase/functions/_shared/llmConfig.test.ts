@@ -5,10 +5,29 @@ import {
   extractionSchema,
   normalizeExtractionResult,
   normalizeLlmSettings,
+  parseOcrOutput,
+  requireOcrCompletion,
+  OcrOutputError,
 } from "./llmConfig.ts";
 
 Deno.test("managed OCR default is Gemini 3.8 Flash", () => {
   assertEquals(DEFAULT_LLM_SETTINGS.model, "google/gemini-3.8-flash");
+});
+
+Deno.test("OCR rejects incomplete or filtered completion without applying partial rows", () => {
+  for (const reason of ["length", "MAX_TOKENS", "max_tokens", "max_output_tokens", "incomplete", "content_filter", "SAFETY"]) {
+    assertThrows(() => requireOcrCompletion(reason), OcrOutputError);
+  }
+  requireOcrCompletion("tool_calls");
+  requireOcrCompletion("STOP");
+});
+Deno.test("OCR rejects malformed JSON and missing item structure", () => {
+  for (const input of ["{broken", {}, { header: {}, items: [null] }]) assertThrows(() => parseOcrOutput(input), OcrOutputError);
+});
+Deno.test("OCR preserves all 47 ordered structured rows", () => {
+  const items = Array.from({ length: 47 }, (_, i) => ({ Description: `Printed ${i}`, Quantity: i + 1 }));
+  assertEquals(parseOcrOutput(JSON.stringify({ header: {}, items, confidence: {} })).items, items);
+  assertEquals(buildExtractionPrompt([], []).includes("Read EVERY page"), true);
 });
 
 Deno.test("settings require a threshold between zero and one", () => {

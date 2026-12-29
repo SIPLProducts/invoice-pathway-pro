@@ -1,7 +1,19 @@
 import { assertEquals, assertRejects } from "jsr:@std/assert";
 import { extractWithClientProvider, listClientProviderModels, ProviderRequestError } from "./llmProviders.ts";
+import { OcrOutputError } from "./llmConfig.ts";
 
 const okJson = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+
+Deno.test("providers reject truncated output even when structured arguments exist", async () => {
+  const result = { header: {}, items: [{ Description: "partial" }], confidence: {} };
+  for (const [provider, body] of [
+    ["google", { candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ functionCall: { args: result } }] } }] }],
+    ["openai", { status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, output: [{ type: "function_call", arguments: JSON.stringify(result) }] }],
+    ["anthropic", { stop_reason: "max_tokens", content: [{ type: "tool_use", input: result }] }],
+  ] as const) {
+    await assertRejects(() => extractWithClientProvider(provider, "configured-model", "test-key", "rules", "ZmFrZQ==", "image/png", [], [], async () => okJson(body)), OcrOutputError);
+  }
+});
 
 Deno.test("Google model discovery keeps text OCR models and excludes image-only variants", async () => {
   const models = await listClientProviderModels("google", "test-key", async () => okJson({ models: [

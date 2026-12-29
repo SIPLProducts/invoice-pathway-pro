@@ -35,10 +35,10 @@ export const DEFAULT_LLM_SETTINGS: LlmSettings = {
 };
 
 /** Managed models with typed chat-completion contracts generated for this project. */
-export const MANAGED_OCR_MODELS: ModelOption[] = [
+export const MANAGED_OCR_MODELS = [
   { id: "google/gemini-3.8-flash", name: "Gemini 3.8 Flash" },
   { id: "openai/gpt-5.4-mini", name: "GPT-5.4 Mini" },
-];
+] as const satisfies readonly ModelOption[];
 
 export function isProvider(value: unknown): value is LlmProvider {
   return typeof value === "string" && (LLM_PROVIDERS as readonly string[]).includes(value);
@@ -125,6 +125,7 @@ Mandatory rules:
 - For time fields, return HH:MM:SS (24h).
 - If a field is not found, return null for that key (do not guess).
 - For line items, return one object per visible material/service row. If no line items are detected, return an empty array.
+- Read EVERY page and include ALL visible item rows in their printed order. Never summarize, sample, merge repeated descriptions, or stop after the first page. Preserve each invoice description, quantity and amount; do not invent PO items.
 - Return a confidence object: per field key, a number from 0 to 1 indicating extraction confidence.
 ${custom ? `\nAdditional administrator instructions (the mandatory rules above still apply):\n${custom}` : ""}`;
 }
@@ -143,4 +144,33 @@ export function normalizeExtractionResult(value: unknown): ExtractionResult {
       : [],
     confidence,
   };
+}
+
+export class OcrOutputError extends Error {
+  constructor(public category: "incomplete_output" | "invalid_output" | "filtered_output", message: string) { super(message); }
+}
+
+export function requireOcrCompletion(reason?: string | null) {
+  if (["length", "max_tokens", "MAX_TOKENS", "max_output_tokens", "incomplete"].includes(reason ?? "")) {
+    throw new OcrOutputError("incomplete_output", "AI stopped before completing the invoice. No partial extraction was applied; review the document pages and OCR model settings.");
+  }
+  if (["content_filter", "SAFETY", "refusal", "REFUSAL"].includes(reason ?? "")) {
+    throw new OcrOutputError("filtered_output", "The AI provider declined this document. No extracted data was applied.");
+  }
+  if (["error", "no_content", "failed"].includes(reason ?? "")) {
+    throw new OcrOutputError("invalid_output", "AI could not return a complete invoice response. Your uploaded pages are retained.");
+  }
+}
+
+export function parseOcrOutput(input: unknown): ExtractionResult {
+  let value: unknown = input;
+  try { if (typeof input === "string") value = JSON.parse(input); }
+  catch { throw new OcrOutputError("invalid_output", "AI returned invalid invoice data. No partial extraction was applied."); }
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new OcrOutputError("invalid_output", "AI returned no structured invoice data.");
+  const result = value as Partial<ExtractionResult>;
+  if (!result.header || typeof result.header !== "object" || Array.isArray(result.header)
+    || !Array.isArray(result.items) || result.items.some(item => !item || typeof item !== "object" || Array.isArray(item))) {
+    throw new OcrOutputError("invalid_output", "AI returned an incomplete invoice structure. No partial extraction was applied.");
+  }
+  return normalizeExtractionResult(value);
 }

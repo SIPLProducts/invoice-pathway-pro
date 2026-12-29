@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { FieldDef } from "@/lib/sapApisStore";
-import { lowConfidenceKeys } from "@/lib/llmSettings";
+import { lowConfidenceKeys, ocrInvocationMessage } from "@/lib/llmSettings";
 
 import { composeOcrDocument, moveInvoicePage } from "@/lib/ocrDocuments";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -121,8 +121,7 @@ export function OcrCaptureCard({ headerFields, itemFields, onExtracted, onBusyCh
         },
       );
       if (error) {
-        // Surface AI gateway-specific status in the message when available
-        const msg = (error as { message?: string }).message || "OCR failed";
+        const msg = await ocrInvocationMessage(error);
         toast.error(msg);
         return;
       }

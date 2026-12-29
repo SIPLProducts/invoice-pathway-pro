@@ -1,6 +1,7 @@
 import {
   extractionSchema,
-  normalizeExtractionResult,
+  parseOcrOutput,
+  requireOcrCompletion,
   type ExtractionResult,
   type FieldHint,
   type LlmProvider,
@@ -93,10 +94,11 @@ export async function extractWithClientProvider(
         toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: ["extract_invoice"] } },
       }),
     });
-    const data = await providerJson(response) as { candidates?: { content?: { parts?: { functionCall?: { args?: unknown } }[] } }[] };
+    const data = await providerJson(response) as { candidates?: { finishReason?: string; content?: { parts?: { functionCall?: { args?: unknown } }[] } }[] };
+    requireOcrCompletion(data.candidates?.[0]?.finishReason);
     const args = data.candidates?.[0]?.content?.parts?.find((part) => part.functionCall)?.functionCall?.args;
     if (!args) throw new ProviderRequestError(502, "AI returned no structured output");
-    return normalizeExtractionResult(args);
+    return parseOcrOutput(args);
   }
   if (provider === "openai") {
     const document = mimeType === "application/pdf"
@@ -113,10 +115,11 @@ export async function extractWithClientProvider(
         tool_choice: { type: "function", name: "extract_invoice" },
       }),
     });
-    const data = await providerJson(response) as { output?: { type?: string; arguments?: string }[] };
+    const data = await providerJson(response) as { status?: string; incomplete_details?: { reason?: string }; output?: { type?: string; arguments?: string }[] };
+    requireOcrCompletion(data.incomplete_details?.reason ?? data.status);
     const args = data.output?.find((item) => item.type === "function_call")?.arguments;
     if (!args) throw new ProviderRequestError(502, "AI returned no structured output");
-    return normalizeExtractionResult(JSON.parse(args));
+    return parseOcrOutput(args);
   }
   const document = mimeType === "application/pdf"
     ? { type: "document", source: { type: "base64", media_type: mimeType, data: fileBase64 } }
@@ -133,10 +136,11 @@ export async function extractWithClientProvider(
       tool_choice: { type: "tool", name: "extract_invoice" },
     }),
   });
-  const data = await providerJson(response) as { content?: { type?: string; input?: unknown }[] };
+  const data = await providerJson(response) as { stop_reason?: string; content?: { type?: string; input?: unknown }[] };
+  requireOcrCompletion(data.stop_reason);
   const args = data.content?.find((item) => item.type === "tool_use")?.input;
   if (!args) throw new ProviderRequestError(502, "AI returned no structured output");
-  return normalizeExtractionResult(args);
+  return parseOcrOutput(args);
 }
 
 export function providerErrorMessage(error: unknown) {

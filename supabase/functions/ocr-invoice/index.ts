@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { GatewayError } from "npm:@lovable.dev/ai-gateway";
 import { z } from "npm:zod@3.25.76";
 import { decryptLlmKey } from "../_shared/llmCrypto.ts";
-import { buildExtractionPrompt, normalizeLlmSettings } from "../_shared/llmConfig.ts";
+import { buildExtractionPrompt, normalizeLlmSettings, OcrOutputError } from "../_shared/llmConfig.ts";
 import { extractWithManagedModel } from "../_shared/llmManaged.ts";
 import { extractWithClientProvider, providerErrorMessage, ProviderRequestError } from "../_shared/llmProviders.ts";
 
@@ -60,9 +60,15 @@ async function authorize(req: Request) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  const requestId = crypto.randomUUID();
+  let stage = "authorization";
+  let provider = "unknown";
+  const failure = (message: string, status: number) => json({ error: message, requestId }, status);
   try {
     await authorize(req);
+    stage = "input";
     const body = BodySchema.parse(await req.json());
+    stage = "settings";
     const { data: stored, error: settingsError } = await service.from("llm_settings").select("*").eq("setting_key", "ocr").maybeSingle();
     if (settingsError || !stored) throw new HttpError(500, "OCR settings are not initialized");
     const settings = normalizeLlmSettings({
@@ -73,13 +79,19 @@ Deno.serve(async (req) => {
       highlight_low_confidence: stored.highlight_low_confidence,
     });
     const prompt = buildExtractionPrompt(body.headerFields, body.itemFields, settings.extraction_instructions);
+    provider = settings.provider;
+    stage = "extraction";
     const result = settings.provider === "lovable"
       ? await extractWithManagedModel(settings.model, prompt, body.fileBase64, body.mimeType, body.headerFields, body.itemFields)
       : await (async () => {
+        if (settings.provider === "lovable") throw new HttpError(400, "Select a client-owned OCR provider");
         const { data: credential, error } = await service.from("llm_credentials")
           .select("encrypted_key").eq("setting_id", stored.id).eq("provider", settings.provider).maybeSingle();
         if (error || !credential) throw new HttpError(400, `No ${settings.provider} API key is configured`);
-        const apiKey = await decryptLlmKey(credential.encrypted_key, ENCRYPTION_KEY);
+        if (!ENCRYPTION_KEY) throw new HttpError(500, "OCR key encryption is not configured on this server. Configure it and save the provider key in OCR LLM Settings.");
+        let apiKey: string;
+        try { apiKey = await decryptLlmKey(credential.encrypted_key, ENCRYPTION_KEY); }
+        catch { throw new HttpError(500, "This server cannot decrypt the saved OCR provider key. Check its encryption configuration and re-save the provider key in OCR LLM Settings."); }
         return extractWithClientProvider(
           settings.provider,
           settings.model,
@@ -99,15 +111,20 @@ Deno.serve(async (req) => {
       model: settings.model,
     });
   } catch (error) {
-    if (error instanceof z.ZodError) return json({ error: "Choose a valid image or PDF and configured SAP fields" }, 400);
-    if (error instanceof HttpError) return json({ error: error.message }, error.status);
+    console.error("ocr-invoice failure", { requestId, stage, provider,
+      category: error instanceof OcrOutputError ? error.category : error instanceof GatewayError ? error.code : error instanceof Error ? error.name : "unknown",
+      status: error instanceof GatewayError ? error.httpStatus : error instanceof HttpError || error instanceof ProviderRequestError ? error.status : undefined });
+    if (error instanceof z.ZodError) return failure("Choose a valid image or PDF and configured SAP fields", 400);
+    if (error instanceof HttpError) return failure(error.message, error.status);
+    if (error instanceof OcrOutputError) return failure(error.message, 502);
     if (error instanceof GatewayError) {
-      if (error.httpStatus === 429) return json({ error: "AI rate limit reached; wait and try again" }, 429);
-      if (error.httpStatus === 402) return json({ error: "AI credits are exhausted for the managed connection" }, 402);
-      if (error.httpStatus === 401 || error.httpStatus === 403) return json({ error: "The managed AI connection is not available" }, 502);
-      return json({ error: "The managed AI provider could not complete OCR" }, 502);
+      if (error.httpStatus === 429) return failure("AI rate limit reached; wait and try again", 429);
+      if (error.httpStatus === 402) return failure("AI credits are exhausted for the managed connection", 402);
+      if (error.httpStatus === 401 || error.httpStatus === 403) return failure("The managed AI connection is not available", 502);
+      return failure("The managed AI provider could not complete OCR. Your invoice pages are retained; check the request reference before retrying.", 502);
     }
-    if (error instanceof ProviderRequestError) return json({ error: providerErrorMessage(error) }, error.status === 400 ? 400 : 502);
-    return json({ error: "OCR extraction could not be completed" }, 500);
+    if (error instanceof ProviderRequestError) return failure(providerErrorMessage(error), error.status === 400 ? 400 : 502);
+    if (error instanceof TypeError && stage === "extraction") return failure("The OCR connection or provider response failed. Your invoice pages are retained; check the server log using this reference.", 502);
+    return failure("OCR extraction could not be completed. Check the server log using this reference; your invoice pages are retained.", 500);
   }
 });

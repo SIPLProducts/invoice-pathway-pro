@@ -36,6 +36,16 @@ export const PROVIDER_LABELS: Record<LlmProvider, string> = {
   anthropic: "Anthropic",
 };
 
+export async function ocrInvocationMessage(error: { message?: string; context?: Response }): Promise<string> {
+  try {
+    const body = await error.context?.clone().json();
+    if (typeof body?.error === "string" && body.error.trim()) {
+      return body.error + (typeof body.requestId === "string" ? ` (Reference: ${body.requestId})` : "");
+    }
+  } catch { /* Non-JSON gateway responses retain a useful local fallback. */ }
+  return error.message || "OCR failed. Your invoice pages are retained; try again after checking the connection.";
+}
+
 export async function callLlmSettings<T>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabase.functions.invoke("llm-settings", { body: { action, payload } });
   if (error) {

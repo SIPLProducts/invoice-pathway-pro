@@ -8,6 +8,7 @@ const aliases = {
   vendor: ["Vendor", "VendorCode"], gst: ["Gst", "Gstin", "GstNumber", "VendorGst", "VendorGstin", "GSTINNumber", "VendorGstNo"],
   po: ["PoNumber"], item: ["PoItem", "PurchaseOrderItem"],
   material: ["Material", "MaterialsCode", "MaterialCode"], unit: ["Unit", "Uom"],
+  description: ["MaterialDescription", "MaterialsDescription", "MaterialDesc", "Description"],
   quantity: ["Quantity", "GoodsReceiptQuantity", "GrQuantity", "Qty"], open: ["OpenQuantity", "OpenQty"],
 } as const;
 
@@ -30,12 +31,14 @@ export function matchReceiptPoLine(row: Row, lines: Row[], po: string): Row | un
   if (rowPo && rowPo !== po.trim()) return undefined;
   const item = receiptReference(row, aliases.item);
   const material = receiptReference(row, aliases.material);
-  if (!item && !material) return undefined;
+  const description = receiptReference(row, aliases.description);
+  if (!item && !material && !description) return undefined;
   const matches = lines.filter((line) => {
     const linePo = receiptReference(line, aliases.po);
     if (linePo && linePo !== po.trim()) return false;
     if (item && receiptReference(line, aliases.item) !== item) return false;
     if (material && receiptReference(line, aliases.material) !== material) return false;
+    if (!item && !material && normalize(receiptReference(line, aliases.description) ?? "") !== normalize(description ?? "")) return false;
     return true;
   });
   return matches.length === 1 ? matches[0] : undefined;
@@ -122,6 +125,39 @@ export function receiptPoTable<T extends Record<string, string | number | boolea
     return next;
   });
   return { rows, unmatched: invoice.filter((_, index) => !assigned.has(index)) };
+}
+
+/** Invoice order and multiplicity own the table; SAP only enriches unique matches. */
+export function receiptInvoicePoTable<T extends Record<string, string | number | boolean>>(
+  invoice: T[], lines: Row[], po: string, map: (line: Row) => T, previous: T[] = [],
+): { rows: T[]; unmatched: T[] } {
+  const unmatched: T[] = [];
+  const rows = invoice.map((original, index) => {
+    const old = previous.length === invoice.length ? previous[index] : undefined;
+    const sameIdentity = old && [aliases.material, aliases.description].every(names =>
+      !receiptReference(original, names) || receiptReference(original, names) === receiptReference(old, names));
+    const oldPo = old && receiptReference(old, aliases.po);
+    const source = sameIdentity && (!oldPo || oldPo === po.trim()) ? { ...original, ...old } : { ...original };
+    const match = matchReceiptPoLine(source, lines, po)
+      ?? (invoice.length === 1 && lines.length === 1 && !receiptReference(source, aliases.material)
+        && !receiptReference(source, aliases.item) && !receiptReference(source, aliases.description)
+        && (!receiptReference(source, aliases.po) || receiptReference(source, aliases.po) === po.trim())
+        && (!receiptReference(lines[0], aliases.po) || receiptReference(lines[0], aliases.po) === po.trim()) ? lines[0] : undefined);
+    if (!match) { unmatched.push(source); return source; }
+    const mapped = map(match);
+    const enriched = mergeReceiptPoItems([source], [match], po, () => mapped)[0];
+    // A successful single-line fallback may have no identity yet.
+    const next = enriched === source ? { ...source } : enriched;
+    for (const [key, value] of Object.entries(mapped)) {
+      const freshReference = /^(openqty|openquantity|poquantity)$/.test(normalize(key));
+      const poUnit = /^(unit|uom)$/.test(normalize(key)) && receiptReference(match, aliases.unit) !== undefined;
+      const missing = next[key] === undefined || next[key] === null || String(next[key]).trim() === "";
+      const receiptValue = /quantity|qty|amount|value|rate|tax/i.test(normalize(key)) && !freshReference;
+      if (freshReference || poUnit || (missing && !receiptValue)) Object.assign(next, { [key]: value });
+    }
+    return next;
+  });
+  return { rows, unmatched };
 }
 
 /** Compare decimal strings exactly so repeated fractions neither exceed nor hide a SAP limit. */

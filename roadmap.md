@@ -1,3 +1,10 @@
+# Invoice-led OCR and reliable extraction
+- [x] Keep invoice rows only and enrich unique code/description matches; tested 47 invoice rows against 96 PO rows across DMR/DSR/DER.
+- [x] Surface safe OCR errors and reject incomplete provider output; preserve uploads. 15 function tests passed; OCR/settings functions type-checked and deployed to Cloud. Self-hosted deployment copies regenerated with verified checksums.
+- [x] 152 focused frontend tests passed. Signed-in simulated preview verified 47 invoice rows against 96 PO rows in DMR/DSR/DER, code/description matching, quantities, UOM, reviewed edits on repeated Enter and retained-upload OCR failure/explicit retry, with zero SAP writes. Build OK. Real provider extraction was not invoked.
+- [ ] Full 47-row OCR verification waits for the complete original PDF and permission to use the configured provider.
+- [ ] Quality/Production root-cause confirmation waits for redacted failing function logs and operator deployment.
+
 # DMR2GRN module
 - [x] Add configured DmrTracker GET, independent screen access and navigation below Service Entry Sheet; insert-only Cloud screen/API registration verified.
 - [x] Display all 22 fields with complete pagination, plant scope, search/sort, Refresh and full-match Excel.

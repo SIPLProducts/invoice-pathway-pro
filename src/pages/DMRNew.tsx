@@ -23,7 +23,7 @@ import { buildGateCreatePayload, isGateCreate } from "@/lib/gateCreatePayload";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { alertError, alertSuccess, confirmAction } from "@/lib/alerts";
 import { RECEIPT_TYPES, receiptEntryDirty, receiptSwitchNeedsConfirmation, receiptTypeFromState, type ReceiptType } from "@/lib/receiptEntry";
-import { receiptInvoiceReference, receiptPoTable, validateReceiptPo, receiptReference } from "@/lib/receiptValidation";
+import { receiptInvoiceReference, receiptInvoicePoTable, validateReceiptPo, receiptReference } from "@/lib/receiptValidation";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -359,7 +359,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const markReviewed = (key: string) => setLowConfidence((keys) => keys.filter((keyName) => keyName !== key));
   const invoiceReference = receiptInvoiceReference(ocrInvoiceHeader, ocrInvoiceItems);
   const unassignedInvoice = ocrApplied && poLookup.lines.length > 0
-    && receiptPoTable(ocrInvoiceItems, poLookup.lines, String(header.po_number ?? ""),
+    && receiptInvoicePoTable(items, poLookup.lines, String(header.po_number ?? ""),
       (line) => mapPoLine(line as Row, itemFields)).unmatched.length > 0;
   const referenceTotals = unassignedInvoice && invoiceReference.invoiceValue !== undefined;
   const displayedInvoiceValue = referenceTotals ? invoiceReference.invoiceValue! : totalInvoiceValue;
@@ -463,8 +463,8 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     }
     const lines = poLookup.lines.map((l) => mapPoLine(l as Row, itemFields));
     setItems((current) => ocrApplied
-      ? receiptPoTable(ocrInvoiceItems, poLookup.lines, String(header.po_number ?? ""),
-        (line) => ({ ...emptyRowFromFields(itemFields), ...mapPoLine(line as Row, itemFields) }), current).rows
+      ? receiptInvoicePoTable(current, poLookup.lines, String(header.po_number ?? ""),
+        (line) => mapPoLine(line as Row, itemFields)).rows
       : lines.map((r) => ({ ...emptyRowFromFields(itemFields), ...r })));
     setHeader((h) => {
       const next = { ...h };
@@ -479,7 +479,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       }
       return next;
     });
-    toast.success(`${lines.length} line item(s) filled from PO${ocrApplied ? "; review receipt quantities" : ""}`);
+    toast.success(ocrApplied ? "Invoice lines retained; matching PO details updated" : `${lines.length} line item(s) filled from PO`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poLookup.lines]);
   const [attempted, setAttempted] = useState(false);
@@ -495,6 +495,10 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     if (!api || loading || poLookup.loading || submitLock.current || attachment.pending || attachment.busy || registration.pending) return;
     if (plantBlocked) {
       toast.error(`The ${receiptType} and its items must belong to the selected plant.`); return;
+    }
+    if (ocrApplied && (ocrInvoiceItems.length > 0 || (ocr?.items?.length ?? 0) > 0) && (poLookup.error || poLookup.loading || !poLookup.lines.length || unassignedInvoice)) {
+      toast.error("Check the PO and assign a unique matching PO item to every invoice line before saving.");
+      return;
     }
     const submittedVersion = formVersion.current;
     if (invoiceCheck.blocked) { await alertError(`${receiptType} not saved`, invoiceCheck.message || "Check the invoice number before saving."); return; }
@@ -838,7 +842,8 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
               <Section title="Line Items (_Item)">
                 {ocrApplied && poLookup.lines.length > 0 && (
                   <div className="mb-3 rounded-md border bg-muted/30 p-3 text-sm">
-                    <p>{poLookup.lines.length} PO items displayed. Review and enter receipt quantities for the correct PO items. Invoice quantities are not repeated across rows.</p>
+                    <p>{items.length} invoice lines displayed; matching details checked against {poLookup.lines.length} PO items. Unrelated PO items are not added.</p>
+                    {unassignedInvoice && <p className="mt-1 text-destructive">Some invoice lines need a unique PO match. Review Material and PO Item before saving.</p>}
                     <p className="mt-2 font-medium">Original OCR invoice value: {invoiceReference.invoiceValue === undefined ? "Not extracted" : inr(invoiceReference.invoiceValue)}</p>
                     {invoiceReference.payableValue !== undefined && <p>Original OCR payable value: {inr(invoiceReference.payableValue)}</p>}
                     {invoiceReference.invoiceValue === undefined && <p className="mt-1 text-muted-foreground">Review the invoice and enter its item amounts. Tax alone is not the invoice value.</p>}

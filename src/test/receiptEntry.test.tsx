@@ -79,17 +79,15 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("M2 receipt forms", () => {
-  it("sends reviewed amounts, never the unmatched invoice reference total", async () => {
+  it("blocks unmatched invoice rows without dropping their amounts", async () => {
     mocks.lookup.mockResolvedValue([{ PoNumber: "410024555", PoItem: "30", Material: "M1", Unit: "TON", Plant: "1000" }, { PoNumber: "410024555", PoItem: "40", Material: "M1", Unit: "TON", Plant: "1000" }]);
     mount({ header: { Plant: "1000", PoNumber: "410024555", TotalAmount: "204392" }, items: [{ Quantity: "35.24", invoice_value: "173213.41" }] });
     fireEvent.click(screen.getByRole("button", { name: /^Enter$/ }));
-    await waitFor(() => expect(screen.getAllByRole("textbox", { name: /^Material$/ })).toHaveLength(2));
-    for (const input of screen.getAllByRole("textbox", { name: /^Quantity$/ })) fireEvent.change(input, { target: { value: "1" } });
+    await waitFor(() => expect(screen.getByText(/1 invoice lines displayed/)).toBeInTheDocument());
+    expect(screen.getAllByRole("textbox", { name: /^Material$/ })).toHaveLength(1);
+    expect(screen.getByRole("textbox", { name: /^Quantity$/ })).toHaveValue("35.24");
     fireEvent.click(screen.getByRole("button", { name: /^Save DMR$/ }));
-    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
-    expect(mocks.submit.mock.calls[0][0]).toMatchObject({ TotalInvoiceValue: 0, TotalAmount: 0 });
-    expect(mocks.submit.mock.calls[0][0]._Item).toHaveLength(2);
-    expect(mocks.submit.mock.calls[0][0]._Item.every((item: Record<string, unknown>) => !Object.prototype.hasOwnProperty.call(item, "invoice_value"))).toBe(true);
+    expect(mocks.submit).not.toHaveBeenCalled();
   });
   it("clearly identifies a missing extracted invoice value rather than treating tax as its value", async () => {
     mocks.lookup.mockResolvedValue([{ PoNumber: "410024555", PoItem: "30", Material: "M1", Unit: "TON", Plant: "1000" }, { PoNumber: "410024555", PoItem: "40", Material: "M1", Unit: "TON", Plant: "1000" }]);
@@ -103,30 +101,30 @@ describe("M2 receipt forms", () => {
     mocks.lookup.mockResolvedValue(Array.from({ length: 10 }, (_, index) => ({ PoNumber: "410024555", PoItem: String(30 + index * 10), Material: "13000026", Unit: "TON", Plant: "1000" })));
     render(<MemoryRouter initialEntries={[{ pathname: "/dmr/new", state: { receiptType: type, ocr: { header: { Plant: "1000", PoNumber: "410024555", TotalAmount: "204392" }, items: [{ Material: "", Quantity: "35.24", Unit: "TM", invoice_value: "173213.41" }] } } }]}><DMRNew /></MemoryRouter>);
     fireEvent.click(screen.getByRole("button", { name: /^Enter$/ }));
-    await waitFor(() => expect(screen.getAllByRole("textbox", { name: /^Material$/ })).toHaveLength(10));
+    await waitFor(() => expect(screen.getAllByRole("textbox", { name: /^Material$/ })).toHaveLength(1));
     expect(screen.getByText(/Original OCR invoice value: ₹1,73,213/)).toBeInTheDocument();
     expect(screen.getByText(/Reference amounts are not submitted to SAP/)).toBeInTheDocument();
-    expect(screen.getAllByRole("textbox", { name: /^Unit$/ }).every(input => (input as HTMLInputElement).value === "TON")).toBe(true);
+    expect(screen.getAllByRole("textbox", { name: /^Unit$/ }).every(input => (input as HTMLInputElement).value === "TM")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /^Enter$/ }));
     await waitFor(() => expect(mocks.lookup).toHaveBeenCalledTimes(2));
     expect(screen.getByText(/Original OCR payable value: ₹2,04,392/)).toBeInTheDocument();
     expect(mocks.submit).not.toHaveBeenCalled();
   });
-  it.each(["DMR", "DSR", "DER"] as const)("%s displays all fetched PO items and retains unmatched OCR quantity for review", async type => {
+  it.each(["DMR", "DSR", "DER"] as const)("%s retains the invoice row instead of unrelated PO items", async type => {
     const lines = Array.from({ length: 10 }, (_, index) => ({ PoNumber: "410024555", PoItem: String(30 + index * 10), Material: "13000026", Unit: "TON", Plant: "1000", OpenQuantity: String(index + 50) }));
     mocks.lookup.mockResolvedValue(lines);
     render(<MemoryRouter initialEntries={[{ pathname: "/dmr/new", state: { receiptType: type, ocr: { header: { Plant: "1000", PoNumber: "410024555" }, items: [{ Material: "", Quantity: "35.24" }] } } }]}><DMRNew /></MemoryRouter>);
     fireEvent.click(screen.getByRole("button", { name: /^Enter$/ }));
-    await waitFor(() => expect(screen.getAllByRole("textbox", { name: /^Material$/ })).toHaveLength(10));
-    expect(screen.getAllByRole("textbox", { name: /^Material$/ }).every(input => (input as HTMLInputElement).value === "13000026")).toBe(true);
-    expect(screen.getAllByRole("textbox", { name: /^Quantity$/ }).every(input => (input as HTMLInputElement).value === "")).toBe(true);
+    await waitFor(() => expect(screen.getAllByRole("textbox", { name: /^Material$/ })).toHaveLength(1));
+    expect(screen.getByRole("textbox", { name: /^Material$/ })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: /^Quantity$/ })).toHaveValue("35.24");
     expect(screen.getByText(/Quantity: 35.24/)).toBeInTheDocument();
-    expect(screen.getByText(/10 PO items displayed/)).toBeInTheDocument();
-    fireEvent.change(screen.getAllByRole("textbox", { name: /^Quantity$/ })[2], { target: { value: "20" } });
+    expect(screen.getByText(/1 invoice lines displayed/)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: /^Quantity$/ }), { target: { value: "20" } });
     fireEvent.click(screen.getByRole("button", { name: /^Enter$/ }));
     await waitFor(() => expect(mocks.lookup).toHaveBeenCalledTimes(2));
-    expect(screen.getAllByRole("textbox", { name: /^Material$/ })).toHaveLength(10);
-    expect(screen.getAllByRole("textbox", { name: /^Quantity$/ })[2]).toHaveValue("20");
+    expect(screen.getAllByRole("textbox", { name: /^Material$/ })).toHaveLength(1);
+    expect(screen.getByRole("textbox", { name: /^Quantity$/ })).toHaveValue("20");
     expect(mocks.submit).not.toHaveBeenCalled();
   });
   it.each(["DMR", "DSR", "DER"] as const)("%s fills empty OCR Material from PO Enter without changing invoice quantity or writing SAP", async type => {
@@ -337,10 +335,14 @@ describe("M2 receipt forms", () => {
   });
   it.each(["DMR", "DSR", "DER"] as const)("%s ignores OCR Material EntryType and saves once with IN", async (type) => {
     mocks.apis = [api("/sap/example/GateHeader", "")];
+    mocks.lookup.mockResolvedValue([{ PoNumber: "410000962", PoItem: "10", Material: "M1", Unit: "EA", Plant: "1000", OpenQuantity: "10" }]);
     mocks.submit.mockResolvedValue({ ok: true, data: { GateId: "2007260999" } });
     render(<MemoryRouter initialEntries={[{ pathname: "/dmr/new", state: { receiptType: type, ocr: { header: { Plant: "1000", EntryType: "Material", entry_type: "Material" }, items: [{ Material: "M1", Quantity: "2.75", Unit: "EA" }] } } }]}>
       <Routes><Route path="/dmr/new" element={<DMRNew />} /><Route path="/dmr/sap-gate-entries" element={<div>Saved receipt list</div>} /></Routes>
     </MemoryRouter>);
+    fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: "410000962" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enter" }));
+    await waitFor(() => expect(screen.getByText(/1 invoice lines displayed/)).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
     await screen.findByText("Saved receipt list");
     expect(mocks.submit).toHaveBeenCalledTimes(1);

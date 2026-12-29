@@ -943,3 +943,8 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 - [x] Wait for saved SAP connection settings before automatic or manual PO requests; cancel stale pending lookups and block failed settings reads.
 - [x] Verify delayed settings, request headers, failure/retry and the running Create DMR screen using simulated SAP responses; no SAP writes.
 - Production (192.168.1.40:8082) needs the updated screens deployed; server secret matching remains required.
+
+# All DMR read-only display for every viewer
+- [x] Share All DMR viewing access with the Display eye action and read-only detail page, retaining existing detail grants and plant/write safeguards.
+- [x] 69 permission/receipt regressions passed; signed-in preview verified the Create DMR role's eye action, read-only details, direct reload and other-plant exclusion using simulated permissions and SAP responses, with no real grants changed or SAP writes. Build OK.
+- [ ] Quality/Production rollout needs operator deployment of the updated frontend.

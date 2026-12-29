@@ -2,10 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { permissionTargets, postingScreen, screenLinkActive, screenDefinitions, screenPermissionAllowed, screenNavigationAllowed, userManagementScreenKeys } from './screenAccess';
 const access = (view:boolean, create=false, edit=false) => ({view,create,edit,delete:false,approve:false});
 describe('independent screen access', () => {
-  it('All DMR access does not grant Create, Change or Display DMR', () => {
+  it('All DMR access grants read-only Display, but not Create or Change DMR', () => {
     const p = {dmr_all:access(true),dmr:access(true,true,true)};
     expect(screenPermissionAllowed(p,'dmr_all')).toBe(true);
-    for (const key of ['dmr_create','dmr_change','dmr_display']) expect(screenPermissionAllowed(p,key)).toBe(false);
+    expect(screenPermissionAllowed(p,'dmr_display')).toBe(true);
+    for (const key of ['dmr_create','dmr_change']) expect(screenPermissionAllowed(p,key)).toBe(false);
+  });
+  it('All DMR write actions never become Display write actions', () => {
+    const p = {dmr_all:{...access(true,true,true),delete:true,approve:true}};
+    for (const action of ['create','edit','delete','approve'] as const) expect(screenPermissionAllowed(p,'dmr_display',action)).toBe(false);
+  });
+  it('retains explicit Display access for existing detail viewers', () => {
+    expect(screenPermissionAllowed({dmr_display:access(true)},'dmr_display')).toBe(true);
+  });
+  it('does not grant Display from Create alone, disabled All DMR or retired grants', () => {
+    for (const p of [{dmr_create:access(true,true)}, {dmr_all:access(false,true,true)}, {dmr:access(true,true,true)}, {}]) {
+      expect(screenPermissionAllowed(p,'dmr_display')).toBe(false);
+    }
   });
   it('Create GRN does not grant Create SES or the material-document list', () => {
     const p = {grn_create:access(true,true),grn:access(true,true)};

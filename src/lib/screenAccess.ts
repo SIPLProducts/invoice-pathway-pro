@@ -51,6 +51,8 @@ export function screenNavigationAllowed(can: (key: string) => boolean, screen: s
   return (accessScreens ?? [screen]).some(key => can(key));
 }
 export function permissionTargets(key: string, action: PermAction): string[] {
+  // Every All DMR viewer can open its read-only details; no write grants are inherited.
+  if (key === 'dmr_display' && action === 'view') return ['dmr_display','dmr_all'];
   if (key === 'dmr') return action === 'view' ? ['dmr_all','dmr_create','dmr_change','dmr_display'] : action === 'create' ? ['dmr_create'] : action === 'edit' ? ['dmr_all','dmr_change'] : [];
   if (key === 'grn') return action === 'view' ? ['grn_create','grn_material_documents','grn_po_list','grn_list','ses_create'] : action === 'create' ? ['grn_create','ses_create'] : [];
   if (key === 'sap_module') return ['sap_settings','sap_monitor'];

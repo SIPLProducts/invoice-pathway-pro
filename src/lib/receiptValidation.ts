@@ -130,6 +130,13 @@ export function receiptPoTable<T extends Record<string, string | number | boolea
 const sameCode = (a: string | undefined, b: string | undefined) => !!a && !!b
   && (a.toUpperCase() === b.toUpperCase() || (/^\d+$/.test(a) && /^\d+$/.test(b) && BigInt(a) === BigInt(b)));
 
+/** Supplier part numbers may be printed in SAP's description, not Material. */
+function hasInvoicePart(line: Row, part: string | undefined): boolean {
+  if (!part || !/^[a-z0-9]+$/i.test(part) || part.length < 5 || !/\d/.test(part)) return false;
+  const description = receiptReference(line, aliases.description) ?? "";
+  return description.toUpperCase().split(/[^A-Z0-9]+/).includes(part.toUpperCase());
+}
+
 /**
  * One PO line per invoice row: an exact identity first, then Material code and
  * description. Rows repeating one material pair with its PO items in order only
@@ -152,6 +159,7 @@ export function matchInvoicePoLines(rows: Row[], lines: Row[], po: string): { li
     const byDescription = (line: Row) => normalize(receiptReference(line, aliases.description) ?? "") === description;
     let candidates = material ? scoped.filter((line) => sameCode(receiptReference(line, aliases.material), material))
       : description ? scoped.filter(byDescription) : [];
+    if (material && !candidates.length) candidates = scoped.filter((line) => hasInvoicePart(line, material));
     if (material && description && candidates.length > 1 && candidates.some(byDescription)) candidates = candidates.filter(byDescription);
     const item = receiptReference(row, aliases.item);
     const byItem = candidates.filter((line) => sameCode(receiptReference(line, aliases.item), item));
@@ -202,10 +210,18 @@ export function receiptInvoicePoTable<T extends Record<string, string | number |
       const freshReference = /^(openqty|openquantity|poquantity)$/.test(name);
       const poUnit = /^(unit|uom)$/.test(name) && receiptReference(match, aliases.unit) !== undefined;
       // The PO owns its storage location, and the item number of a row matched by material.
-      const poOwned = filled && (name === "storagelocation" || (!exact && /^(poitem|purchaseorderitem)$/.test(name)));
+      const poOwned = filled && (name === "storagelocation" || (!exact && /^(poitem|purchaseorderitem)$/.test(name))
+        || (!exact && hasInvoicePart(match, receiptReference(source, aliases.material))
+          && /^(material|materialscode|materialcode)$/.test(name)));
       const missing = next[key] === undefined || next[key] === null || String(next[key]).trim() === "";
       const receiptValue = /quantity|qty|amount|value|rate|tax/i.test(name) && !freshReference;
       if (freshReference || poUnit || poOwned || (missing && !receiptValue)) Object.assign(next, { [key]: value });
+    }
+    if (!exact && hasInvoicePart(match, receiptReference(source, aliases.material))) {
+      const sapMaterial = receiptReference(match, aliases.material);
+      if (sapMaterial) for (const key of Object.keys(next)) {
+        if (aliases.material.some(alias => normalize(alias) === normalize(key))) Object.assign(next, { [key]: sapMaterial });
+      }
     }
     return next;
   });

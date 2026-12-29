@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
-import { checkOcrSize, composeOcrDocument, moveInvoicePage } from './ocrDocuments';
+import { checkOcrSize, composeOcrDocument, moveInvoicePage, optimizeOcrPdf, OCR_PDF_OPTIMIZE_THRESHOLD } from './ocrDocuments';
 async function pdfFile(name: string, widths: number[]) {
   const doc = await PDFDocument.create(); widths.forEach(w => doc.addPage([w, 100]));
   const bytes = await doc.save(); const f = new File([new Uint8Array(bytes).buffer], name, { type: 'application/pdf' });
@@ -16,4 +16,11 @@ describe('ordered invoice OCR', () => {
   });
   it('moves only the selected page without mutating originals', () => { const pages = ['a', 'b', 'c']; expect(moveInvoicePage(pages, 1, -1)).toEqual(['b', 'a', 'c']); expect(pages).toEqual(['a', 'b', 'c']); });
   it('blocks OCR above the existing base64 request cap', () => { expect(() => checkOcrSize(22_500_000)).not.toThrow(); expect(() => checkOcrSize(22_500_001)).toThrow('too large'); });
+  it('leaves small PDFs and non-PDF originals unchanged', async () => {
+    const small = await pdfFile('small.pdf', [100]);
+    expect(small.size).toBeLessThan(OCR_PDF_OPTIMIZE_THRESHOLD);
+    expect(await optimizeOcrPdf(small)).toBe(small);
+    const image = new File([new Uint8Array(OCR_PDF_OPTIMIZE_THRESHOLD + 1)], 'original.jpg', { type: 'image/jpeg' });
+    expect(await optimizeOcrPdf(image)).toBe(image);
+  });
 });

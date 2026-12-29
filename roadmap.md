@@ -948,3 +948,9 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 - [x] Share All DMR viewing access with the Display eye action and read-only detail page, retaining existing detail grants and plant/write safeguards.
 - [x] 69 permission/receipt regressions passed; signed-in preview verified the Create DMR role's eye action, read-only details, direct reload and other-plant exclusion using simulated permissions and SAP responses, with no real grants changed or SAP writes. Build OK.
 - [ ] Quality/Production rollout needs operator deployment of the updated frontend.
+
+# Large Production invoice OCR and PO enrichment
+- [x] Match complete invoice part numbers inside SAP PO descriptions with unique-item safety; preserve invoice amounts/order and fill PO-owned fields.
+- [x] Reduce large OCR-only PDF payloads locally without changing original attachments or skipping pages; retain selected model and complete responses.
+- [x] 67 OCR/receipt regressions passed. Signed-in browser verified automatic supplier-part mapping with simulated SAP data and no writes. The actual five-page invoice was reduced locally from 8,498,297 to 2,988,803 bytes in 1.1 seconds, preserving all five page dimensions and readable first-page detail.
+- [ ] Production/Quality rollout requires operator deployment; live Production OCR/provider timings require server logs.

@@ -116,4 +116,43 @@ describe("Invoice-led PO enrichment", () => {
       expect(result.unmatched).toEqual(rows);
     });
   });
+  describe("INNOVATIVE supplier part numbers in SAP descriptions", () => {
+    const supplierPo = "480009914";
+    const sap = [{ PoNumber: supplierPo, PoItem: "120", Material: "17002782",
+      Materialdesc: "BOWDEN CABLE LH - A4007600204", Unit: "EA", OpenQuantity: 5, PoQuantity: 5, StorageLocation: "ST00" }];
+    const invoice: Row[] = [{ materials_code: "A4007600204", materials_description: "LU BOWDEN CABLE LH / HANDLE INR",
+      po_number: supplierPo, po_item: "", po_quantity: 0, open_quantity: 0, storage_location: "", uom: "PC",
+      invoice_quantity: 5, invoice_value: 1171.4 }];
+    const supplierMap = (line: Record<string, unknown>): Row => ({ materials_code: String(line.Material),
+      materials_description: String(line.Materialdesc), po_number: String(line.PoNumber), po_item: String(line.PoItem),
+      po_quantity: Number(line.PoQuantity), open_quantity: Number(line.OpenQuantity), storage_location: String(line.StorageLocation), uom: String(line.Unit) });
+    it("maps the complete OEM part to the SAP material and PO references without changing invoice values", () => {
+      const result = receiptInvoicePoTable(invoice, sap, supplierPo, supplierMap);
+      expect(result.unmatched).toEqual([]);
+      expect(result.rows[0]).toMatchObject({ materials_code: "17002782", po_item: "120", po_quantity: 5,
+        open_quantity: 5, storage_location: "ST00", uom: "EA", invoice_quantity: 5, invoice_value: 1171.4,
+        materials_description: "LU BOWDEN CABLE LH / HANDLE INR" });
+      expect(matchReceiptPoLine(result.rows[0], sap, supplierPo)).toBe(sap[0]);
+      expect(receiptInvoicePoTable(result.rows, sap, supplierPo, supplierMap).rows).toEqual(result.rows);
+    });
+    it("keeps configured and OCR material aliases paired for later validation", () => {
+      const result = receiptInvoicePoTable([{ ...invoice[0], Material: "A4007600204" }], sap, supplierPo, supplierMap);
+      expect(result.rows[0]).toMatchObject({ Material: "17002782", materials_code: "17002782" });
+      expect(matchReceiptPoLine(result.rows[0], sap, supplierPo)).toBe(sap[0]);
+    });
+    it("does not match a substring of a different OEM part number", () => {
+      const result = receiptInvoicePoTable(invoice, [{ ...sap[0], Materialdesc: "BOWDEN CABLE - XA40076002040" }], supplierPo, supplierMap);
+      expect(result.unmatched).toEqual(invoice);
+      expect(result.rows).toEqual(invoice);
+    });
+    it("keeps ambiguous supplier parts for review and excludes other POs", () => {
+      expect(receiptInvoicePoTable(invoice, [...sap, { ...sap[0], PoItem: "130" }], supplierPo, supplierMap).unmatched).toEqual(invoice);
+      expect(receiptInvoicePoTable(invoice, [{ ...sap[0], PoNumber: "OTHER" }], supplierPo, supplierMap).unmatched).toEqual(invoice);
+    });
+    it("honors the selected PO item among duplicate part numbers", () => {
+      const result = receiptInvoicePoTable([{ ...invoice[0], po_item: "130" }], [...sap, { ...sap[0], PoItem: "130", OpenQuantity: 8 }], supplierPo, supplierMap);
+      expect(result.unmatched).toEqual([]);
+      expect(result.rows[0]).toMatchObject({ materials_code: "17002782", po_item: "130", open_quantity: 8 });
+    });
+  });
 });

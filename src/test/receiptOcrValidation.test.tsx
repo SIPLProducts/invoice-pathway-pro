@@ -163,6 +163,23 @@ describe("M3 OCR and validation flows", () => {
     expect(screen.queryByText(/need a unique PO match/)).not.toBeInTheDocument();
     expect(mocks.submit).not.toHaveBeenCalled();
   });
+  it.each(["DMR", "DSR", "DER"])("%s maps INNOVATIVE OEM parts in the SAP description after automatic PO lookup", async (type) => {
+    mocks.apis[0].requestItemFields.push(
+      { key: "OpenQty", label: "Open Quantity", type: "number" },
+      { key: "PoQuantity", label: "PO Quantity", type: "number" },
+      { key: "StorageLocation", label: "Storage Location", type: "string" });
+    mocks.lookup.mockResolvedValue([{ ...sapLine, Material: "17002782", Materialdesc: "BOWDEN CABLE LH - A4007600204",
+      OpenQuantity: 5, PoQuantity: 5, StorageLocation: "ST00", PoItem: "120" }]);
+    mount("/dmr/new", { receiptType: type, ocr: { ...extracted, items: [{ materials_code: "A4007600204",
+      materials_description: "LU BOWDEN CABLE LH / HANDLE INR", invoice_quantity: 5, invoice_value: 1171.4, uom: "PC" }] } });
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Open Quantity" })).toHaveValue("5"));
+    expect(screen.getByRole("textbox", { name: "PO Quantity" })).toHaveValue("5");
+    expect(screen.getByRole("textbox", { name: "Storage Location" })).toHaveValue("ST00");
+    expect(screen.getByRole("textbox", { name: /^Material$/ })).toHaveValue("17002782");
+    expect(screen.queryByText(/need a unique PO match/)).not.toBeInTheDocument();
+    expect(mocks.lookup).toHaveBeenCalledTimes(1);
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
   it.each(["DMR", "DSR", "DER"])("%s automatically fetches the OCR PO and maps the supplied PO references without replacing invoice quantity", async (type) => {
     mocks.apis[0].requestHeaderFields.push({ key: "vendor_name", label: "Vendor Name", type: "string" });
     mocks.apis[0].requestItemFields.push(

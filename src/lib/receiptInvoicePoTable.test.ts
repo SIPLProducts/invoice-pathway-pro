@@ -52,4 +52,27 @@ describe("Invoice-led PO enrichment", () => {
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]).toMatchObject({ invoice_quantity: 12, invoice_value: 120, goods_receipt_quantity: 4, po_item: "2" });
   });
+  it("keeps 47 invoice rows and maps 68 supplied PO rows with quantities and storage", () => {
+    const actualLines = Array.from({ length: 68 }, (_, i) => ({
+      PoNumber: po, PoItem: String((i + 1) * 10), Material: `M${i}`, MaterialDesc: `Material ${i}`,
+      Unit: "ST", OpenQuantity: 6, PoQuantity: 6, StorageLocation: "ST00",
+    }));
+    const actualMap = (line: Record<string, unknown>): Row => ({
+      materials_code: String(line.Material), materials_description: String(line.MaterialDesc),
+      po_number: String(line.PoNumber), po_item: String(line.PoItem), uom: String(line.Unit),
+      open_quantity: Number(line.OpenQuantity), po_quantity: Number(line.PoQuantity),
+      storage_location: String(line.StorageLocation), invoice_quantity: 0, invoice_value: 0,
+    });
+    const invoice: Row[] = Array.from({ length: 47 }, (_, i) => ({
+      materials_code: `M${i}`, materials_description: `Material ${i}`,
+      invoice_quantity: i + 1, invoice_value: (i + 1) * 10, goods_receipt_quantity: 2,
+    }));
+    const result = receiptInvoicePoTable(invoice, actualLines, po, actualMap);
+    expect(result.rows).toHaveLength(47);
+    expect(result.unmatched).toEqual([]);
+    result.rows.forEach((row, i) => expect(row).toMatchObject({
+      po_quantity: 6, open_quantity: 6, storage_location: "ST00", po_item: String((i + 1) * 10),
+      invoice_quantity: i + 1, invoice_value: (i + 1) * 10, goods_receipt_quantity: 2,
+    }));
+  });
 });

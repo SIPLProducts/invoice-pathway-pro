@@ -1,3 +1,8 @@
+# PO quantities and storage from matched PO response
+- [x] Added regression coverage for the supplied 68-row PO response shape and 47 invoice rows, including exact `PoQuantity`, `OpenQuantity` and `StorageLocation` mapping.
+- [x] Existing application logic required no change: signed-in preview with simulated OCR and PO responses displayed all 47 invoice rows, including duplicate-material PO-item matches and the 6/6/ST00 example, with no SAP writes.
+- [ ] Quality/Production display requires deployment of the latest frontend bundle; the live screenshot remains operator-verified.
+
 # Invoice-led OCR and reliable extraction
 - [x] Keep invoice rows only and enrich unique code/description matches; tested 47 invoice rows against 96 PO rows across DMR/DSR/DER.
 - [x] Surface safe OCR errors and reject incomplete provider output; preserve uploads. 15 function tests passed; OCR/settings functions type-checked and deployed to Cloud. Self-hosted deployment copies regenerated with verified checksums.

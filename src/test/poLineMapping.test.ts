@@ -30,4 +30,11 @@ describe("mapPoLine – DMR form columns", () => {
       po_quantity: 20, goods_receipt_quantity: 5, po_number: "400000001",
     });
   });
+  it("maps PoQuantity, OpenQuantity and StorageLocation into the built-in sheet keys", () => {
+    const r = mapPoLine({ ...line, PoQuantity: 6, OpenQuantity: 6, StorageLocation: "ST00" }, [
+      { key: "po_quantity", type: "number" }, { key: "open_quantity", type: "number" },
+      { key: "storage_location", type: "string" },
+    ] as never);
+    expect(r).toMatchObject({ po_quantity: 6, open_quantity: 6, storage_location: "ST00" });
+  });
 });

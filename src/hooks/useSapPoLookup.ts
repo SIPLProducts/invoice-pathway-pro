@@ -10,6 +10,7 @@ import {
   markSapSessionExpired,
 } from "@/lib/sapSession";
 import { getSapTargetHeaders, fillSapPath } from "@/lib/sapTarget";
+import { ensureSapConnectionLoaded } from "@/lib/sapConnection";
 
 export type PoLine = Record<string, string | number | boolean | null>;
 
@@ -69,12 +70,6 @@ export function useSapPoLookup(): UseSapPoLookupResult {
         setError('No "Get PO Details" API configured. Open SAP Settings to add it.');
         return;
       }
-      const proxyUrl = resolveProxyUrl(api);
-      if (!proxyUrl) {
-        setError("Middleware URL not set — open SAP Settings → Get PO Details.");
-        return;
-      }
-
       // Prefer the SAP endpoint configured in SAP API Settings (sent as-is to the
       // middleware's generic OData route). Fall back to a custom proxy path.
       const sapEndpoint = (api.endpoint ?? "").trim();
@@ -88,6 +83,17 @@ export function useSapPoLookup(): UseSapPoLookupResult {
 
       setLoading(true);
       try {
+        // Both OCR and manual entry must use the saved connection, not an
+        // empty or stale browser cache while its authenticated read is pending.
+        const connectionLoaded = await ensureSapConnectionLoaded();
+        if (id !== reqId.current) return;
+        if (!connectionLoaded) {
+          throw new Error("Could not load saved SAP connection settings. Check Connection & Credentials and retry Enter.");
+        }
+        const proxyUrl = resolveProxyUrl(api);
+        if (!proxyUrl) {
+          throw new Error("Middleware URL not set — open SAP Settings → Get PO Details.");
+        }
         const headers: Record<string, string> = {
           Accept: "application/json",
           "ngrok-skip-browser-warning": "true",

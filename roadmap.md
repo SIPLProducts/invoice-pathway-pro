@@ -938,3 +938,8 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 # Create DMR PO values by material
 - [x] Match invoice rows to Get PO Details by Material code and description; fill PO Quantity, Open Qty and Storage Location, pairing repeated materials with their PO items in order when counts are equal.
 - Production (192.168.1.40) needs the updated screens deployed; no database change.
+
+# OCR PO connection readiness
+- [x] Wait for saved SAP connection settings before automatic or manual PO requests; cancel stale pending lookups and block failed settings reads.
+- [x] Verify delayed settings, request headers, failure/retry and the running Create DMR screen using simulated SAP responses; no SAP writes.
+- Production (192.168.1.40:8082) needs the updated screens deployed; server secret matching remains required.

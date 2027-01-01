@@ -35,6 +35,7 @@ interface Props {
   stagedChanges?: Record<number, Record<string, unknown>>;
   stagedWritableKeys?: Record<number, string[]>;
   saveBlocked?: boolean;
+  freezeHeader?: boolean;
   onEditingChange?: (editing: boolean) => void;
   coordinated?: { onChange: (changes: Record<number, Record<string, unknown>>) => void };
   onSaved?: (updated: Record<string, unknown>, idx: number) => void;
@@ -94,7 +95,7 @@ export function EditableItemsTable({
   items,
   itemUpdateApi,
   onSaved,
-  previewChanges, stagedChanges, stagedWritableKeys, saveBlocked = false, coordinated, onEditingChange,
+  previewChanges, stagedChanges, stagedWritableKeys, saveBlocked = false, freezeHeader = false, coordinated, onEditingChange,
 }: Props) {
   const cols = schema.childColumns ?? [];
   const { submit, loading, proxyConfigured } = useSapItemsBatch(itemUpdateApi);
@@ -218,8 +219,8 @@ export function EditableItemsTable({
         </div>
       )}
       <div className="min-h-0 min-w-0 max-w-full overflow-auto rounded border bg-background">
-        <Table>
-          <TableHeader>
+        <Table containerClassName={freezeHeader ? "max-h-[min(60dvh,42rem)]" : undefined}>
+          <TableHeader className={freezeHeader ? "sticky top-0 z-10 bg-background" : undefined}>
             <TableRow className="bg-muted/40">
               {cols.map((c) => (
                 <TableHead

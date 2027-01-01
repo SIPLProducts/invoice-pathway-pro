@@ -876,9 +876,9 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                     )}
                   </div>
                 )}
-                <div className="overflow-x-auto">
+                <div className="max-h-[min(60dvh,42rem)] overflow-auto">
                   <table className="w-full text-sm">
-                    <thead>
+                    <thead className="sticky top-0 z-10 bg-background">
                       <tr className="border-b text-left text-xs uppercase tracking-wider text-muted-foreground">
                         {itemFields.map((f) => (
                           <th

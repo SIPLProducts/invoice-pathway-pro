@@ -192,7 +192,7 @@ export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editabl
     {items.length > 0 && <Card>
       <CardHeader><CardTitle className="text-base">Line items</CardTitle></CardHeader>
       <CardContent>
-        <EditableItemsTable key={revision} schema={viewSchema} parentRow={row} items={items}
+        <EditableItemsTable key={revision} schema={viewSchema} parentRow={row} items={items} freezeHeader
           itemUpdateApi={editable ? itemUpdateApi ?? undefined : undefined} previewChanges={previewByIndex} stagedChanges={staged} stagedWritableKeys={itemWrites} saveBlocked={editing ? blocked || busy : false} onEditingChange={setItemEditing}
           coordinated={editing ? { onChange: (changes) => setItemPatches(Object.fromEntries(items.map((item, index) => [String(getPath(item, 'item_no') ?? ''), changes[index] ?? {}]))) } : undefined}
           onSaved={() => { setItemPatches({}); po.reset(); refresh(); }} />

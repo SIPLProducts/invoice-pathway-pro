@@ -9,6 +9,19 @@ const configured = [field("Plant"), field("gate_id"), field("invoice_no"), field
 const row = { GateId: "001000260001", Plant: "1000", InvoiceNo: "INV-007", TransportType: "SEA WATER", SgstAmount: 0, CgstAmount: 12, IgstAmount: 0, FreightCharges: 100, OtherCharges: 5, TotalInvoiceValue: 125, _Item: [{ PoNumber: "00410000810" }] };
 
 describe("saved DMR headers", () => {
+  it.each(["gst", "GstNumber", "VendorGstin", "VendorGstNo"])("binds saved VendorGstNo to %s and TareWeight beside Net Weight", key => {
+    const fields = [field(key), field("tare_weight", "number")];
+    const live = { TareWeight: 0, NetWeight: 70, VendorGstNo: "36AABCG1234N1ZS" };
+    const model = dmrHeaderModel(fields, live, fields);
+    expect(model.rows.flat().find(binding => binding.field.label === "Vendor GST")).toMatchObject({ value: "36AABCG1234N1ZS", sourceKey: "VendorGstNo" });
+    expect(model.rows.flat().find(binding => binding.field.label === "Tare Weight")).toMatchObject({ value: 0, sourceKey: "TareWeight" });
+    expect(model.additional).toEqual([]);
+    expect(model.editableFields.map(field => field.key)).toEqual(["VendorGstNo", "TareWeight"]);
+  });
+  it("does not invent update permissions for saved tare/GST fields", () => {
+    expect(dmrHeaderModel([], { TareWeight: 12.75, VendorGstNo: "GST" }, []).editableFields).toEqual([]);
+    expect(dmrHeaderKey({ VendorGstNo: "A", GstNumber: "B" }, "gst")).toBeUndefined();
+  });
   it.each([
     ["mode_of_transport", "TransportType"], ["sgst", "SgstAmount"], ["cgst", "CgstAmount"],
     ["igst", "IgstAmount"], ["freight", "FreightCharges"], ["other_charges", "OtherCharges"],

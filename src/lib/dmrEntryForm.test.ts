@@ -43,6 +43,32 @@ describe("transport modes", () => {
 });
 
 describe("whole-DMR weights", () => {
+  it("groups one optional Tare Weight beside Net Weight and removes item aliases", () => {
+    const fields = [{ key: "TareWeight", label: "Tare", type: "number" as const }];
+    const layout = dmrEntryFields(fields, []);
+    expect(layout.rows.find(row => row.some(field => field.key === "net_weight"))?.map(field => field.label)).toEqual(["Net Weight", "Tare Weight", "Received Date", "Received By", "Unloading Location"]);
+    expect(layout.headerFields.filter(field => field.label === "Tare Weight")).toEqual([{ ...fields[0], label: "Tare Weight" }]);
+    expect(dmrEntryItems([{ Material: "M1", tare_weight: 7.25 }, { Material: "M2", TareWeight: 0 }])).toEqual([{ Material: "M1" }, { Material: "M2" }]);
+    const ocr = dmrOcrFields(fields, fields);
+    expect(ocr.headerFields.filter(field => field.label === "Tare Weight")).toHaveLength(1);
+    expect(ocr.itemFields).toEqual([]);
+  });
+  it.each(["DMR", "DSR", "DER"])("retains %s OCR/draft tare and GST values without calculating Net Weight", type => {
+    const fields = dmrEntryFields([], []).headerFields;
+    const captured = dmrOcrHeader({ TareWeight: 12.75, VendorGstNo: "36AABCG1234N1ZS", NetWeight: 70 }, [], fields);
+    expect(dmrHeaderDefaults(captured, fields, type)).toMatchObject({ tare_weight: 12.75, gst: "36AABCG1234N1ZS", net_weight: 70 });
+  });
+  it("does not give unrelated services writable fallback weight or GST fields", () => {
+    const configured = dmrWritableHeaderFields([], false);
+    const layout = dmrEntryFields(configured, []);
+    expect(layout.headerFields.find(field => field.key === "tare_weight")).toMatchObject({ sendToSap: false });
+    expect(layout.headerFields.find(field => field.key === "gst")).toMatchObject({ sendToSap: false });
+  });
+  it("does not guess ambiguous OCR GST aliases or replace an exact captured value", () => {
+    const fields = [{ key: "gst", label: "GST", type: "string" as const }];
+    expect(dmrOcrHeader({ VendorGstNo: "A", GstNumber: "B" }, [], fields).gst).toBeUndefined();
+    expect(dmrOcrHeader({ gst: "C", VendorGstNo: "A" }, [], fields).gst).toBe("C");
+  });
   it("keeps Gross Weight and Net Weight once in the header, not on each item", () => {
     const { headerFields } = dmrEntryFields([], []);
     expect(headerFields.filter((field) => field.key === "gross_weight")).toHaveLength(1);
@@ -54,8 +80,8 @@ describe("whole-DMR weights", () => {
     expect(fields.headerFields.find((field) => field.key === "gross_weight")?.type).toBe("number");
     expect(fields.itemFields).toEqual([]);
   });
-  it("sends metadata-supported header weights but never invents a GST property", () => {
-    expect(buildGateCreatePayload({ gross_weight: 100, net_weight: 80, gst: "GST123" }, [])).toEqual({ EntryType: "IN", GrossWeight: 100, NetWeight: 80, _Item: [] });
+  it("sends header weights and Vendor GST under the requested SAP property", () => {
+    expect(buildGateCreatePayload({ gross_weight: 100, net_weight: 80, gst: "GST123" }, [])).toEqual({ EntryType: "IN", GrossWeight: 100, NetWeight: 80, VendorGstNo: "GST123", _Item: [] });
   });
 });
 

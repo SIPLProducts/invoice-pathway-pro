@@ -69,6 +69,17 @@ beforeEach(() => {
 afterEach(() => { cleanup(); setUserScope(null); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe("M3 OCR and validation flows", () => {
+  it.each(["DMR", "DSR", "DER"])("%s saves manual header Tare Weight and PO VendorGstNo", async type => {
+    mocks.lookup.mockResolvedValue([{ ...sapLine, GstNumber: undefined, VendorGstNo: "36AABCG1234N1ZS" }]);
+    mount("/dmr/new", { receiptType: type });
+    fireEvent.change(screen.getByRole("textbox", { name: "PO Number" }), { target: { value: po } });
+    await enter();
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Vendor GST" })).toHaveValue("36AABCG1234N1ZS"));
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Tare Weight" }), { target: { value: "12.75" } });
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toMatchObject({ TareWeight: 12.75, VendorGstNo: "36AABCG1234N1ZS" });
+  });
   it("requires one target plant before extraction and retains uploads while selecting it", async () => {
     const role = { id: "admin", name: "Admin", is_master: true };
     setUserScope({ userId: "test-user", ready: true, role, plant: null, plants: [] });
@@ -248,7 +259,7 @@ describe("M3 OCR and validation flows", () => {
     expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
     fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
-    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", Vendor: "V1", EntryType: "IN", GrossWeight: 0, NetWeight: 0, TotalInvoiceValue: 125, TotalAmount: 125, _Item: [{ Material: "M1", Quantity: 2.75, Unit: "EA", Plant: "1000", OpenQty: 10, PoItem: "10", PoNumber: po, StorageLocation: "" }] });
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", Vendor: "V1", VendorGstNo: "GST1", EntryType: "IN", GrossWeight: 0, TareWeight: 0, NetWeight: 0, TotalInvoiceValue: 125, TotalAmount: 125, _Item: [{ Material: "M1", Quantity: 2.75, Unit: "EA", Plant: "1000", OpenQty: 10, PoItem: "10", PoNumber: po, StorageLocation: "" }] });
     expect(mocks.invoke.mock.calls[0][0]).toBe("ocr-invoice");
     expect(mocks.invoke.mock.calls[0][1].body).not.toHaveProperty("receiptType");
   });

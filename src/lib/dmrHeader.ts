@@ -8,7 +8,12 @@ const norm = (key: string) => key.replace(/[\s_\-./]+/g, "").toLowerCase();
 const aliases: Record<string, string[]> = {
   gateid: ["GateNo", "GateEntryNo"],
   vendor: ["VendorCode"],
-  gst: ["GstNumber", "Gstin", "VendorGst"],
+  gst: ["GstNumber", "Gstin", "VendorGst", "VendorGstin", "VendorGstNo"],
+  gstnumber: ["Gst", "Gstin", "VendorGst", "VendorGstin", "VendorGstNo"],
+  gstin: ["Gst", "GstNumber", "VendorGst", "VendorGstin", "VendorGstNo"],
+  vendorgst: ["Gst", "GstNumber", "Gstin", "VendorGstin", "VendorGstNo"],
+  vendorgstin: ["Gst", "GstNumber", "Gstin", "VendorGst", "VendorGstNo"],
+  vendorgstno: ["Gst", "GstNumber", "Gstin", "VendorGst", "VendorGstin"],
   invoiceno: ["InvoiceNumber"],
   vehicleno: ["VehicleNumber"],
   modeoftransport: ["TransportType"],

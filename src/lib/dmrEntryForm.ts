@@ -13,7 +13,7 @@ export function dmrWritableHeaderFields(fields: FieldDef[], gateHeader: boolean)
 }
 
 export const isTransportModeField = (key: string) => normalize(key) === "modeoftransport";
-const weightKeys = new Set(["grossweight", "netweight"]);
+const weightKeys = new Set(["grossweight", "tareweight", "netweight"]);
 export const isDmrHeaderWeight = (key: string) => weightKeys.has(normalize(key));
 
 /** Hidden create-only contract value, shared by every receipt tab and draft recovery. */
@@ -33,7 +33,7 @@ const rows: Array<Array<[string, string, FieldDef["type"]?]>> = [
   [["invoice_no", "DC/Invoice Number"], ["invoice_date", "Invoice Date", "date"], ["mode_of_transport", "Mode of Transport"], ["transporter_name", "Transporter Name"]],
   [["lr_no", "LR Number"], ["lr_date", "LR Date", "date"], ["vehicle_report_date", "Vehicle Report Date", "date"], ["vehicle_report_time", "Vehicle Report Time", "time"], ["vehicle_release_date", "Vehicle Release Date", "date"], ["vehicle_release_time", "Vehicle Release Time", "time"]],
   [["eway_bill_no", "E-Way Bill Number"], ["eway_bill_date", "E-Way Bill Date", "date"], ["weighment_ticket_no", "Weight Ticket Number"], ["gross_weight", "Gross Weight", "number"]],
-  [["net_weight", "Net Weight", "number"], ["received_date", "Received Date", "date"], ["received_by", "Received By"], ["unloading_location", "Unloading Location"]],
+  [["net_weight", "Net Weight", "number"], ["tare_weight", "Tare Weight", "number"], ["received_date", "Received Date", "date"], ["received_by", "Received By"], ["unloading_location", "Unloading Location"]],
   [["vehicle_no", "Vehicle Number"], ["remarks", "Remarks"]],
 ];
 const aliases: Record<string, string[]> = {
@@ -69,7 +69,8 @@ export function dmrOcrHeader(header: Row, items: Row[], fields: FieldDef[]): Row
   for (const field of fields) {
     if (isEntryTypeField(field.key)) continue;
     if (Object.prototype.hasOwnProperty.call(header, field.key)) continue;
-    const matches = Object.keys(header).filter((key) => normalize(key) === normalize(field.key));
+    const normalized = Object.keys(header).filter((key) => normalize(key) === normalize(field.key));
+    const matches = normalized.length ? normalized : Object.keys(header).filter((key) => (aliases[normalize(field.key)] ?? []).some(name => normalize(key) === normalize(name)));
     if (matches.length === 1) out[field.key] = header[matches[0]];
   }
   const values = Object.entries(header).filter(([key]) => normalize(key) === "ponumber").map(([, value]) => String(value).trim()).filter(Boolean);

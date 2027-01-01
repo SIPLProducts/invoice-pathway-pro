@@ -7,6 +7,12 @@ function storage() {
   return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); }, removeItem: (key: string) => { data.delete(key); } };
 }
 describe("DMR browser drafts", () => {
+  it.each(["DMR", "DSR", "DER"] as const)("preserves %s header tare and GST exactly on resume", type => {
+    const store = storage();
+    const saved = { ...draft, header: { TareWeight: 0, tare_weight: "12.75", gst: "36AABCG1234N1ZS", net_weight: 70 } };
+    saveDmrDraft(store, "user-1", saved, type);
+    expect(loadDmrDraft(store, "user-1", type)?.header).toEqual(saved.header);
+  });
   it("saves and resumes incomplete entries and original date/OCR/PO values", () => {
     const store = storage();
     saveDmrDraft(store, "user-1", draft);

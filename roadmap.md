@@ -1,3 +1,8 @@
+# Create DMR Tare Weight and Vendor GST
+- [x] Add document-level Tare Weight beside Net Weight across DMR/DSR/DER and map Vendor GST reads/writes to VendorGstNo, preserving custom configured services.
+- [x] 151 receipt/OCR/draft/Change regressions passed; signed-in desktop/phone preview verified Tare Weight beside Net Weight, PO VendorGstNo, exact intercepted create fields, returned read-only Display/Change values and shared DSR/DER fields. No real SAP writes. Build OK.
+- [ ] Quality/Production rollout and real SAP acceptance require operator deployment of the updated frontend.
+
 # Create GRN Item OK row selection
 - [x] Add a dedicated Item OK column after Line with default-checked rows, check all/uncheck all, and per-row local deletion; the Items card-header Delete button is removed.
 - [x] Send only checked rows through Create GRN Check, Prepare and Post, with validation and receipt snapshots using the same selection; exact explicit JSON and other posting paths remain unchanged.

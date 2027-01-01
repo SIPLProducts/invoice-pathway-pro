@@ -47,6 +47,7 @@ export function buildGateCreatePayload(header: Row, items: Row[], childKey = "_I
     GateTime: time(pick(header, ["GateTime", "gate_time"])),
     Vendor: str(pick(header, ["Vendor"])),
     VendorName: str(pick(header, ["VendorName", "vendor_name"])),
+    VendorGstNo: str(pick(header, ["VendorGstNo", "gst", "GstNumber", "Gstin", "VendorGst", "VendorGstin"])),
     VehicleNo: str(pick(header, ["VehicleNo", "vehicle_no"])),
     DriverName: str(pick(header, ["DriverName", "driver_name"])),
     EntryType: "IN",

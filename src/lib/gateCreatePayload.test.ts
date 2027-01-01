@@ -3,6 +3,14 @@ import { buildGateCreatePayload } from "./gateCreatePayload";
 import { dmrHeaderModel } from "./dmrHeader";
 
 describe("metadata-verified Create DMR mappings", () => {
+  it.each(["gst", "GstNumber", "Gstin", "VendorGst", "VendorGstin", "VendorGstNo"])("writes %s to VendorGstNo and preserves decimal tare", key => {
+    expect(buildGateCreatePayload({ [key]: "36AABCG1234N1ZS", tare_weight: "12.75", net_weight: 70 }, [])).toEqual({ EntryType: "IN", VendorGstNo: "36AABCG1234N1ZS", TareWeight: 12.75, NetWeight: 70, _Item: [] });
+  });
+  it("prefers exact VendorGstNo and omits conflicting or blank GST aliases", () => {
+    expect(buildGateCreatePayload({ VendorGstNo: "EXACT", gst: "OTHER" }, []).VendorGstNo).toBe("EXACT");
+    expect(buildGateCreatePayload({ gst: "A", GstNumber: "B" }, [])).not.toHaveProperty("VendorGstNo");
+    expect(buildGateCreatePayload({ VendorGstNo: "", gst: "A" }, [])).not.toHaveProperty("VendorGstNo");
+  });
   it.each(["Material", "OUT", "IN", "", "CUSTOM"])("sends IN regardless of stale EntryType %s", value => {
     expect(buildGateCreatePayload({ EntryType: value, entry_type: "Material", Remarks: "Keep note" }, [{ Material: "M1" }])).toMatchObject({ EntryType: "IN", Remarks: "Keep note", _Item: [{ Material: "M1" }] });
   });
@@ -22,7 +30,7 @@ describe("metadata-verified Create DMR mappings", () => {
     expect(buildGateCreatePayload({ plant: "2007" }, [{ materials_code: "0002", goods_receipt_quantity: "12.5", uom: "BAG", po_number: "0041000839", po_item: "00010", batch_no: "B1", delivery_no: "0007", delivery_item: "00020", invoice_no: "INV-45", weight: "0", remarks: "Checked" }])._Item).toEqual([{ Material: "0002", Plant: "2007", Quantity: 12.5, StorageLocation: "", Unit: "BAG", PoNumber: "0041000839", PoItem: "00010", Batch: "B1", DeliveryNo: "0007", DeliveryItem: "00020", InvoiceNo: "INV-45", Weight: 0, Remarks: "Checked" }]);
   });
   it("never sends generated, audit, approval, unknown or unsupported properties", () => {
-    const forbidden = { GateId: "565", ItemNo: "10", CreatedBy: "SYSTEM", CreatedAt: "2026-12-07T06:48:14Z", LastChangedAt: "now", LocalLastChangedAt: "now", GateStatus: "OPEN", SAP__Messages: [], gst: "GST123", receipt_type: "DMR", approval: "Approved", rate: 50, invoice_quantity: 1 };
+    const forbidden = { GateId: "565", ItemNo: "10", CreatedBy: "SYSTEM", CreatedAt: "2026-12-07T06:48:14Z", LastChangedAt: "now", LocalLastChangedAt: "now", GateStatus: "OPEN", SAP__Messages: [], receipt_type: "DMR", approval: "Approved", rate: 50, invoice_quantity: 1 };
     expect(buildGateCreatePayload(forbidden, [{ ...forbidden, Material: "M1" }])).toEqual({ EntryType: "IN", _Item: [{ Material: "M1", StorageLocation: "" }] });
   });
   it("omits blank optional dates and nonfinite numeric values", () => {

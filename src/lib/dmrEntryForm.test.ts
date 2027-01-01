@@ -46,7 +46,7 @@ describe("whole-DMR weights", () => {
   it("groups one optional Tare Weight beside Net Weight and removes item aliases", () => {
     const fields = [{ key: "TareWeight", label: "Tare", type: "number" as const }];
     const layout = dmrEntryFields(fields, []);
-    expect(layout.rows.find(row => row.some(field => field.key === "net_weight"))?.map(field => field.label)).toEqual(["Net Weight", "Tare Weight", "Received Date", "Received By", "Unloading Location"]);
+    expect(layout.rows.find(row => row.some(field => field.key === "net_weight"))?.map(field => field.label)).toEqual(["Net Weight", "Tare Weight", "Received Date", "Received By"]);
     expect(layout.headerFields.filter(field => field.label === "Tare Weight")).toEqual([{ ...fields[0], label: "Tare Weight" }]);
     expect(dmrEntryItems([{ Material: "M1", tare_weight: 7.25 }, { Material: "M2", TareWeight: 0 }])).toEqual([{ Material: "M1" }, { Material: "M2" }]);
     const ocr = dmrOcrFields(fields, fields);

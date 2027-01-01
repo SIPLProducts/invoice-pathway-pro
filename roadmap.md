@@ -967,3 +967,8 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 - [x] 197 frontend tests, 9 extraction-instruction tests and 12 deployment integrity tests passed. Signed-in simulated desktop/phone checks verified capture, edit-icon confirm/cancel, exact create body, one recovery PATCH and reopened read-only totals with no real SAP writes. Build OK.
 - [x] Updated Cloud ocr-invoice deployed; canonical self-hosted OCR function copies and checksums refreshed.
 - [ ] Quality/Production requires operator deployment of updated frontend and OCR function package. Live provider extraction accuracy and real SAP acceptance remain operator-verified; old receipts are not rewritten automatically.
+
+# Unloading Location header placement
+- [x] Move Unloading Location between Vehicle Number and Remarks in shared receipt headers without changing SAP values.
+- [x] 151 current receipt/OCR/header tests passed; signed-in desktop/phone checks verified field order, DSR/DER, read-only Display and an intercepted create body with UnloadingLocation unchanged. Build OK.
+- Older receiptEntry tests still have 13 unrelated outdated invoice-total/tare expectations; no receipt logic was changed for this layout request.

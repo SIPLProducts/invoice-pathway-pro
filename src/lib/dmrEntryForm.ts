@@ -33,8 +33,8 @@ const rows: Array<Array<[string, string, FieldDef["type"]?]>> = [
   [["invoice_no", "DC/Invoice Number"], ["invoice_date", "Invoice Date", "date"], ["mode_of_transport", "Mode of Transport"], ["transporter_name", "Transporter Name"]],
   [["lr_no", "LR Number"], ["lr_date", "LR Date", "date"], ["vehicle_report_date", "Vehicle Report Date", "date"], ["vehicle_report_time", "Vehicle Report Time", "time"], ["vehicle_release_date", "Vehicle Release Date", "date"], ["vehicle_release_time", "Vehicle Release Time", "time"]],
   [["eway_bill_no", "E-Way Bill Number"], ["eway_bill_date", "E-Way Bill Date", "date"], ["weighment_ticket_no", "Weight Ticket Number"], ["gross_weight", "Gross Weight", "number"]],
-  [["net_weight", "Net Weight", "number"], ["tare_weight", "Tare Weight", "number"], ["received_date", "Received Date", "date"], ["received_by", "Received By"], ["unloading_location", "Unloading Location"]],
-  [["vehicle_no", "Vehicle Number"], ["remarks", "Remarks"]],
+  [["net_weight", "Net Weight", "number"], ["tare_weight", "Tare Weight", "number"], ["received_date", "Received Date", "date"], ["received_by", "Received By"]],
+  [["vehicle_no", "Vehicle Number"], ["unloading_location", "Unloading Location"], ["remarks", "Remarks"]],
 ];
 const aliases: Record<string, string[]> = {
   gateid: ["GateNo", "GateEntryNo"], vendor: ["VendorCode"], gst: ["GstNumber", "Gstin", "VendorGst", "VendorGstin", "VendorGstNo"],

@@ -20,7 +20,7 @@ export function DmrHeaderFields({ model, values, onChange, poControl, totalRecov
   const editable = new Set(onChange ? model.editableFields.map((field) => field.key) : []);
   const valueOf = (binding: DmrHeaderBinding) => binding.sourceKey && values && Object.prototype.hasOwnProperty.call(values, binding.sourceKey)
     ? values[binding.sourceKey] : binding.value;
-  const renderField = (binding: DmrHeaderBinding, besideVehicle = false) => {
+  const renderField = (binding: DmrHeaderBinding, rowLength = 1) => {
     const { field, sourceKey } = binding;
     if (poControl && field.key === "po_number") return <div key={field.key} className="min-w-0 space-y-1">{poControl}</div>;
     const canEdit = Boolean(sourceKey && editable.has(sourceKey));
@@ -29,7 +29,7 @@ export function DmrHeaderFields({ model, values, onChange, poControl, totalRecov
     const update = (next: string) => { if (canEdit && sourceKey) onChange?.(sourceKey, next); };
     const type = model.editableFields.find((candidate) => candidate.key === sourceKey)?.type ?? field.type;
     const displayed = !canEdit && field.type === "date" ? vehicleDateLabel(value) : !canEdit && field.type === "time" ? vehicleTimeLabel(value) : value;
-    return <div key={field.key} className={isRemarksField(field.key) ? `min-w-0 space-y-1 ${besideVehicle ? "lg:col-span-3" : "sm:col-span-2 lg:col-span-4"}` : "min-w-0 space-y-1"}>
+    return <div key={field.key} className={isRemarksField(field.key) ? `min-w-0 space-y-1 ${rowLength > 2 ? "lg:col-span-2" : rowLength > 1 ? "lg:col-span-3" : "sm:col-span-2 lg:col-span-4"}` : "min-w-0 space-y-1"}>
       <label className="block text-xs font-medium text-muted-foreground">{field.label}{field.required ? " *" : ""}</label>
       {isRemarksField(field.key) ? <Textarea aria-label={field.label} data-dmr-field={field.key} readOnly={!canEdit}
         value={canEdit ? selected : text(displayed)} onChange={(event) => update(event.target.value)}
@@ -54,7 +54,7 @@ export function DmrHeaderFields({ model, values, onChange, poControl, totalRecov
             const fields = row.map((part) => part.field);
             const pair = vehicleDateTimePair(binding.field, fields);
             if (fields.some((field) => vehicleDateTimePair(field, fields)?.time.key === binding.field.key)) return null;
-            if (!pair) return renderField(binding, row.length > 1 && isRemarksField(binding.field.key));
+            if (!pair) return renderField(binding, row.length);
             const timeBinding = row.find((part) => part.field.key === pair.time.key);
             if (!timeBinding) return renderField(binding);
             const dateKey = binding.sourceKey;

@@ -43,6 +43,21 @@ describe("transport modes", () => {
 });
 
 describe("whole-DMR weights", () => {
+  it.each(["DSR", "DER"] as const)("hides Tare Weight from %s rows, extras and validation fields", type => {
+    const fields = ["TareWeight", "tare_weight", "TARE-WEIGHT"].map(key => ({ key, label: "Tare Weight", type: "number" as const, required: true }));
+    const layout = dmrEntryFields(fields, [], true, type);
+    for (const list of [layout.rows.flat(), layout.extras, layout.headerFields]) {
+      expect(list.some(field => field.label === "Tare Weight")).toBe(false);
+      for (const field of fields) expect(list.map(value => value.key)).not.toContain(field.key);
+    }
+    expect(layout.rows.find(row => row.some(field => field.key === "net_weight"))?.map(field => field.label)).toEqual(["Net Weight", "Received Date", "Received By"]);
+    expect(fields.every(field => field.required)).toBe(true);
+  });
+  it("keeps DMR Tare Weight and its configured required rule unchanged", () => {
+    const field = { key: "TareWeight", label: "Tare Weight", type: "number" as const, required: true };
+    expect(dmrEntryFields([field], [], true, "DMR").headerFields.find(value => value.key === field.key)).toEqual(field);
+    expect(dmrEntryFields([], [], true, "DMR").rows.flat().filter(value => value.label === "Tare Weight")).toHaveLength(1);
+  });
   it("groups one optional Tare Weight beside Net Weight and removes item aliases", () => {
     const fields = [{ key: "TareWeight", label: "Tare", type: "number" as const }];
     const layout = dmrEntryFields(fields, []);

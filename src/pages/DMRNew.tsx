@@ -222,7 +222,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     []
   ).filter((f) => f.showInForm !== false && f.key);
   // Retain hidden contract values separately from visible fields.
-  const formFields = dmrEntryFields(headerFieldsRaw, GATE_AMOUNT_KEYS, true);
+  const formFields = dmrEntryFields(headerFieldsRaw, GATE_AMOUNT_KEYS, true, receiptType);
   const headerFields = formFields.headerFields;
   const configuredItemFields = itemFieldsRaw.filter((field) => !isDmrHeaderWeight(field.key));
   const gateCreate = isGateCreate(api?.endpoint, api?.childKey);

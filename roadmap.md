@@ -1,3 +1,8 @@
+# DMR-only Tare Weight
+- [x] Hide Tare Weight from Create DSR/DER rows, extra fields and validation while preserving DMR and saved receipt views.
+- [x] 113 receipt tests passed; signed-in desktop/phone preview confirmed DMR keeps Tare Weight and DSR/DER hide even a configured required field and reach simulated SAP saves. No real SAP writes. Build OK.
+- [ ] Quality/Production rollout requires operator deployment of the updated frontend.
+
 # Create DMR Tare Weight and Vendor GST
 - [x] Add document-level Tare Weight beside Net Weight across DMR/DSR/DER and map Vendor GST reads/writes to VendorGstNo, preserving custom configured services.
 - [x] 151 receipt/OCR/draft/Change regressions passed; signed-in desktop/phone preview verified Tare Weight beside Net Weight, PO VendorGstNo, exact intercepted create fields, returned read-only Display/Change values and shared DSR/DER fields. No real SAP writes. Build OK.

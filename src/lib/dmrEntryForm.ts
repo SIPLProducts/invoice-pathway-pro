@@ -42,10 +42,12 @@ const aliases: Record<string, string[]> = {
   vehicleno: ["VehicleNumber"],
 };
 
-export function dmrEntryFields(configured: FieldDef[], amountKeys: readonly string[], hideEntryType = false) {
-  const available = configured.filter((field) => field.key && (field.showInForm !== false || (hideEntryType && isEntryTypeField(field.key))));
+export function dmrEntryFields(configured: FieldDef[], amountKeys: readonly string[], hideEntryType = false, receiptType?: "DMR" | "DSR" | "DER") {
+  const includeField = (key: string) => !(["DSR", "DER"].includes(receiptType ?? "") && normalize(key) === "tareweight");
+  const available = configured.filter((field) => field.key && includeField(field.key) && (field.showInForm !== false || (hideEntryType && isEntryTypeField(field.key))));
   const used = new Set<string>();
   const grouped = rows.map((row) => row.filter(([key]) => {
+    if (!includeField(key)) return false;
     if (key === "vehicle_no") return available.some(field => ["vehicleno", "vehiclenumber"].includes(normalize(field.key)));
     return key !== "remarks" || hideEntryType || available.some((field) => isRemarksField(field.key));
   })).filter((row) => row.length > 0).map((row) => row.map(([key, label, type = "string"]) => {

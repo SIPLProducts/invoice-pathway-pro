@@ -243,7 +243,21 @@ describe('missing saved invoice total recovery', () => {
   it('does not invent missing configured total write fields', () => {
     mount({ row: old }); edit();
     expect(screen.queryByRole('button', { name: 'Add Total Invoice Value manually' })).not.toBeInTheDocument();
+    expect(screen.getByText('Manual invoice total entry requires SAP settings.')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Total Invoice Value' })).not.toBeInTheDocument();
+    expect(screen.getByText(/No invoice base amount is saved/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Information: Manual invoice total entry requires SAP settings.' }));
     expect(screen.getByText(/configure writable Total Invoice Value and Total Amount fields/)).toBeInTheDocument();
+  });
+  it.each([{ items: [] }, { items: [{ ...row._Item[0], InvoiceValue: 162183.01 }] }])('recovers a taxes-only header regardless of item amounts or absence', async ({ items }) => {
+    mount({ row: { ...old, _Item: items }, updateApi: totalsApi }); edit();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Total Invoice Value manually' }));
+    fireEvent.change(screen.getByLabelText('Enter Total Invoice Value'), { target: { value: '162183.01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm invoice value' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' }));
+    await waitFor(() => expect(mocks.headerSubmit).toHaveBeenCalledTimes(1));
+    expect(mocks.headerSubmit.mock.calls[0][1]).toEqual({ TotalInvoiceValue: 162183.01, TotalAmount: 191376 });
+    expect(mocks.itemSubmit).not.toHaveBeenCalled();
   });
   it('cancels a confirmed total without changing SAP', () => {
     mount({ row: old, updateApi: totalsApi }); edit();

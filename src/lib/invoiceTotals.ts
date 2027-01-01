@@ -60,11 +60,10 @@ export function configuredInvoiceTotals(header: Row, fields: FieldDef[], base: n
   return out;
 }
 /** Narrow recovery for the old taxes-only save path, not every legitimate zero receipt. */
-export function missingSavedInvoiceTotal(row: Row, items: Row[]): boolean {
+export function missingSavedInvoiceTotal(row: Row, _items: Row[]): boolean {
   const base = capturedInvoiceValue(row);
   if (base === undefined) return true;
   const charges = invoiceCharges(row);
   const final = invoiceNumber(invoiceProperty(row, ['TotalAmount']));
-  return base === 0 && charges > 0 && final !== undefined && Math.abs(final - charges) < 0.005
-    && items.length > 0 && !items.some(item => (invoiceNumber(invoiceProperty(item, ['InvoiceValue', 'amount'])) ?? 0) > 0);
+  return base === 0 && charges > 0 && final !== undefined && Math.abs(final - charges) < 0.005;
 }

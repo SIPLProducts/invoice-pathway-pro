@@ -49,7 +49,10 @@ describe('document invoice totals', () => {
   it('does not label all legitimate zeros as failed OCR', () => {
     expect(missingSavedInvoiceTotal({ TotalInvoiceValue: 0, TotalAmount: 0 }, [{}])).toBe(false);
     expect(missingSavedInvoiceTotal({ TotalInvoiceValue: 0, TotalAmount: 10, IgstAmount: 10 }, [{ Material: 'CEMENT' }])).toBe(true);
-    expect(missingSavedInvoiceTotal({ TotalInvoiceValue: 0, TotalAmount: 10, IgstAmount: 10 }, [{ InvoiceValue: 50 }])).toBe(false);
+    expect(missingSavedInvoiceTotal({ TotalInvoiceValue: 0, TotalAmount: 10, IgstAmount: 10 }, [{ InvoiceValue: 50 }])).toBe(true);
+    expect(missingSavedInvoiceTotal({ TotalInvoiceValue: 0, TotalAmount: 10, IgstAmount: 10 }, [])).toBe(true);
+    expect(missingSavedInvoiceTotal({ TotalInvoiceValue: 50, TotalAmount: 60, IgstAmount: 10 }, [])).toBe(false);
+    expect(missingSavedInvoiceTotal({ TotalInvoiceValue: 0, TotalAmount: 60, IgstAmount: 10 }, [])).toBe(false);
   });
   it.each(['DMR', 'DSR', 'DER'] as const)('retains failed capture and confirmed manual value in %s drafts', type => {
     const data = new Map<string, string>();

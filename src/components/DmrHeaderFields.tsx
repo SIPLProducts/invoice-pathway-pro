@@ -1,4 +1,5 @@
 import { InvoiceTotalField } from "./InvoiceTotalField";
+import { MessageInfo } from "./MessageInfo";
 import type { ReactNode } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,7 @@ const text = (value: unknown) => value === null || value === undefined || value 
 
 export function DmrHeaderFields({ model, values, onChange, poControl, totalRecovery }: {
   model: DmrHeaderModel;
-  totalRecovery?: { eligible: boolean; value?: number; onCommit: (value: number) => void };
+  totalRecovery?: { eligible: boolean; disabled?: boolean; value?: number; onCommit: (value: number) => void };
   poControl?: ReactNode;
   values?: Record<string, string>;
   onChange?: (key: string, value: string) => void;
@@ -80,7 +81,12 @@ export function DmrHeaderFields({ model, values, onChange, poControl, totalRecov
       </div>
       <aside className="min-w-0 space-y-3" aria-label="DMR amounts">
         <div className="space-y-1 border-b pb-3">
-          {totalRecovery?.eligible ? <InvoiceTotalField saved allowManual value={totalRecovery.value} onCommit={totalRecovery.onCommit} /> : <>
+          {totalRecovery ? <>
+            <InvoiceTotalField saved allowManual={totalRecovery.eligible} disabled={totalRecovery.disabled} value={totalRecovery.value} onCommit={totalRecovery.onCommit} />
+            {!totalRecovery.eligible && <MessageInfo destructive={false} summary="Manual invoice total entry requires SAP settings.">
+              To add the missing invoice total, configure writable Total Invoice Value and Total Amount fields in the Update Header API. Enable both fields for sending to SAP and showing in the form, then reopen this receipt. No amount has been changed.
+            </MessageInfo>}
+          </> : <>
             <label className="block text-xs font-medium text-muted-foreground">Total Invoice Value</label>
             <Input aria-label="Total Invoice Value" readOnly value={text(model.totalKey && values && Object.prototype.hasOwnProperty.call(values, model.totalKey) ? values[model.totalKey] : model.total)} className="h-9 text-right font-mono" />
           </>}

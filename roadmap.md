@@ -982,3 +982,9 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 - [x] Move Unloading Location between Vehicle Number and Remarks in shared receipt headers without changing SAP values.
 - [x] 151 current receipt/OCR/header tests passed; signed-in desktop/phone checks verified field order, DSR/DER, read-only Display and an intercepted create body with UnloadingLocation unchanged. Build OK.
 - Older receiptEntry tests still have 13 unrelated outdated invoice-total/tare expectations; no receipt logic was changed for this layout request.
+
+# Change DMR missing invoice total
+- [x] Show missing-total pencil entry for taxes-only saved headers independently of line-item amounts; preserve valid saved totals and legitimate zero totals.
+- [x] Show compact setup guidance beside the missing total when configured SAP write fields are unavailable; do not add unconfigured payload fields.
+- [x] 56 focused tests passed; signed-in simulated desktop/phone checks verified manual confirm, one exact header PATCH, read-only Display and settings details. No real SAP writes.
+- [ ] Quality/Production rollout needs updated frontend dist; live SAP write acceptance and the server's saved Update Header settings remain operator-verified.

@@ -57,7 +57,7 @@ export function dmrEntryFields(configured: FieldDef[], amountKeys: readonly stri
     if (match) used.add(match.key);
     return match ? { ...match, label } : { key, label, type, showInForm: true, sendToSap: false };
   }));
-  const extras = available.filter((field) => !used.has(field.key) && !amountKeys.includes(field.key) && !["ponumber", "obdnumber"].includes(normalize(field.key)))
+  const extras = available.filter((field) => !used.has(field.key) && !["totalinvoicevalue", "totalamount"].includes(normalize(field.key)) && !amountKeys.includes(field.key) && !["ponumber", "obdnumber"].includes(normalize(field.key)))
     .map((field) => hideEntryType && isEntryTypeField(field.key) ? { ...field, required: false, showInForm: false } : field);
   return { rows: grouped, extras, headerFields: [...grouped.flat(), ...extras, ...available.filter((field) => amountKeys.includes(field.key))] };
 }
@@ -86,5 +86,7 @@ export function dmrEntryItems(items: Row[]): Row[] {
 /** Capture requests the same header-level fields as manual entry. */
 export function dmrOcrFields(header: FieldDef[], items: FieldDef[]) {
   const grouped = dmrEntryFields(header, []).headerFields;
+  if (!grouped.some(field => normalize(field.key) === "totalinvoicevalue")) grouped.push({ key: "TotalInvoiceValue", label: "Invoice base/taxable value BEFORE taxes and charges (not final payable total)", type: "number" });
+  if (!grouped.some(field => normalize(field.key) === "totalamount")) grouped.push({ key: "TotalAmount", label: "Final payable invoice total INCLUDING taxes and charges", type: "number" });
   return { headerFields: grouped.filter((field) => !isEntryTypeField(field.key)), itemFields: items.filter((field) => !isDmrHeaderWeight(field.key) && !isEntryTypeField(field.key)) };
 }

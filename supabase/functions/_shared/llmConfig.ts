@@ -123,6 +123,7 @@ Mandatory rules:
 - For numeric fields, return numbers (not strings). Strip currency symbols, commas, units.
 - For date fields, return ISO format YYYY-MM-DD.
 - For time fields, return HH:MM:SS (24h).
+- TotalInvoiceValue (or its configured equivalent) is the document base/taxable amount BEFORE taxes and charges. A printed label "Total Invoice Value" often means final payable amount: use that for TotalAmount, never as the base. Read taxable/basic value explicitly; do not guess or use only taxes as an invoice value. TotalAmount is final payable INCLUDING taxes, charges and rounding. Extract each tax and round-off into the requested matching charge field, not into the base. Never duplicate a document total into item amounts.
 - If a field is not found, return null for that key (do not guess).
 - For line items, return one object per visible material/service row. If no line items are detected, return an empty array.
 - Read EVERY page and include ALL visible item rows in their printed order. Never summarize, sample, merge repeated descriptions, or stop after the first page. Preserve each invoice description, quantity and amount; do not invent PO items.

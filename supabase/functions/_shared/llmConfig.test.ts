@@ -54,3 +54,11 @@ Deno.test("extraction normalization clamps confidence and ignores malformed item
   assertEquals(result.items, [{ ItemNo: "10" }]);
   assertEquals(result.confidence.GateId, 1);
 });
+
+Deno.test("OCR instructions separate taxable base, payable totals and missing capture", () => {
+  const prompt = buildExtractionPrompt([{ key: "TotalInvoiceValue", type: "number" }, { key: "TotalAmount", type: "number" }], []);
+  assertEquals(prompt.includes("BEFORE taxes and charges"), true);
+  assertEquals(prompt.includes("never as the base"), true);
+  assertEquals(prompt.includes("return null"), true);
+  assertEquals(prompt.includes("Never duplicate a document total into item amounts"), true);
+});

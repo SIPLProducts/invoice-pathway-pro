@@ -10,7 +10,8 @@ import OCRCapture from "@/pages/OCRCapture";
 import type { SapApi } from "@/lib/sapApisStore";
 import { setUserScope } from "@/lib/userScope";
 
-const mocks = vi.hoisted(() => ({ apis: [] as SapApi[], files: [] as File[], allowed: true, invoke: vi.fn(), lookup: vi.fn(), submit: vi.fn(), confirm: vi.fn(), success: vi.fn() }));
+const mocks = vi.hoisted(() => ({ toastError: vi.fn(), apis: [] as SapApi[], files: [] as File[], allowed: true, invoke: vi.fn(), lookup: vi.fn(), submit: vi.fn(), confirm: vi.fn(), success: vi.fn() }));
+vi.mock("sonner", async original => ({ ...await original<typeof import("sonner")>(), toast: { error: mocks.toastError, success: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/sapConnection", () => ({ useSapConnection: () => {} }));
 vi.mock("@/lib/sapApisStore", () => ({ GATE_AMOUNT_KEYS: [], useSapApis: () => mocks.apis }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: mocks.invoke } } }));
@@ -35,7 +36,7 @@ vi.mock("@/hooks/useSapPoLookup", async () => {
 });
 const po = "00410000810";
 const sapLine = { PoNumber: po, PoItem: "10", Material: "M1", Unit: "EA", OpenQuantity: "10", Vendor: "V1", GstNumber: "GST1", Plant: "1000" };
-const extracted = { header: { Plant: "1000", po_number: po, Vendor: "V1", GstNumber: "GST1" }, items: [{ Material: "M1", Quantity: "2.75", Unit: "EA" }], confidence: { Vendor: 0.3 }, confidenceThreshold: 0.8, highlightLowConfidence: true };
+const extracted = { header: { TotalInvoiceValue: 125, TotalAmount: 125, Plant: "1000", po_number: po, Vendor: "V1", GstNumber: "GST1" }, items: [{ Material: "M1", Quantity: "2.75", Unit: "EA" }], confidence: { Vendor: 0.3 }, confidenceThreshold: 0.8, highlightLowConfidence: true };
 function mount(start = "/ocr", state?: unknown) {
   render(<MemoryRouter initialEntries={[{ pathname: start, state }]}><Routes>
     <Route path="/ocr" element={<OCRCapture />} /><Route path="/dmr/new" element={<DMRNew />} />
@@ -247,7 +248,7 @@ describe("M3 OCR and validation flows", () => {
     expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue("2.75");
     fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
-    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", Vendor: "V1", EntryType: "IN", GrossWeight: 0, NetWeight: 0, _Item: [{ Material: "M1", Quantity: 2.75, Unit: "EA", Plant: "1000", OpenQty: 10, PoItem: "10", PoNumber: po, StorageLocation: "" }] });
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", Vendor: "V1", EntryType: "IN", GrossWeight: 0, NetWeight: 0, TotalInvoiceValue: 125, TotalAmount: 125, _Item: [{ Material: "M1", Quantity: 2.75, Unit: "EA", Plant: "1000", OpenQty: 10, PoItem: "10", PoNumber: po, StorageLocation: "" }] });
     expect(mocks.invoke.mock.calls[0][0]).toBe("ocr-invoice");
     expect(mocks.invoke.mock.calls[0][1].body).not.toHaveProperty("receiptType");
   });
@@ -278,10 +279,11 @@ describe("M3 OCR and validation flows", () => {
   });
   it("preserves configured-field create requests without validation metadata", async () => {
     mocks.apis[0].endpoint = "/configured/create";
+    mocks.apis[0].requestHeaderFields!.push({ key: "TotalInvoiceValue", label: "Total Invoice Value", type: "number" }, { key: "TotalAmount", label: "Total Amount", type: "number" });
     mount(); await extract("DSR"); await enter();
     fireEvent.click(screen.getByRole("button", { name: "Save DSR" }));
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
-    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", Vendor: "V1", GstNumber: "GST1", _Item: [{ Material: "M1", Quantity: 2.75, Unit: "EA" }] });
+    expect(mocks.submit.mock.calls[0][0]).toEqual({ Plant: "1000", Vendor: "V1", GstNumber: "GST1", TotalInvoiceValue: 125, TotalAmount: 125, _Item: [{ Material: "M1", Quantity: 2.75, Unit: "EA" }] });
   });
   it("invalidates pending PO results when the PO changes", async () => {
     let resolve: (lines: typeof sapLine[]) => void = () => {};
@@ -318,5 +320,40 @@ describe("M3 OCR and validation flows", () => {
     mocks.lookup.mockRejectedValue(new Error("Network failed"));
     mount(); await extract("DMR"); await enter();
     expect(screen.queryByText("PO Number not found")).not.toBeInTheDocument();
+  });
+});
+
+describe("OCR document total save", () => {
+  it.each(["DMR", "DSR", "DER"])("%s retains captured header total through automatic PO enrichment and saves it", async type => {
+    mount(); await extract(type);
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Unit" })).toHaveValue("EA"));
+    expect(screen.getByRole("textbox", { name: "Total Invoice Value" })).toHaveValue("₹125.00");
+    expect(screen.queryByRole("button", { name: "Add Total Invoice Value manually" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: `Save ${type}` }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toMatchObject({ TotalInvoiceValue: 125, TotalAmount: 125 });
+    expect(mocks.submit.mock.calls[0][0]._Item[0]).not.toHaveProperty("InvoiceValue");
+    expect(mocks.invoke.mock.calls[0][1].body.headerFields).toEqual(expect.arrayContaining([expect.objectContaining({ key: "TotalInvoiceValue" })]));
+  });
+  it("blocks missing capture until the edit icon confirms a manual value", async () => {
+    const { TotalInvoiceValue, TotalAmount, ...header } = extracted.header;
+    mocks.invoke.mockResolvedValue({ data: { ...extracted, header }, error: null });
+    mount(); await extract("DMR"); await enter();
+    expect(screen.queryByLabelText("Enter Total Invoice Value")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
+    expect(mocks.submit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Add Total Invoice Value manually" }));
+    fireEvent.change(screen.getByLabelText("Enter Total Invoice Value"), { target: { value: "162183.01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm invoice value" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(mocks.submit.mock.calls[0][0]).toMatchObject({ TotalInvoiceValue: 162183.01, TotalAmount: 162183.01 });
+  });
+  it("does not silently drop an OCR total for a custom API without writable totals", async () => {
+    mocks.apis[0].endpoint = "/configured/create";
+    mount(); await extract("DMR"); await enter();
+    fireEvent.click(screen.getByRole("button", { name: "Save DMR" }));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Configure writable Total Invoice Value and Total Amount fields for this Create DMR API before saving the captured total."));
+    expect(mocks.submit).not.toHaveBeenCalled();
   });
 });

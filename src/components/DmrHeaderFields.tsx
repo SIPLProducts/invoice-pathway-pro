@@ -1,3 +1,4 @@
+import { InvoiceTotalField } from "./InvoiceTotalField";
 import type { ReactNode } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -9,8 +10,9 @@ import type { DmrHeaderBinding, DmrHeaderModel } from "@/lib/dmrHeader";
 
 const text = (value: unknown) => value === null || value === undefined || value === "" ? "—" : String(value);
 
-export function DmrHeaderFields({ model, values, onChange, poControl }: {
+export function DmrHeaderFields({ model, values, onChange, poControl, totalRecovery }: {
   model: DmrHeaderModel;
+  totalRecovery?: { eligible: boolean; value?: number; onCommit: (value: number) => void };
   poControl?: ReactNode;
   values?: Record<string, string>;
   onChange?: (key: string, value: string) => void;
@@ -78,13 +80,15 @@ export function DmrHeaderFields({ model, values, onChange, poControl }: {
       </div>
       <aside className="min-w-0 space-y-3" aria-label="DMR amounts">
         <div className="space-y-1 border-b pb-3">
-          <label className="block text-xs font-medium text-muted-foreground">Total Invoice Value</label>
-          <Input aria-label="Total Invoice Value" readOnly value={text(model.total)} className="h-9 text-right font-mono" />
+          {totalRecovery?.eligible ? <InvoiceTotalField saved allowManual value={totalRecovery.value} onCommit={totalRecovery.onCommit} /> : <>
+            <label className="block text-xs font-medium text-muted-foreground">Total Invoice Value</label>
+            <Input aria-label="Total Invoice Value" readOnly value={text(model.totalKey && values && Object.prototype.hasOwnProperty.call(values, model.totalKey) ? values[model.totalKey] : model.total)} className="h-9 text-right font-mono" />
+          </>}
         </div>
         {model.amounts.map(binding => renderField(binding))}
         <div className="space-y-1 border-t pt-3">
           <label className="block text-xs font-medium text-muted-foreground">Total Amount</label>
-          <Input aria-label="Total Amount" readOnly value={text(model.totalAmount)} className="h-9 text-right font-mono font-semibold" />
+          <Input aria-label="Total Amount" readOnly value={text(model.totalAmountKey && values && Object.prototype.hasOwnProperty.call(values, model.totalAmountKey) ? values[model.totalAmountKey] : model.totalAmount)} className="h-9 text-right font-mono font-semibold" />
         </div>
       </aside>
     </div>

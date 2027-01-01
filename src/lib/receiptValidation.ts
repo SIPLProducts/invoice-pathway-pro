@@ -84,6 +84,8 @@ export function mergeReceiptPoItems<T extends Record<string, string | number | b
       if (value !== undefined && value !== null && String(value).trim() !== ""
         && (poUnit || defaultReference || next[key] === undefined || next[key] === null || String(next[key]).trim() === "")) Object.assign(next, { [key]: value });
     }
+    const sapUnit = receiptReference(match, aliases.unit);
+    if (sapUnit) for (const key of Object.keys(next)) if (/^(unit|uom)$/.test(normalize(key))) Object.assign(next, { [key]: sapUnit });
     return next;
   });
 }
@@ -217,6 +219,8 @@ export function receiptInvoicePoTable<T extends Record<string, string | number |
       const receiptValue = /quantity|qty|amount|value|rate|tax/i.test(name) && !freshReference;
       if (freshReference || poUnit || poOwned || (missing && !receiptValue)) Object.assign(next, { [key]: value });
     }
+    const sapUnit = receiptReference(match, aliases.unit);
+    if (sapUnit) for (const key of Object.keys(next)) if (/^(unit|uom)$/.test(normalize(key))) Object.assign(next, { [key]: sapUnit });
     if (!exact && hasInvoicePart(match, receiptReference(source, aliases.material))) {
       const sapMaterial = receiptReference(match, aliases.material);
       if (sapMaterial) for (const key of Object.keys(next)) {

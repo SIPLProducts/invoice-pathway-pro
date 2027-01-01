@@ -213,3 +213,54 @@ it('requires explicit new PO mapping, saves configured reference changes and rep
   await waitFor(() => expect(mocks.itemSubmit).toHaveBeenCalledTimes(1));
   expect(mocks.itemSubmit.mock.calls[0][0].items).toEqual([{item_no:'010', PoItem:'88', PoNumber:'NEW'}]);
 });
+
+
+describe('missing saved invoice total recovery', () => {
+  const totalsApi = { ...update, requestHeaderFields: [...headerFields, f('TotalInvoiceValue', 'number'), f('TotalAmount', 'number')] };
+  const old = { ...row, TotalInvoiceValue: 0, IgstAmount: 29192.95, OtherCharges: 0.04, TotalAmount: 29192.99 };
+  it('offers edit-icon entry only inside authorized header Edit and saves both totals once', async () => {
+    mount({ row: old, updateApi: totalsApi });
+    expect(screen.queryByRole('button', { name: 'Add Total Invoice Value manually' })).not.toBeInTheDocument();
+    edit();
+    expect(screen.queryByLabelText('Enter Total Invoice Value')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Total Invoice Value manually' }));
+    fireEvent.change(screen.getByLabelText('Enter Total Invoice Value'), { target: { value: '162183.01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm invoice value' }));
+    expect(screen.getByRole('textbox', { name: 'Total Amount' })).toHaveValue('191376');
+    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' }));
+    await waitFor(() => expect(mocks.headerSubmit).toHaveBeenCalledTimes(1));
+    expect(mocks.headerSubmit.mock.calls[0][1]).toEqual({ TotalInvoiceValue: 162183.01, TotalAmount: 191376 });
+    expect(mocks.itemSubmit).not.toHaveBeenCalled();
+  });
+  it('does not expose recovery for posted or read-only receipts or successful saved totals', () => {
+    mount({ row: { ...old, GateStatus: 'GR POSTED' }, updateApi: totalsApi });
+    expect(screen.queryByRole('button', { name: 'Add Total Invoice Value manually' })).not.toBeInTheDocument();
+    cleanup(); mount({ row: old, editable: false, updateApi: totalsApi });
+    expect(screen.getByRole('button', { name: 'Edit & Update in SAP' })).toBeDisabled();
+    cleanup(); mount({ row: { ...old, TotalInvoiceValue: 162183.01, TotalAmount: 191376 }, updateApi: totalsApi }); edit();
+    expect(screen.queryByRole('button', { name: 'Add Total Invoice Value manually' })).not.toBeInTheDocument();
+  });
+  it('does not invent missing configured total write fields', () => {
+    mount({ row: old }); edit();
+    expect(screen.queryByRole('button', { name: 'Add Total Invoice Value manually' })).not.toBeInTheDocument();
+    expect(screen.getByText(/configure writable Total Invoice Value and Total Amount fields/)).toBeInTheDocument();
+  });
+  it('cancels a confirmed total without changing SAP', () => {
+    mount({ row: old, updateApi: totalsApi }); edit();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Total Invoice Value manually' }));
+    fireEvent.change(screen.getByLabelText('Enter Total Invoice Value'), { target: { value: '500' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm invoice value' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel header edit' }));
+    expect(screen.getByRole('textbox', { name: 'Total Invoice Value' })).toHaveValue('0');
+    expect(mocks.headerSubmit).not.toHaveBeenCalled();
+  });
+});
+
+
+it('editing an unrelated header must not recalculate saved totals', async () => {
+  mount({ row: { ...row, TotalInvoiceValue: 100, TotalAmount: 120 }, updateApi: { ...update, requestHeaderFields: [...headerFields, f('TotalInvoiceValue', 'number'), f('TotalAmount', 'number')] } }); edit();
+  fireEvent.change(screen.getByRole('textbox', { name: 'DC/Invoice Number' }), { target: { value: 'EDIT' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' }));
+  await waitFor(() => expect(mocks.headerSubmit).toHaveBeenCalledTimes(1));
+  expect(mocks.headerSubmit.mock.calls[0][1]).toEqual({ InvoiceNo: 'EDIT' });
+});

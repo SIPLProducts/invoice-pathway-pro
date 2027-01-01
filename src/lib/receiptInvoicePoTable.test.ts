@@ -156,3 +156,10 @@ describe("Invoice-led PO enrichment", () => {
     });
   });
 });
+
+
+it('pairs both displayed and retained Unit aliases with the matched PO without changing invoice quantity', () => {
+  const poLine = { PoNumber: 'PO1', PoItem: '10', Material: 'M1', Unit: 'TON', PoQuantity: 20, OpenQuantity: 7, StorageLocation: 'ST00' };
+  const result = receiptInvoicePoTable<Row>([{ materials_code: 'M1', Unit: 'MT', uom: 'MT', invoice_quantity: 3 }], [poLine], 'PO1', line => ({ materials_code: String(line.Material), uom: String(line.Unit), po_quantity: Number(line.PoQuantity), open_quantity: Number(line.OpenQuantity), storage_location: String(line.StorageLocation) }));
+  expect(result.rows[0]).toMatchObject({ Unit: 'TON', uom: 'TON', invoice_quantity: 3, po_quantity: 20, open_quantity: 7, storage_location: 'ST00' });
+});

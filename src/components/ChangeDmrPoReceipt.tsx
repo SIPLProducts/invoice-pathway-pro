@@ -17,6 +17,7 @@ import { recordReceiptEvent } from '@/lib/receiptHistory';
 import { MessageInfo } from './MessageInfo';
 import { ReceiptTypeCorrection } from './ReceiptTypeCorrection';
 import { useSapPoLookup } from '@/hooks/useSapPoLookup';
+import { missingSavedInvoiceTotal, invoiceCharges, invoiceFinalAmount, invoiceNumber } from '@/lib/invoiceTotals';
 import { dmrHeaderModel } from '@/lib/dmrHeader';
 import { getPath, resolveKey } from '@/lib/getPath';
 import { mergeColumnsWithData, type SapApiSchema } from '@/lib/sapApiSchemas';
@@ -60,6 +61,14 @@ export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editabl
   const shownItems = items.map((item, index) => ({ ...item, ...previewByIndex[index], ...staged[index] }));
   const writeFields = dmrWritableHeaderFields(updateApi?.requestHeaderFields ?? [], /GateHeader/.test(updateApi?.endpoint ?? ''));
   const model = dmrHeaderModel(headerFields, row, writeFields, keyPath, schema.childKey);
+  const totalWritable = Boolean(model.totalKey && model.totalAmountKey && [model.totalKey, model.totalAmountKey].every(key => model.editableFields.some(field => field.key === key)));
+  const totalRecovery = missingSavedInvoiceTotal(row, items);
+  const changeHeader = (key: string, value: string | number) => setHeaderPatch(current => {
+    const next = { ...current, [key]: value };
+    const base = invoiceNumber(model.totalKey ? ({ ...row, ...next })[model.totalKey] : undefined);
+    if (totalWritable && model.totalAmountKey && base !== undefined && (key === model.totalKey || /^(sgst|sgstamount|cgst|cgstamount|igst|igstamount|freight|freightcharges|othercharges)$/.test(key.toLowerCase().replace(/_/g, '')))) next[model.totalAmountKey] = invoiceFinalAmount(base, invoiceCharges({ ...row, ...next }));
+    return next;
+  });
   const initial = Object.fromEntries(model.editableFields.map(field => [field.key, String(row[field.key] ?? '')]));
   const values = { ...initial, ...Object.fromEntries(Object.entries(headerPatch).map(([key, value]) => [key, String(value ?? '')])) };
   const headerChanges = buildChangedPayload(model.editableFields, initial, values, row, { keyFields: [keyPath, 'gate_id'] });
@@ -123,6 +132,7 @@ export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editabl
       if (!rowInScope(shownRow, scope)) throw new Error('This DMR is outside the selected plant.');
       const invalid = model.editableFields.find(field => headerPatch[field.key] !== undefined && ((field.required && !values[field.key]?.trim()) || (field.type === 'number' && !Number.isFinite(Number(values[field.key])))));
       if (invalid) throw new Error(`Enter a valid ${invalid.label}.`);
+      if (model.totalKey && headerPatch[model.totalKey] !== undefined && invoiceNumber(headerPatch[model.totalKey]) === undefined) throw new Error('Enter a valid Total Invoice Value of 0 or more.');
       const body = buildDmrCombinedBody(String(getPath(row, keyPath) ?? ''), headerChanges, items, staged);
       if (!body.items.length && !Object.keys(body.header).length) return;
       const result = body.items.length ? await batchSave.submit(body, combined ? target.headers : undefined) : await headerSave.submit(row, body.header, { headerFields: model.editableFields });
@@ -173,7 +183,9 @@ export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editabl
         </div>}
         {blocked && !mappingPending && !issues.length && editing && <MessageInfo summary="PO changes cannot be saved with the current SAP settings.">{target.error ?? `Unsupported fields: ${[...new Set(unsupported)].join(', ')}. Configure these writable fields in SAP Settings or cancel the edit.`}</MessageInfo>}
         {Object.values(itemPreview).some(patch => Object.keys(patch).length) && <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">Open Qty refreshed for preview only — it is not included in Save to SAP. After saving, the table reloads the values stored in SAP.</p>}
-        <DmrHeaderFields model={model} values={editing ? values : undefined} onChange={editing && !busy ? (key, value) => setHeaderPatch(current => ({ ...current, [key]: value })) : undefined} poControl={editing ? poControl : undefined} />
+        <DmrHeaderFields model={model} values={editing ? values : undefined} onChange={editing && canEdit && !busy ? changeHeader : undefined}
+          totalRecovery={editing && canEdit && !busy && totalRecovery && totalWritable ? { eligible: true, value: model.totalKey && headerPatch[model.totalKey] !== undefined ? invoiceNumber(headerPatch[model.totalKey]) : undefined, onCommit: value => { if (model.totalKey) changeHeader(model.totalKey, value); } } : undefined} poControl={editing ? poControl : undefined} />
+        {editing && canEdit && totalRecovery && !totalWritable && <p role="status" className="text-xs text-muted-foreground">To add the missing invoice total, configure writable Total Invoice Value and Total Amount fields in the Update Header API.</p>}
         {!updateApi && <p className="text-xs text-muted-foreground">No Update Header API configured in SAP Settings.</p>}
       </CardContent>
     </Card>

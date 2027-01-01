@@ -7,6 +7,8 @@ import { useAuth } from "@/lib/auth";
 import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrAttachment } from "@/hooks/useDmrAttachment";
 import { movePendingInvoiceType } from "@/lib/dmrAttachments";
+import { InvoiceTotalField } from "@/components/InvoiceTotalField";
+import { capturedInvoiceValue, completeInvoiceLines, resolveInvoiceTotal, configuredInvoiceTotals, invoiceAmount } from "@/lib/invoiceTotals";
 import { DmrOcrFiles } from "@/components/DmrOcrFiles";
 import { useReceiptRegistration } from "@/hooks/useReceiptRegistration";
 import { dmrEntryFields, dmrWritableHeaderFields, isEntryTypeField, isRemarksField, dmrEntryItems, dmrHeaderDefaults, dmrOcrHeader, isDmrHeaderWeight, isTransportModeField, TRANSPORT_MODES } from "@/lib/dmrEntryForm";
@@ -361,11 +363,11 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
   const unassignedInvoice = ocrApplied && poLookup.lines.length > 0
     && receiptInvoicePoTable(items, poLookup.lines, String(header.po_number ?? ""),
       (line) => mapPoLine(line as Row, itemFields)).unmatched.length > 0;
-  const referenceTotals = unassignedInvoice && invoiceReference.invoiceValue !== undefined;
-  const displayedInvoiceValue = referenceTotals ? invoiceReference.invoiceValue! : totalInvoiceValue;
-  const displayedTotalAmount = referenceTotals
-    ? invoiceReference.payableValue ?? displayedInvoiceValue + amountFields.reduce((sum, field) => sum + num(header[field.key]), 0)
-    : totalAmount;
+  const resolvedTotal = resolveInvoiceTotal(header, ocrApplied, totalInvoiceValue);
+  const displayedInvoiceValue = resolvedTotal.base;
+  const displayedTotalAmount = ocrApplied ? resolvedTotal.total : totalAmount;
+  const lineComparison = completeInvoiceLines(ocrInvoiceItems);
+  const totalDiffers = ocrApplied && displayedInvoiceValue !== undefined && lineComparison !== undefined && Math.abs(displayedInvoiceValue - lineComparison) > 0.01;
   useEffect(() => {
     if (!ocr || ocrApplied || !api) return;
     setOcrInvoiceHeader(ocr.header ?? {});
@@ -374,6 +376,8 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       for (const [k, v] of Object.entries(dmrOcrHeader(ocr.header ?? {}, ocr.items ?? [], headerFields))) {
         if (v !== "" && v !== undefined && v !== null) next[k] = v;
       }
+      next.__invoiceTotalCapture = capturedInvoiceValue(ocr.header ?? {}) ?? "";
+      delete next.__invoiceTotalManual;
       return next;
     });
     if (ocr.items?.length) {
@@ -415,7 +419,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     if (!api || !draftStore.available || loading || preparing || registration.pending) return;
     try {
       const id = newUuid();
-      const keys = new Set(headerFields.map((field) => field.key));
+      const keys = new Set([...headerFields.map((field) => field.key), "__invoiceTotalCapture", "__invoiceTotalManual"]);
       const itemKeys = new Set([...configuredItemFields, ...itemFields]
         .filter((field) => !isCreateDmrLineNumberField(field.key))
         .map((field) => field.key));
@@ -500,6 +504,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       toast.error("Check the PO and assign a unique matching PO item to every invoice line before saving.");
       return;
     }
+    if (resolvedTotal.missing) { toast.error("Add the missing Total Invoice Value using the edit icon before saving."); return; }
     const submittedVersion = formVersion.current;
     if (invoiceCheck.blocked) { await alertError(`${receiptType} not saved`, invoiceCheck.message || "Check the invoice number before saving."); return; }
     const failures = validation.filter((check) => check.state === "fail");
@@ -549,10 +554,13 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
     const gate = isGateCreate(api.endpoint, childKey);
     // GateHeader uses verified SAP keys, including entered header values and totals.
     // Other APIs retain their configured request contract.
-    const hasInvoiceAmounts = referenceTotals || amountFields.length > 0 || itemFields.some((field) => ["invoice_value", "amount", "rate"].includes(field.key));
+    if (!gate && ocrApplied && !["totalinvoicevalue", "totalamount"].every(name => headerFieldsRaw.some(field => normKey(field.key) === name && field.sendToSap !== false))) {
+      toast.error("Configure writable Total Invoice Value and Total Amount fields for this Create DMR API before saving the captured total."); return;
+    }
+    const hasInvoiceAmounts = ocrApplied || amountFields.length > 0 || itemFields.some((field) => ["invoice_value", "amount", "rate"].includes(field.key));
     const body: Record<string, unknown> = gate
-      ? buildGateCreatePayload(hasInvoiceAmounts ? { ...header, TotalInvoiceValue: totalInvoiceValue, TotalAmount: totalAmount } : header, items, childKey)
-      : pickConfigured(dmrHeaderDefaults(header, headerFieldsRaw, receiptType), headerFieldsRaw);
+      ? buildGateCreatePayload(hasInvoiceAmounts ? { ...header, TotalInvoiceValue: displayedInvoiceValue ?? totalInvoiceValue, TotalAmount: displayedTotalAmount ?? totalAmount } : header, items, childKey)
+      : pickConfigured(dmrHeaderDefaults(ocrApplied && displayedInvoiceValue !== undefined && displayedTotalAmount !== undefined ? configuredInvoiceTotals(header, headerFieldsRaw, displayedInvoiceValue, displayedTotalAmount) as Row : header, headerFieldsRaw, receiptType), headerFieldsRaw);
     if (!gate && itemFields.length) {
       body[childKey] = items.map((row) => pickConfigured(row, itemFields));
     }
@@ -576,6 +584,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
       setItems(itemFields.length ? [emptyRowFromFields(itemFields)] : []);
       setOcrInvoiceItems([]);
       setOcrInvoiceHeader({});
+      setOcrApplied(false);
       setAttempted(false);
       return;
     }
@@ -810,8 +819,12 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                 </div>
                 {(amountFields.length > 0 || ocrApplied) && (
                   <div data-dmr-totals className="min-w-0 space-y-3">
-                    <AmountBox label="Total Invoice Value" value={inr(displayedInvoiceValue)} readOnly />
-                    {referenceTotals && <p className="text-xs text-muted-foreground">Original invoice reference; assign and review item amounts before saving. Reviewed item value: {inr(totalInvoiceValue)}. Reference amounts are not submitted to SAP.</p>}
+                    {ocrApplied ? <InvoiceTotalField value={displayedInvoiceValue} allowManual={resolvedTotal.captured === undefined}
+                      disabled={loading || preparing} lowConfidence={lowConfidence.some(key => normKey(key) === "totalinvoicevalue")}
+                      onCommit={value => setHeader(current => ({ ...current, __invoiceTotalManual: value }))} />
+                      : <AmountBox label="Total Invoice Value" value={inr(totalInvoiceValue)} readOnly />}
+                    {totalDiffers && <p role="status" className="text-xs text-warning">Captured invoice base value differs from the complete invoice line total. Check the invoice before saving.</p>}
+                    {ocrApplied && invoiceReference.payableValue !== undefined && displayedTotalAmount !== undefined && Math.abs(invoiceReference.payableValue - displayedTotalAmount) > 0.01 && <p role="status" className="text-xs text-warning">Invoice payable reference: {invoiceAmount(invoiceReference.payableValue)}. Review taxes and charges; the saved Total Amount follows the invoice base value plus these charges.</p>}
                     {amountFields.map((f) => (
                       <AmountBox
                         key={f.key}
@@ -831,7 +844,7 @@ function ReceiptEntryForm({ receiptType, switching, onSwitch, reportState }: {
                         }
                       />
                     ))}
-                    <AmountBox label="Total Amount" value={inr(displayedTotalAmount)} readOnly emphasis />
+                    <AmountBox label="Total Amount" value={displayedTotalAmount === undefined ? "—" : ocrApplied ? invoiceAmount(displayedTotalAmount) : inr(displayedTotalAmount)} readOnly emphasis />
                   </div>
                 )}
               </div>

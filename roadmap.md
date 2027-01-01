@@ -954,3 +954,11 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 - [x] Reduce large OCR-only PDF payloads locally without changing original attachments or skipping pages; retain selected model and complete responses.
 - [x] 67 OCR/receipt regressions passed. Signed-in browser verified automatic supplier-part mapping with simulated SAP data and no writes. The actual five-page invoice was reduced locally from 8,498,297 to 2,988,803 bytes in 1.1 seconds, preserving all five page dimensions and readable first-page detail.
 - [ ] Production/Quality rollout requires operator deployment; live Production OCR/provider timings require server logs.
+
+# Invoice total capture and PO UOM
+- [x] Inspected both supplied PDFs locally: UltraTech base 162183.01/payable 191376.00; Sagar base 173213.41/payable 204392.00. Added explicit OCR base/payable fields and save consistency without duplicating item amounts.
+- [x] Failed capture shows a message and edit icon before manual input; successful capture remains read-only. Eligible Change DMR recovery preserves configured writes, plant/role checks and posted locks.
+- [x] Matched PO UOM, PO Quantity, Open Qty and Storage Location verified; both Unit/uom aliases follow PO Unit without changing invoice quantities.
+- [x] 197 frontend tests, 9 extraction-instruction tests and 12 deployment integrity tests passed. Signed-in simulated desktop/phone checks verified capture, edit-icon confirm/cancel, exact create body, one recovery PATCH and reopened read-only totals with no real SAP writes. Build OK.
+- [x] Updated Cloud ocr-invoice deployed; canonical self-hosted OCR function copies and checksums refreshed.
+- [ ] Quality/Production requires operator deployment of updated frontend and OCR function package. Live provider extraction accuracy and real SAP acceptance remain operator-verified; old receipts are not rewritten automatically.

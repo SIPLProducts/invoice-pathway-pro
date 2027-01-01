@@ -65,15 +65,17 @@ export function dmrHeaderModel(configured: FieldDef[], row: Row, updateFields: F
   const rows = layout.rows.map((fields) => fields.map(bind));
   const extras = layout.extras.filter((field) => !isEntryTypeField(field.key)).map(bind);
   const amounts = layout.headerFields.filter((field) => GATE_AMOUNT_KEYS.some((key) => key === field.key)).map(bind);
-  const totalKey = dmrHeaderKey(row, "TotalInvoiceValue");
+  const absentTotalKey = (key: string) => !Object.keys(row).some(candidate => norm(candidate) === norm(key))
+    ? updateFields.find(field => norm(field.key) === norm(key) && field.sendToSap !== false)?.key : undefined;
+  const totalKey = dmrHeaderKey(row, "TotalInvoiceValue") ?? absentTotalKey("TotalInvoiceValue");
   if (totalKey) used.add(totalKey);
-  const totalAmountKey = dmrHeaderKey(row, "TotalAmount");
+  const totalAmountKey = dmrHeaderKey(row, "TotalAmount") ?? absentTotalKey("TotalAmount");
   if (totalAmountKey) used.add(totalAmountKey);
   const readonly = new Set(["gateid", norm(keyField), "createdat", "createdby", "lastchangedat", "lastchangedby", "locallastchangedat", "gatestatus"]);
   const editableFields: FieldDef[] = [];
   for (const field of updateFields) {
     if (isEntryTypeField(field.key) || field.sendToSap === false || field.showInForm === false) continue;
-    const sourceKey = dmrHeaderKey(row, field.key);
+    const sourceKey = dmrHeaderKey(row, field.key) ?? (["totalinvoicevalue", "totalamount"].includes(norm(field.key)) ? absentTotalKey(field.key) : undefined);
     if (!sourceKey || readonly.has(norm(field.key)) || readonly.has(norm(sourceKey))) continue;
     if (editableFields.some((candidate) => candidate.key === sourceKey)) continue;
     const live = row[sourceKey];
@@ -83,7 +85,7 @@ export function dmrHeaderModel(configured: FieldDef[], row: Row, updateFields: F
   const additional = Object.entries(row)
     .filter(([key, value]) => !isEntryTypeField(key) && !used.has(key) && !key.startsWith("@") && key !== "SAP__Messages" && (value === null || typeof value !== "object"))
     .map(([key, value]) => ({ field: { key, label: key, type: "string" as const }, sourceKey: key, value }));
-  return { rows, extras, amounts, additional, total: totalKey ? row[totalKey] : undefined, totalAmount: totalAmountKey ? row[totalAmountKey] : undefined, editableFields };
+  return { rows, extras, amounts, additional, totalKey, totalAmountKey, total: totalKey ? row[totalKey] : undefined, totalAmount: totalAmountKey ? row[totalAmountKey] : undefined, editableFields };
 }
 
 export type DmrHeaderModel = ReturnType<typeof dmrHeaderModel>;

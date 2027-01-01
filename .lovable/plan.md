@@ -1,0 +1,36 @@
+# Capture, correct and save Total Invoice Value
+
+## Goal
+Read Total Invoice Value during OCR, show it in Create DMR, allow manual entry or correction, and save the reviewed amount. Provide the same correction field in editable Change DMR while preserving posted-document locks.
+
+## Confirmed current behavior
+- OCR requests and retains only the supplied field list. Its schema does not accept extra fields outside that list.
+- Create DMR calculates its saved Total Invoice Value from line amounts or quantity × rate. The existing GateHeader save path uses this calculated value, even when a separate invoice reference total is displayed.
+- Create DMR and the shared saved-receipt header currently render Total Invoice Value read-only.
+- The GateHeader create payload already supports TotalInvoiceValue and TotalAmount. Change DMR restricts writes to permitted fields and editable, in-scope receipts.
+
+## Implementation
+1. Inspect the printed totals in both supplied PDFs locally and distinguish the invoice base value from taxes, charges and final payable amount. Use their verified amounts as regression examples; do not assume earlier screenshot calculations are the printed invoice totals.
+2. Include Total Invoice Value explicitly in the shared OCR header field list and retain it through OCR results and transfer to Create DMR. Clarify extraction instructions to distinguish base value from final payable amount, strip currency formatting and return missing values as null, not zero. Keep the selected OCR provider/model unchanged.
+3. Replace the read-only Total Invoice Value box in Create DMR with a decimal input for DMR, DSR and DER. Prefill a captured document value when available; otherwise use a complete line-value calculation as a fallback. Keep missing values blank with clear guidance to enter the amount. Users can correct any captured or calculated value.
+4. Use one shared amount resolver for display and save: explicit user correction first, captured header amount next, complete calculated line total as fallback. Preserve legitimate zero values separately from missing values. Reject invalid or negative input and prevent saving an unresolved total. Flag low-confidence readings and differences from complete line totals for review without fabricating or duplicating item amounts.
+5. Calculate Total Amount from the reviewed invoice base value plus existing taxes and charges, without counting them twice. Preserve a captured payable amount as a comparison/reference, not a conflicting saved total. Save the same reviewed totals shown on screen through the existing supported SAP fields. Preserve the reviewed value in drafts and across PO enrichment.
+6. Make Total Invoice Value editable in Change DMR's existing edit flow when the configured update contract permits it. Recalculate and save Total Amount consistently; validate support for both fields before saving rather than silently discarding a correction. Display DMR stays read-only. Posted/locked receipts and plant/role checks remain unchanged. This adds amount correction, not a new whole-document OCR upload workflow in Change DMR.
+
+## Technical scope
+- Extend shared OCR field preparation and extraction instructions, not the AI Gateway call implementation.
+- Add pure invoice-total selection, numeric validation and total calculation helpers used by Create and Change DMR.
+- Update the existing saved header bindings to honor editable total fields without granting new SAP write permissions.
+- Trace both GateHeader and other configured create branches; send totals only under their supported writable property names. Surface unsupported settings clearly.
+- No new tables, migrations, provider changes or middleware-secret changes.
+
+## Verification
+- Tests for header-only OCR totals, missing/low-confidence totals, manual corrections, explicit zero, formatted decimals, invalid/negative amounts, complete versus incomplete line totals and tax/charge calculation.
+- Tests that OCR-to-Create transfer, PO enrichment and drafts retain the reviewed total across DMR/DSR/DER.
+- Tests that outgoing create/update bodies contain the displayed totals and no document amount is copied into item rows.
+- Tests for configured update support, unchanged posted locks, read-only Display DMR and preserved plant/role restrictions.
+- Browser checks with simulated OCR/SAP responses for capture, manual correction, save payload and reopening in Change/Display DMR. No real SAP writes for verification.
+- Inspect both PDFs locally; do not send them to a new external service. Report separately if live OCR accuracy or Production deployment cannot be verified here.
+
+## Deployment
+Deploy the updated frontend to Quality and Production. If the extraction instructions change, deploy the OCR function too. Existing saved zero totals will require an authorized correction on editable receipts; this change will not rewrite old receipts automatically.

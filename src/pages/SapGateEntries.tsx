@@ -4,7 +4,6 @@ import { matchesDmrSelections } from "@/lib/multiSelectFilter";
 import { scopeHasPlant, useUserScope } from '@/lib/userScope';
 import { MessageInfo } from "@/components/MessageInfo";
 import { useDmrPlants } from "@/hooks/useDmrPlants";
-import { statusColumnPath } from "@/lib/dmrPlantFilter";
 import { DmrAttachmentsDialog } from "@/components/DmrAttachmentsDialog";
 import { Button } from "@/components/ui/button";
 import { dmrCreateApi } from "@/lib/dmrHeader";
@@ -100,6 +99,8 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
     [selectedApi, dmrColumnVisible],
   );
   const childKey = selectedSchema?.childKey;
+  const selectedRow = data.selected.length === 1 ? data.selected[0] : undefined;
+  const selectedGateId = selectedRow ? String(getPath(selectedRow, rowKey) ?? "") : "";
   const body = 
         (() => {
           if (!selectedApi) {
@@ -121,6 +122,7 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
                 key={refreshKey}
                 api={selectedApi}
                 configuredRead
+                freezeHeader={!report}
                 schema={selectedSchema ?? buildSchemaFromApi(selectedApi)}
                 columnFilter={dmrColumnVisible}
                 onEdit={!report && updateApi && can("dmr_all", "edit") ? (row) => { const { receipt_type: _type, ...sapRow } = row; setEditing({ row: sapRow }); } : undefined}
@@ -131,11 +133,10 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
                 mapRow={mapRow}
                 rowFilter={rowFilter}
                 editAllowed={receiptEditable}
-                actionsAfterColumn={!report ? statusColumnPath(selectedSchema?.columns ?? []) : undefined}
-                renderActions={row => <div className="flex flex-wrap items-center gap-2">
-                  {report ? <Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button> : <DmrRowActions row={row} gateId={String(getPath(row, rowKey) ?? '')} displayAvailable={can("dmr_display") && getPath(row, rowKey) !== undefined} childKey={childKey} apis={apis} onHistory={() => setHistory(row)} onAttachments={() => setAttachmentGate(String(getPath(row, rowKey) ?? ''))} onPreview={setPrintedGrn} onSubmitApproval={() => setApprovalGate(String(getPath(row, rowKey) ?? ''))} />}
+                renderActions={report ? row => <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setHistory(row)}>History</Button>
                   {canPrintDmr(row) && <Button variant="export" size="sm" onClick={() => setPrintedDmr(postedDmrReceipt(row, String(getPath(row,rowKey) ?? ''), childKey))}>Print DMR</Button>}
-                </div>}
+                </div> : undefined}
                 rowClassName={dmrRowStatusClass}
                 renderCell={renderDmrCell}
               />
@@ -254,6 +255,13 @@ export default function SapGateEntries({ report }: { report?: ReceiptReport } = 
         </> : <>
           <MultiSelectFilter label="Receipt type filter" allLabel="All types" value={typeFilter} onChange={setTypeFilter} options={["DMR", "DSR", "DER", "Unknown"].map(value => ({ value, label: value }))} />
           <MultiSelectFilter label="SAP status filter" allLabel="All SAP statuses" value={statusFilter} onChange={setStatusFilter} options={["Open", "GR Posted", "SES Posted", "Cancelled"].map(value => ({ value, label: value }))} />
+          <DmrRowActions key={selectedGateId || "no-selection"} inline disabled={!selectedRow || !selectedGateId}
+            row={selectedRow ?? {}} gateId={selectedGateId} displayAvailable={can("dmr_display") && !!selectedGateId}
+            childKey={childKey} apis={apis} onHistory={() => { if (selectedRow) setHistory(selectedRow); }}
+            onAttachments={() => { if (selectedGateId) setAttachmentGate(selectedGateId); }} onPreview={setPrintedGrn}
+            onSubmitApproval={() => { if (selectedGateId) setApprovalGate(selectedGateId); }}
+            onPrintDmr={selectedRow && canPrintDmr(selectedRow) ? () => setPrintedDmr(postedDmrReceipt(selectedRow, selectedGateId, childKey)) : undefined} />
+          <span className="text-xs text-muted-foreground" aria-live="polite">{selectedGateId ? `Selected DR: ${selectedGateId}` : "Select a row to enable actions"}</span>
         </>}
       </div>
       {body}

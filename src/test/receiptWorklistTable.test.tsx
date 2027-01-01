@@ -9,9 +9,28 @@ import type { SapApiSchema } from '@/lib/sapApiSchemas';
 import type { SapApi } from '@/lib/sapApisStore';
 const rows: Record<string, unknown>[] = Array.from({length:60}, (_,i) => ({ GateId: String(i), GateStatus: i%2 ? 'GR POSTED' : 'Open', receipt_type: i%2 ? 'DER' : 'DSR' }));
 vi.mock('@/hooks/useSapProxy', () => ({ useSapProxy: () => ({ rows, loading:false, error:null, proxyConfigured:true, refresh:vi.fn() }) }));
+vi.mock('@/lib/sapApisStore', () => ({ DEFAULT_GATE_RESPONSE_HEADER: [], DEFAULT_GATE_RESPONSE_ITEM: [], useSapApis: () => [] }));
 const api = {name:'Get DMR List',rowKey:'GateId',keyField:'GateId'} as SapApi;
 const schema: SapApiSchema = {id:'dmr', rowsPath:'value', label:'DMR', rowKey:'GateId', proxyPath:'/api/gate/headers',columns:[{path:'GateId',header:'DMR No'}]};
 afterEach(cleanup);
+it('reports only the current selected row, clears filtered-away selection and retains all export matches', async () => {
+  const report = vi.fn();
+  render(<MemoryRouter><SapLiveTable api={api} schema={schema} freezeHeader selectable onDataChange={report} /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('radio', { name: 'Select 59' }));
+  await waitFor(() => expect(report.mock.lastCall?.[0].selected.map((row: Record<string, unknown>) => row.GateId)).toEqual(['59']));
+  fireEvent.click(screen.getByRole('radio', { name: 'Select 58' }));
+  await waitFor(() => expect(report.mock.lastCall?.[0].selected.map((row: Record<string, unknown>) => row.GateId)).toEqual(['58']));
+  expect(report.mock.lastCall?.[0].rows).toHaveLength(60);
+  fireEvent.change(screen.getByLabelText('Search DMR'), { target: { value: '59' } });
+  await waitFor(() => expect(report.mock.lastCall?.[0].selected).toEqual([]));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+  await waitFor(() => expect(report.mock.lastCall?.[0].rows).toHaveLength(60));
+  expect(report.mock.lastCall?.[0].selected).toEqual([]);
+  fireEvent.click(screen.getByRole('radio', { name: 'Select 59' }));
+  await waitFor(() => expect(report.mock.lastCall?.[0].selected).toHaveLength(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() => expect(report.mock.lastCall?.[0].selected).toEqual([]));
+});
 it('retains all multi-selected matches for export across pagination and search', async () => {
   const report = vi.fn();
   render(<MemoryRouter><SapLiveTable api={api} schema={schema} rowFilter={r => matchesDmrSelections(r, ['DSR', 'DER'], ['Open', 'GR Posted'], [], 'Plant')} onDataChange={report} /></MemoryRouter>);

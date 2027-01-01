@@ -1,3 +1,8 @@
+# All DMR frozen headings and selected-row actions
+- [x] Opt All DMR into bounded body scrolling with frozen headings and move row actions beside the SAP status filter, removing its History column.
+- [x] 11 worklist/access tests passed. Signed-in simulated desktop/phone checks verified no History column, icons beside SAP status filter, two-row History/Display-link/attachment targets, frozen headings with scrolling body, search/status-filter/Refresh clearing and no page overflow. Zero SAP writes; build OK. Real SAP and reprint retrieval were not invoked.
+- [ ] Quality/Production rollout requires operator deployment of the updated frontend.
+
 # DMR-only Tare Weight
 - [x] Hide Tare Weight from Create DSR/DER rows, extra fields and validation while preserving DMR and saved receipt views.
 - [x] 113 receipt tests passed; signed-in desktop/phone preview confirmed DMR keeps Tare Weight and DSR/DER hide even a configured required field and reach simulated SAP saves. No real SAP writes. Build OK.

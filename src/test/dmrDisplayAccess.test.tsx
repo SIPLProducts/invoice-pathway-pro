@@ -48,3 +48,33 @@ it('Create-only access cannot bypass the All DMR requirement', async () => {
   expect(await screen.findByText('Create receipt')).toBeInTheDocument();
   expect(screen.queryByText('Read-only receipt details')).not.toBeInTheDocument();
 });
+
+it('inline actions target the new selected receipt and disabled actions never run', () => {
+  const history = vi.fn();
+  const attachments = vi.fn();
+  const approval = vi.fn();
+  const control = (gateId: string, disabled = false) => <TooltipProvider><MemoryRouter>
+    <DmrRowActions inline disabled={disabled} row={{ GateId: gateId }} gateId={gateId} apis={[]} displayAvailable
+      onHistory={() => history(gateId)} onAttachments={() => attachments(gateId)} onPreview={vi.fn()} onSubmitApproval={() => approval(gateId)} />
+  </MemoryRouter></TooltipProvider>;
+  const { rerender } = render(control('DR1'));
+  expect(screen.getByRole('link', { name: 'Display DMR' })).toHaveAttribute('href', '/dmr/DR1');
+  fireEvent.click(screen.getByRole('button', { name: 'History' }));
+  expect(history).toHaveBeenLastCalledWith('DR1');
+  rerender(control('DR2'));
+  expect(screen.getByRole('link', { name: 'Display DMR' })).toHaveAttribute('href', '/dmr/DR2');
+  fireEvent.click(screen.getByRole('button', { name: 'History' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Invoice attachments' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit for approval' }));
+  expect(history).toHaveBeenLastCalledWith('DR2');
+  expect(attachments).toHaveBeenLastCalledWith('DR2');
+  expect(approval).toHaveBeenLastCalledWith('DR2');
+  rerender(control('', true));
+  for (const name of ['Display DMR', 'History', 'Invoice attachments', 'Submit for approval']) {
+    expect(screen.getByRole('button', { name })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name }));
+  }
+  expect(history).toHaveBeenCalledTimes(2);
+  expect(attachments).toHaveBeenCalledTimes(1);
+  expect(approval).toHaveBeenCalledTimes(1);
+});

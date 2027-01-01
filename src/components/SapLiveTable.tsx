@@ -32,6 +32,8 @@ interface Props {
   api: SapApi;
   /** Opt in to complete service-scoped reads without changing other worklists. */
   configuredRead?: boolean;
+  /** Bounded body scrolling and frozen headings, opt-in per worklist. */
+  freezeHeader?: boolean;
   schema: SapApiSchema;
   onEdit?: (row: Record<string, unknown>) => void;
   itemUpdateApi?: SapApi;
@@ -73,7 +75,7 @@ function formatCell(value: unknown, col: ColumnDef): string {
   }
 }
 
-export function SapLiveTable({ api, schema, configuredRead, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName, renderCell, rowFilter, mapRow, editAllowed, renderActions, actionsAfterColumn, columnFilter }: Props) {
+export function SapLiveTable({ api, schema, configuredRead, freezeHeader, onEdit, itemUpdateApi, onItemSaved, selectable, onDataChange, onRowClick, rowClassName, renderCell, rowFilter, mapRow, editAllowed, renderActions, actionsAfterColumn, columnFilter }: Props) {
   const { rows: rawRows, loading, error, lastFetched, proxyConfigured, refresh } = useSapProxy(api, schema, configuredRead);
   // Add a derived Total Quantity (sum of line-item Quantity) to each header row.
   const rows = useMemo(() => {
@@ -130,6 +132,9 @@ export function SapLiveTable({ api, schema, configuredRead, onEdit, itemUpdateAp
   const [pageSize, setPageSize] = useState(25);
   const [page, setPage] = useState(1);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (freezeHeader && selectedKey && !allRows.some((row, index) => keyOf(row, index) === selectedKey)) setSelectedKey(null);
+  }, [freezeHeader, allRows, selectedKey]);
   const total = allRows.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, pageCount);
@@ -207,7 +212,7 @@ export function SapLiveTable({ api, schema, configuredRead, onEdit, itemUpdateAp
           <Button
             variant="outline"
             size="sm"
-            onClick={refresh}
+            onClick={() => { if (freezeHeader) setSelectedKey(null); refresh(); }}
             disabled={!proxyConfigured || loading}
           >
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
@@ -307,9 +312,9 @@ export function SapLiveTable({ api, schema, configuredRead, onEdit, itemUpdateAp
       )}
 
       {proxyConfigured && (
-        <div className="overflow-x-auto scrollbar-thin">
-          <Table>
-            <TableHeader>
+        <div className={freezeHeader ? "min-w-0" : "overflow-x-auto scrollbar-thin"}>
+          <Table containerClassName={freezeHeader ? "max-h-[min(60dvh,42rem)] scrollbar-thin overscroll-contain" : undefined}>
+            <TableHeader className={freezeHeader ? "sticky top-0 z-10 bg-muted [&_th]:bg-muted" : undefined}>
               <TableRow className="bg-muted/40">
                 {selectable && (
                   <TableHead className="w-10" aria-label="Select row" />

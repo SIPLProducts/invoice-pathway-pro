@@ -988,3 +988,9 @@ Changed files: src/pages/SapGateEntries.tsx; src/pages/Approvals.tsx; src/compon
 - [x] Show compact setup guidance beside the missing total when configured SAP write fields are unavailable; do not add unconfigured payload fields.
 - [x] 56 focused tests passed; signed-in simulated desktop/phone checks verified manual confirm, one exact header PATCH, read-only Display and settings details. No real SAP writes.
 - [ ] Quality/Production rollout needs updated frontend dist; live SAP write acceptance and the server's saved Update Header settings remain operator-verified.
+
+# Change DMR re-editing a saved invoice total
+- [x] Allow an already-saved Total Invoice Value to be corrected again in Change DMR through the pencil, input, confirm and Save flow on unposted receipts.
+- [x] Keep posted and read-only receipts locked, and keep the SAP-settings explanation when the update contract cannot write both totals.
+- [x] 144 focused tests passed; signed-in simulated desktop/phone checks verified the re-edit, one exact header PATCH per save and read-only Display. No real SAP writes.
+- [ ] Quality/Production rollout needs updated frontend dist; live SAP write acceptance remains operator-verified.

@@ -232,13 +232,25 @@ describe('missing saved invoice total recovery', () => {
     expect(mocks.headerSubmit.mock.calls[0][1]).toEqual({ TotalInvoiceValue: 162183.01, TotalAmount: 191376 });
     expect(mocks.itemSubmit).not.toHaveBeenCalled();
   });
-  it('does not expose recovery for posted or read-only receipts or successful saved totals', () => {
+  it('does not expose recovery for posted or read-only receipts', () => {
     mount({ row: { ...old, GateStatus: 'GR POSTED' }, updateApi: totalsApi });
     expect(screen.queryByRole('button', { name: 'Add Total Invoice Value manually' })).not.toBeInTheDocument();
     cleanup(); mount({ row: old, editable: false, updateApi: totalsApi });
     expect(screen.getByRole('button', { name: 'Edit & Update in SAP' })).toBeDisabled();
-    cleanup(); mount({ row: { ...old, TotalInvoiceValue: 162183.01, TotalAmount: 191376 }, updateApi: totalsApi }); edit();
+  });
+  it('corrects an already saved invoice total again and saves both totals once', async () => {
+    mount({ row: { ...old, TotalInvoiceValue: 162183.01, TotalAmount: 191376 }, updateApi: totalsApi });
     expect(screen.queryByRole('button', { name: 'Add Total Invoice Value manually' })).not.toBeInTheDocument();
+    edit();
+    expect(screen.getByRole('textbox', { name: 'Total Invoice Value' })).toHaveValue('₹1,62,183.01');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Total Invoice Value manually' }));
+    fireEvent.change(screen.getByLabelText('Enter Total Invoice Value'), { target: { value: '200000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm invoice value' }));
+    expect(screen.getByRole('textbox', { name: 'Total Amount' })).toHaveValue('229192.99');
+    fireEvent.click(screen.getByRole('button', { name: 'Save to SAP' }));
+    await waitFor(() => expect(mocks.headerSubmit).toHaveBeenCalledTimes(1));
+    expect(mocks.headerSubmit.mock.calls[0][1]).toEqual({ TotalInvoiceValue: 200000, TotalAmount: 229192.99 });
+    expect(mocks.itemSubmit).not.toHaveBeenCalled();
   });
   it('does not invent missing configured total write fields', () => {
     mount({ row: old }); edit();

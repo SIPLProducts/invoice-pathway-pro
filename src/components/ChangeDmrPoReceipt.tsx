@@ -62,7 +62,17 @@ export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editabl
   const writeFields = dmrWritableHeaderFields(updateApi?.requestHeaderFields ?? [], /GateHeader/.test(updateApi?.endpoint ?? ''));
   const model = dmrHeaderModel(headerFields, row, writeFields, keyPath, schema.childKey);
   const totalWritable = Boolean(model.totalKey && model.totalAmountKey && [model.totalKey, model.totalAmountKey].every(key => model.editableFields.some(field => field.key === key)));
-  const totalRecovery = missingSavedInvoiceTotal(row, items);
+  const totalMissing = missingSavedInvoiceTotal(row, items);
+  const totalRecovery = editing && canEdit ? {
+    eligible: totalWritable,
+    disabled: busy,
+    missing: totalMissing,
+    value: model.totalKey
+      ? headerPatch[model.totalKey] !== undefined ? invoiceNumber(headerPatch[model.totalKey])
+        : totalMissing ? undefined : invoiceNumber(row[model.totalKey])
+      : undefined,
+    onCommit: (value: number) => { if (!busy && totalWritable && model.totalKey) changeHeader(model.totalKey, value); },
+  } : undefined;
   const changeHeader = (key: string, value: string | number) => setHeaderPatch(current => {
     const next = { ...current, [key]: value };
     const base = invoiceNumber(model.totalKey ? ({ ...row, ...next })[model.totalKey] : undefined);
@@ -184,7 +194,7 @@ export function ChangeDmrPoReceipt({ row, schema, headerFields, keyPath, editabl
         {blocked && !mappingPending && !issues.length && editing && <MessageInfo summary="PO changes cannot be saved with the current SAP settings.">{target.error ?? `Unsupported fields: ${[...new Set(unsupported)].join(', ')}. Configure these writable fields in SAP Settings or cancel the edit.`}</MessageInfo>}
         {Object.values(itemPreview).some(patch => Object.keys(patch).length) && <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">Open Qty refreshed for preview only — it is not included in Save to SAP. After saving, the table reloads the values stored in SAP.</p>}
         <DmrHeaderFields model={model} values={editing ? values : undefined} onChange={editing && canEdit && !busy ? changeHeader : undefined}
-          totalRecovery={editing && canEdit && totalRecovery ? { eligible: totalWritable, disabled: busy, value: model.totalKey && headerPatch[model.totalKey] !== undefined ? invoiceNumber(headerPatch[model.totalKey]) : undefined, onCommit: value => { if (!busy && totalWritable && model.totalKey) changeHeader(model.totalKey, value); } } : undefined} poControl={editing ? poControl : undefined} />
+          totalRecovery={totalRecovery} poControl={editing ? poControl : undefined} />
         {!updateApi && <p className="text-xs text-muted-foreground">No Update Header API configured in SAP Settings.</p>}
       </CardContent>
     </Card>
